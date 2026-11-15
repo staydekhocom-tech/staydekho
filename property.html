@@ -122,22 +122,31 @@
   }
   .gallery-wrap img {
     width: 100%; height: 100%; object-fit: cover; cursor: pointer;
-    transition: filter .25s;
+    transition: filter .25s, transform .5s ease;
   }
-  .gallery-wrap img:hover { filter: brightness(.88); }
+  .gallery-wrap img:hover { filter: brightness(.88); transform: scale(1.035); }
   .gallery-main { grid-row: 1/3; }
   /* Only 2 thumbs shown on desktop grid (2 rows right col) */
   .gallery-thumb:nth-child(n+4) { display: none; }
-  .gallery-show-btn {
+  .gallery-show-btn, .gallery-video-btn {
     position: absolute; bottom: 16px; right: 16px;
     background: #fff; border: 1.5px solid #e0dbd5;
     border-radius: 10px; padding: 9px 18px;
     font-size: .82rem; font-weight: 700; cursor: pointer; color: #1a0a0a;
     display: flex; align-items: center; gap: 7px;
-    transition: box-shadow .2s, background .2s;
+    transition: box-shadow .2s, background .2s, transform .2s;
     box-shadow: 0 2px 12px rgba(0,0,0,.10);
   }
   .gallery-show-btn:hover { background: #f5f0eb; box-shadow: 0 4px 18px rgba(0,0,0,.14); }
+  .gallery-video-btn {
+    right: auto; left: 16px;
+    background: var(--red, #8b1717); border-color: var(--red, #8b1717); color: #fff;
+  }
+  .gallery-video-btn:hover { background: #701212; transform: translateY(-1px); box-shadow: 0 4px 18px rgba(0,0,0,.2); }
+  @media (prefers-reduced-motion: reduce) {
+    .gallery-wrap img, .gallery-show-btn, .gallery-video-btn { transition: none !important; }
+    .gallery-wrap img:hover { transform: none; }
+  }
 
   /* ═══════════════════════════════════════════
      CATEGORY CHIPS (below gallery)
@@ -197,6 +206,17 @@
     cursor: pointer; display: block; transition: opacity .2s;
   }
   .cg-grid img:hover { opacity: .88; }
+  .cg-video-tile {
+    position: relative; width: 100%; aspect-ratio: 4/3; border-radius: 10px;
+    cursor: pointer; overflow: hidden; background: #111; transition: opacity .2s;
+  }
+  .cg-video-tile:hover { opacity: .88; }
+  .cg-video-tile video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .cg-play-icon {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.25);
+  }
+  .cg-play-icon svg { filter: drop-shadow(0 1px 4px rgba(0,0,0,.4)); }
   .cg-empty { text-align: center; padding: 60px; color: var(--gray-400); font-size: .95rem; }
   @media (max-width: 900px) {
     .cg-grid { grid-template-columns: repeat(2, 1fr); }
@@ -217,7 +237,14 @@
     align-items: center; justify-content: center;
   }
   #lightbox.open { display: flex; }
-  #lightbox img  { max-width: 88vw; max-height: 88vh; border-radius: 10px; object-fit: contain; }
+  #lightbox img, #lightbox video {
+    max-width: 88vw; max-height: 88vh; border-radius: 10px; object-fit: contain;
+    animation: lb-pop .28s ease;
+  }
+  @keyframes lb-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    #lightbox img, #lightbox video { animation: none; }
+  }
   .lb-close {
     position: fixed; top: 20px; right: 26px; color: #fff; font-size: 2rem;
     cursor: pointer; background: none; border: none; font-weight: 300;
@@ -777,6 +804,7 @@
   <button class="lb-close" onclick="closeLightbox()">×</button>
   <button class="lb-arrow lb-prev" onclick="prevImg()">&#8249;</button>
   <img id="lb-img" src="" alt=""/>
+  <video id="lb-video" controls playsinline style="display:none"></video>
   <button class="lb-arrow lb-next" onclick="nextImg()">&#8250;</button>
   <div class="lb-counter" id="lb-counter"></div>
 </div>
@@ -1383,12 +1411,17 @@ function render(p, host, reviews) {
     : (Array.isArray(p.images) ? p.images.map(u => ({ url: u, cat: 'Exterior' })) : []);
   if (!CAT_IMAGES.length) CAT_IMAGES = [{ url: FALLBACK_IMG, cat: 'Exterior' }];
 
-  // Flat array for lightbox compatibility
+  // Flat array for lightbox compatibility (includes videos — lightbox can play them)
   IMAGES = CAT_IMAGES.map(i => i.url);
-  // Fill to at least 4 slots so gallery grid always looks full
-  while (IMAGES.length < 4) IMAGES.push(IMAGES[0]);
+  const HAS_VIDEO_TOUR = CAT_IMAGES.some(i => i.type === 'video');
+  const firstVideoIdx  = CAT_IMAGES.findIndex(i => i.type === 'video');
 
-  const img      = i => IMAGES[i] || IMAGES[0];
+  // Hero grid (main + 3 thumbs) only ever shows photos — a <img> tag can't play a video file
+  const HERO_IMAGES = CAT_IMAGES.filter(i => i.type !== 'video').map(i => i.url);
+  if (!HERO_IMAGES.length) HERO_IMAGES.push(FALLBACK_IMG);
+  while (HERO_IMAGES.length < 4) HERO_IMAGES.push(HERO_IMAGES[0]);
+
+  const img      = i => HERO_IMAGES[i] || HERO_IMAGES[0];
   const imgMain  = i => cldUrl(img(i), 1200);
   const imgThumb = i => cldUrl(img(i), 800);
   const avg  = p.rating ? Number(p.rating).toFixed(1) : '4.8';
@@ -1437,6 +1470,10 @@ function render(p, host, reviews) {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
             Show all photos (${CAT_IMAGES.length || IMAGES.length})
           </button>
+          ${HAS_VIDEO_TOUR ? `<button class="gallery-video-btn" onclick="openLightbox(${firstVideoIdx})">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            Video Tour
+          </button>` : ''}
         </div>
 
         <!-- Urgency strip (admin-controlled via fomo_enabled / fomo_bookings / fomo_viewers) -->
@@ -2233,9 +2270,7 @@ function renderCatBody(cat) {
       <div class="cg-section">
         <div class="cg-section-title">${esc(c)} &thinsp;·&thinsp; ${imgs.length} photo${imgs.length!==1?'s':''}</div>
         <div class="cg-grid">
-          ${imgs.map(img => `<img src="${esc(cldUrl(img.url, 800))}" alt="${esc(c)}"
-            onerror="this.src='${FALLBACK_IMG}'"
-            onclick="openLightboxFromCat(${img.flatIdx})"/>`).join('')}
+          ${imgs.map(img => cgTile(img, c)).join('')}
         </div>
       </div>`).join('');
   } else {
@@ -2246,11 +2281,23 @@ function renderCatBody(cat) {
       return;
     }
     bodyEl.innerHTML = `<div class="cg-section"><div class="cg-grid">
-      ${imgs.map(img => `<img src="${esc(cldUrl(img.url, 800))}" alt="${esc(cat)}"
-        onerror="this.src='${FALLBACK_IMG}'"
-        onclick="openLightboxFromCat(${img.flatIdx})"/>`).join('')}
+      ${imgs.map(img => cgTile(img, cat)).join('')}
     </div></div>`;
   }
+}
+
+function cgTile(img, cat) {
+  if (img.type === 'video') {
+    return `<div class="cg-video-tile" onclick="openLightboxFromCat(${img.flatIdx})">
+      <video src="${esc(img.url)}" muted preload="metadata"></video>
+      <span class="cg-play-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </span>
+    </div>`;
+  }
+  return `<img src="${esc(cldUrl(img.url, 800))}" alt="${esc(cat)}"
+    onerror="this.src='${FALLBACK_IMG}'"
+    onclick="openLightboxFromCat(${img.flatIdx})"/>`;
 }
 
 function openLightboxFromCat(flatIdx) {
@@ -2281,13 +2328,25 @@ function openLightbox(idx) {
 }
 function closeLightbox() {
   document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lb-video').pause();
   document.removeEventListener('keydown',lbKeyHandler);
 }
 function closeLightboxOutside(e) { if(e.target===document.getElementById('lightbox'))closeLightbox(); }
 function updateLightboxImg() {
-  const img=document.getElementById('lb-img'), ctr=document.getElementById('lb-counter');
-  img.src=cldUrl(IMAGES[LB_IDX], 1600)||FALLBACK_IMG;
-  img.onerror=()=>{img.src=FALLBACK_IMG;};
+  const img=document.getElementById('lb-img'), vid=document.getElementById('lb-video'), ctr=document.getElementById('lb-counter');
+  const isVideo = CAT_IMAGES[LB_IDX] && CAT_IMAGES[LB_IDX].type === 'video';
+  vid.pause();
+  if (isVideo) {
+    img.style.display='none';
+    vid.style.display='block';
+    vid.src = IMAGES[LB_IDX];
+  } else {
+    vid.style.display='none';
+    vid.removeAttribute('src');
+    img.style.display='block';
+    img.src=cldUrl(IMAGES[LB_IDX], 1600)||FALLBACK_IMG;
+    img.onerror=()=>{img.src=FALLBACK_IMG;};
+  }
   ctr.textContent=`${LB_IDX+1} / ${IMAGES.length}`;
 }
 function prevImg(){LB_IDX=(LB_IDX-1+IMAGES.length)%IMAGES.length;updateLightboxImg();}

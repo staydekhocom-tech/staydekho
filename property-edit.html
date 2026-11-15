@@ -148,6 +148,13 @@
       padding: 2px 7px; pointer-events: none;
     }
     .img-item { position: relative; }
+    .img-item video{width:100%;height:110px;object-fit:cover;display:block;background:#111;}
+    .img-video-badge {
+      position: absolute; top: 6px; right: 6px; z-index: 2;
+      background: var(--red); color: #fff;
+      font-size: .65rem; font-weight: 700; border-radius: 5px;
+      padding: 2px 7px; pointer-events: none;
+    }
 
     .img-url-field{display:flex;gap:8px;margin-bottom:10px;}
     .img-url-field input{flex:1;}
@@ -589,6 +596,11 @@ function buildForm() {
             </label>
             <input type="file" id="device-file-input" accept="image/*" multiple
                    style="display:none" onchange="handleDeviceUpload(this.files)"/>
+            <label class="upload-btn" for="video-file-input" id="video-upload-btn">
+              🎬 Add Video Tour
+            </label>
+            <input type="file" id="video-file-input" accept="video/mp4,video/quicktime,video/webm"
+                   style="display:none" onchange="handleVideoUpload(this.files[0])"/>
           </div>
 
           <div class="drag-zone-hint">or drag &amp; drop images here</div>
@@ -786,6 +798,39 @@ async function handleDeviceUpload(files) {
   }
 }
 
+async function handleVideoUpload(file) {
+  if (!file) return;
+  const btn = document.getElementById('video-upload-btn');
+  setUploadStatus('Uploading video tour…', 'uploading');
+  if (btn) btn.style.pointerEvents = 'none';
+
+  const token   = getToken();
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const apiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:5000/api'
+    : 'https://staydekho-production.up.railway.app/api';
+
+  try {
+    const fd = new FormData();
+    fd.append('video', file);
+    const res  = await fetch(`${apiBase}/uploads/video`, { method: 'POST', headers, body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+
+    images.push({ url: data.url, cat: 'Video Tour', type: 'video' });
+    renderImages();
+    setUploadStatus('Video tour uploaded! Photos ke saath gallery mein dikhega.', 'success');
+    setTimeout(() => setUploadStatus(''), 5000);
+  } catch (err) {
+    setUploadStatus('Video upload failed: ' + err.message, 'error');
+  } finally {
+    const inp = document.getElementById('video-file-input');
+    if (inp) inp.value = '';
+    if (btn) btn.style.pointerEvents = '';
+  }
+}
+
 function renderImages() {
   const el = document.getElementById('images-grid');
   if (!el) return;
@@ -799,9 +844,12 @@ function renderImages() {
          ondrop="onImgDrop(event,${i})"
          ondragend="onImgDragEnd()">
       <span class="img-order-badge">${i + 1}</span>
-      <img src="${esc(img.url)}" alt="${esc(img.cat)}"
+      ${img.type === 'video'
+        ? `<video src="${esc(img.url)}" muted preload="metadata" draggable="false"></video>
+           <span class="img-video-badge">▶ Video</span>`
+        : `<img src="${esc(img.url)}" alt="${esc(img.cat)}"
            draggable="false"
-           onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=60'"/>
+           onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&q=60'"/>`}
       <div class="img-item-body">
         <div class="img-drag-handle" title="Drag to reorder">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>

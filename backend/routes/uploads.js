@@ -26,6 +26,18 @@ function uploadToCloudinary(buffer) {
   });
 }
 
+// Property video tours — stored at original quality, Cloudinary auto-generates
+// a .jpg poster frame from the same URL (just swap the extension) for thumbnails.
+function uploadVideoToCloudinary(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      { folder: 'staydekho/properties/videos', resource_type: 'video' },
+      (err, result) => err ? reject(err) : resolve(result.secure_url)
+    );
+    stream.end(buffer);
+  });
+}
+
 /* Upload buffers to Cloudinary with max `concurrency` parallel requests.
    Prevents memory spikes and Cloudinary rate-limit errors on large batches. */
 async function uploadAllToCloudinary(buffers, concurrency = 4) {
@@ -129,6 +141,21 @@ router.post('/images', protect, adminOnly, memUpload.array('images', 70), async 
   } catch (err) {
     console.error('Multi-upload error:', err);
     res.status(500).json({ error: err.message || 'Upload failed' });
+  }
+});
+
+// POST /api/uploads/video  — single property-tour video (Cloudinary required)
+const memVideo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 150 * 1024 * 1024 },
+  fileFilter: (_, file, cb) => { const ok = ['.mp4','.mov','.webm']; ok.includes(path.extname(file.originalname).toLowerCase()) ? cb(null,true) : cb(new Error('Only mp4, mov or webm video files allowed')); }
+});
+router.post('/video', protect, adminOnly, memVideo.single('video'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No video uploaded' });
+  if (!cloudinary) return res.status(500).json({ error: 'Video upload needs Cloudinary — not configured on this server' });
+  try {
+    const url = await uploadVideoToCloudinary(req.file.buffer);
+    res.json({ url });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Video upload failed' });
   }
 });
 
