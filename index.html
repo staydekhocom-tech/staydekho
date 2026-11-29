@@ -1477,11 +1477,18 @@
       .section { padding: 56px 0; }
       .section-sm { padding: 40px 0; }
       .hero-search-wrap { bottom: 16px; }
+      /* Compact grid instead of 4 full-width stacked rows — same fields, same
+         look, just ~40% shorter so the hero photo shows through far more.
+         Row 1: destination (full width) · Row 2: check-in | check-out ·
+         Row 3: guests | search button. Lighter blur too, so what photo IS
+         behind the card actually reads as a photo, not a white haze. */
       .search-box {
-        border-radius: 16px; flex-direction: column; gap: 0;
-        background: rgba(255,255,255,.15);
-        backdrop-filter: blur(12px) saturate(180%);
-        -webkit-backdrop-filter: blur(12px) saturate(180%);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-radius: 16px; gap: 0;
+        background: rgba(255,255,255,.18);
+        backdrop-filter: blur(7px) saturate(180%);
+        -webkit-backdrop-filter: blur(7px) saturate(180%);
         box-shadow: 0 8px 32px rgba(0,0,0,.2), 0 0 0 1px rgba(255,255,255,.25);
       }
       .search-field {
@@ -1492,20 +1499,22 @@
       .search-field input::placeholder { color: rgba(255,255,255,.6) !important; }
       .search-divider { display: none; }
       .search-field {
-        flex: 1 1 100%;
-        border-bottom: 1px solid var(--gray-100);
+        border-bottom: 1px solid rgba(255,255,255,.2);
         border-radius: 0;
-        padding: 11px 16px;
+        padding: 9px 14px;
       }
+      /* Destination spans both columns (row 1) */
+      .search-box > .search-field:nth-child(1) { grid-column: 1 / -1; }
+      /* Vertical divider between check-in/check-out (row 2) */
+      .search-box > .search-field:nth-child(3) { border-right: 1px solid rgba(255,255,255,.2); }
       .search-field:last-of-type { border-bottom: none; }
       .search-btn {
-        width: calc(100% - 16px);
-        height: 46px;
+        height: 44px;
         border-radius: 12px;
         margin: 8px;
         justify-content: center;
         gap: 8px;
-        font-size: .9rem;
+        font-size: .86rem;
         font-weight: 700;
       }
       .search-btn::after { content: ' Search'; }
