@@ -379,31 +379,35 @@
       min-height: 600px;
       overflow: hidden;
       background: #0d0404;
+      perspective: 1800px; /* for the 3D slide-turn transition below */
     }
 
-    /* Individual slides */
+    /* Individual slides — a subtle 3D "turn" as one fades out and the next
+       fades in flat, instead of a plain crossfade. Kept gentle (6deg) so it
+       reads as premium motion, not a gimmick. */
     .slide {
       position: absolute;
       inset: 0;
       opacity: 0;
-      transition: opacity 1.1s cubic-bezier(.4,0,.2,1);
-      will-change: opacity;
+      transform: rotateY(6deg) scale(1.015);
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      transition: opacity 1.3s cubic-bezier(.4,0,.2,1), transform 1.5s cubic-bezier(.22,1,.36,1);
+      will-change: opacity, transform;
     }
-    .slide.active { opacity: 1; z-index: 1; }
-    .slide img {
+    .slide.active { opacity: 1; z-index: 1; transform: rotateY(0deg) scale(1); }
+    .slide img, .slide video {
       width: 100%; height: 100%;
       object-fit: cover;
       object-position: center;
+      display: block;
       transform: scale(1.05);
       transition: transform 7s cubic-bezier(.25,0,.25,1);
     }
-    .slide.active img { transform: scale(1); }
-
-    /* 3D floating-diyas canvas — sits above the photo, below the text/search bar.
-       pointer-events:none so it never blocks clicks on anything underneath. */
-    #hero-3d-canvas {
-      position: absolute; inset: 0; z-index: 2;
-      pointer-events: none; display: block;
+    .slide.active img, .slide.active video { transform: scale(1); }
+    @media (prefers-reduced-motion: reduce) {
+      .slide { transform: none !important; transition: opacity 1.1s ease !important; }
+      .slide img, .slide video { transition: none !important; transform: none !important; }
     }
 
     /* Natural dark overlay — images stay clear */
@@ -1630,12 +1634,6 @@
     <div class="slide-overlay"></div>
   </div>
 
-  <!-- Floating diyas — purely decorative 3D layer, loaded after everything else so
-       it never competes with the hero photo (the real LCP element) for bandwidth.
-       Silently does nothing if WebGL/Three.js fails to load or the viewer prefers
-       reduced motion — the hero looks exactly as it did before either way. -->
-  <canvas id="hero-3d-canvas" aria-hidden="true"></canvas>
-
   <!-- CENTERED HEADLINE TEXT (server-driven via /api/site-settings) -->
   <div class="hero-content">
     <h1 class="sr-only">Private Pool Villas &amp; Homestays in Udaipur</h1>
@@ -2020,9 +2018,7 @@
 <!-- ── SCRIPTS ────────────────────────────────────────────── -->
 <script src="js/config.js?v=20260922"></script>
 <script src="js/api.js?v=20260922" onerror="void(0)"></script>
-<script src="js/components.js?v=20261129" onerror="void(0)"></script>
-<script src="js/hero-3d.js?v=20260922" onerror="void(0)"></script>
-<script>
+<script src="js/components.js?v=20261129" onerror="void(0)"></script><script>
   /* ── Footer social links from config ── */
   (function wireFooterSocial() {
     const cfg = window.SD || {};
@@ -2092,10 +2088,15 @@
         // Drop any slides beyond the first that a previous run may have added
         // (e.g. settings re-fetched), keeping only the static first slide.
         Array.from(hero.querySelectorAll('.slide')).slice(1).forEach(s => s.remove());
+        const isVideoSrc = (src) => /\.(mp4|webm|mov)(\?|$)/i.test(src);
         slidesArr.slice(1).forEach((src, i) => {
           const d = document.createElement('div');
           d.className = 'slide';
-          d.innerHTML = `<img src="${cldUrl(src, isMobile ? 800 : 1200)}" alt="Hero ${i+2}" loading="lazy"/><div class="slide-overlay"></div>`;
+          d.innerHTML = isVideoSrc(src)
+            // Short (7-8s) property clips — autoplay/muted/loop so they behave
+            // just like a photo would, no controls, no sound, no user action needed.
+            ? `<video src="${src}" muted loop playsinline preload="none" aria-label="Hero ${i+2}"></video><div class="slide-overlay"></div>`
+            : `<img src="${cldUrl(src, isMobile ? 800 : 1200)}" alt="Hero ${i+2}" loading="lazy"/><div class="slide-overlay"></div>`;
           hero.insertBefore(d, contentEl);
         });
         // Rebuild dots for the full slide count (slide 1 stays active)
@@ -2121,7 +2122,19 @@
       d.classList.toggle('active', i === 0);
       d.addEventListener('click', () => { goToSlide(+d.dataset.index); resetTimer(); });
     });
+    playActiveSlideVideo();
     resetTimer();
+  }
+
+  // Video slides: play only while active, pause + rewind everything else so a
+  // clip never keeps running silently off-screen or picks up mid-way next time.
+  function playActiveSlideVideo() {
+    slides.forEach((s, i) => {
+      const v = s.querySelector('video');
+      if (!v) return;
+      if (i === current) { v.currentTime = 0; v.play().catch(() => {}); }
+      else { v.pause(); }
+    });
   }
 
   function goToSlide(n) {
@@ -2131,14 +2144,19 @@
     current = (n + slides.length) % slides.length;
     slides[current].classList.add('active');
     if (dots && dots[current]) dots[current].classList.add('active');
+    playActiveSlideVideo();
+    resetTimer(); // re-arm with the right dwell time for whatever slide is now active
   }
 
   function nextSlide() { goToSlide(current + 1); }
   function prevSlide() { goToSlide(current - 1); }
 
+  // Video slides get a longer dwell time (to actually show the clip) than
+  // plain photo slides.
   function resetTimer() {
     clearInterval(autoTimer);
-    autoTimer = setInterval(nextSlide, 5000);
+    const activeVideo = slides[current] && slides[current].querySelector('video');
+    autoTimer = setInterval(nextSlide, activeVideo ? 8000 : 5000);
   }
 
   document.getElementById('slider-next').addEventListener('click', () => { nextSlide(); resetTimer(); });
