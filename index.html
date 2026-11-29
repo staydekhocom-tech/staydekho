@@ -399,6 +399,13 @@
     }
     .slide.active img { transform: scale(1); }
 
+    /* 3D floating-diyas canvas — sits above the photo, below the text/search bar.
+       pointer-events:none so it never blocks clicks on anything underneath. */
+    #hero-3d-canvas {
+      position: absolute; inset: 0; z-index: 2;
+      pointer-events: none; display: block;
+    }
+
     /* Natural dark overlay — images stay clear */
     .slide-overlay {
       position: absolute;
@@ -1623,6 +1630,12 @@
     <div class="slide-overlay"></div>
   </div>
 
+  <!-- Floating diyas — purely decorative 3D layer, loaded after everything else so
+       it never competes with the hero photo (the real LCP element) for bandwidth.
+       Silently does nothing if WebGL/Three.js fails to load or the viewer prefers
+       reduced motion — the hero looks exactly as it did before either way. -->
+  <canvas id="hero-3d-canvas" aria-hidden="true"></canvas>
+
   <!-- CENTERED HEADLINE TEXT (server-driven via /api/site-settings) -->
   <div class="hero-content">
     <h1 class="sr-only">Private Pool Villas &amp; Homestays in Udaipur</h1>
@@ -2008,6 +2021,7 @@
 <script src="js/config.js?v=20260922"></script>
 <script src="js/api.js?v=20260922" onerror="void(0)"></script>
 <script src="js/components.js?v=20260922" onerror="void(0)"></script>
+<script src="js/hero-3d.js?v=20260922" onerror="void(0)"></script>
 <script>
   /* ── Footer social links from config ── */
   (function wireFooterSocial() {
