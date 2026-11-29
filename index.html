@@ -1486,10 +1486,12 @@
         display: grid;
         grid-template-columns: 1fr 1fr;
         border-radius: 16px; gap: 0;
-        background: rgba(255,255,255,.18);
-        backdrop-filter: blur(7px) saturate(180%);
-        -webkit-backdrop-filter: blur(7px) saturate(180%);
-        box-shadow: 0 8px 32px rgba(0,0,0,.2), 0 0 0 1px rgba(255,255,255,.25);
+        background: rgba(255,255,255,.15);
+        backdrop-filter: blur(5px) saturate(180%);
+        -webkit-backdrop-filter: blur(5px) saturate(180%);
+        /* Thin bright top edge + deep drop shadow = a card that reads as a
+           lifted glass pane rather than a flat tint over the photo. */
+        box-shadow: 0 14px 36px rgba(0,0,0,.28), 0 1px 0 rgba(255,255,255,.45) inset, 0 0 0 1px rgba(255,255,255,.22);
       }
       .search-field {
         background: transparent !important;
@@ -1518,6 +1520,10 @@
         font-weight: 700;
       }
       .search-btn::after { content: ' Search'; }
+      /* The shared floating WhatsApp/Call buttons default to bottom:80px,
+         which sits right on top of this page's hero search card (the only
+         page with a card down there) — lift them clear of it, mobile only. */
+      body #sd-float-cta { bottom: 215px !important; right: 14px !important; }
       /* Bigger tap targets on the guest +/- and destination chips — 22px and
          38px were both under the ~40px minimum for a comfortable thumb tap. */
       .gctr-btn { width: 36px; height: 36px; font-size: 16px; }
