@@ -318,6 +318,127 @@ function injectFloatingCTA() {
   document.body.style.opacity = '1';
 })();
 
+// ── Scroll progress bar ────────────────────────────────
+// A thin bar under the navbar that fills as you scroll down the page.
+// Pure CSS width update on scroll — can't break anything it doesn't touch.
+(function () {
+  const bar = document.createElement('div');
+  bar.id = 'sd-scroll-progress';
+  const style = document.createElement('style');
+  style.textContent = `
+    #sd-scroll-progress {
+      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+      background: var(--red, #8B1717); z-index: 10000;
+      transition: width .1s linear;
+    }
+    @media (prefers-reduced-motion: reduce) { #sd-scroll-progress { transition: none; } }
+  `;
+  document.head.appendChild(style);
+  document.body.appendChild(bar);
+
+  function update() {
+    const h = document.documentElement;
+    const scrolled = h.scrollTop;
+    const max = h.scrollHeight - h.clientHeight;
+    bar.style.width = max > 0 ? Math.min(100, (scrolled / max) * 100) + '%' : '0%';
+  }
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+
+// ── "Come back" tab title nudge ────────────────────────
+// When a visitor tabs away mid-browse, the title gently invites them back
+// instead of just sitting there unread. Restores the real title the instant
+// they return — never shown to anyone who doesn't switch away first.
+(function () {
+  if (document.title.startsWith('👋')) return;
+  const original = document.title;
+  let timer = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      timer = setTimeout(() => { document.title = '👋 Your stay is waiting…'; }, 4000);
+    } else {
+      clearTimeout(timer);
+      document.title = original;
+    }
+  });
+})();
+
+// ── Subtle 3D tilt on property cards (desktop/mouse only) ──
+// Card tilts a few degrees toward the cursor, like it's a physical object
+// catching the light. Skipped entirely on touch devices (no hover there
+// anyway) and for reduced-motion users.
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!window.matchMedia('(pointer: fine)').matches) return;
+
+  const MAX_TILT = 6; // degrees
+  function wire(card) {
+    if (card.dataset.sdTilt) return;
+    card.dataset.sdTilt = '1';
+    card.style.transformStyle = 'preserve-3d';
+    // Override the card's own (slower) CSS transition only while actively
+    // tilting, so it tracks the cursor snappily instead of lagging behind —
+    // then hand control back to the CSS transition for a smooth reset.
+    card.addEventListener('mousemove', (e) => {
+      card.style.transition = 'transform .08s linear';
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;  // 0..1
+      const py = (e.clientY - r.top) / r.height;
+      const rotX = (0.5 - py) * MAX_TILT;
+      const rotY = (px - 0.5) * MAX_TILT;
+      card.style.transform = `perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-6px)`;
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transition = '';
+      card.style.transform = '';
+    });
+  }
+  document.querySelectorAll('.property-card').forEach(wire);
+  // Reuse the same containers the reveal-animation observer already watches —
+  // every property-card grid on the site lives inside one of these — rather
+  // than a page-wide subtree observer, which would fire on every unrelated
+  // DOM change (toasts, calendar re-renders, etc.) just to catch this.
+  const tiltMo = new MutationObserver(() => document.querySelectorAll('.property-card').forEach(wire));
+  document.querySelectorAll('.properties-grid, .swipe-wrap').forEach(g => {
+    tiltMo.observe(g, { childList: true });
+  });
+})();
+
+// ── Confetti burst — for genuine "something good just happened" moments
+// (booking confirmed, review submitted). Pure CSS, no library, removes
+// itself after ~2.5s. No-ops under reduced-motion — it's celebration, not
+// information, so there's nothing lost by skipping it for those viewers.
+function sdConfetti() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#8B1717', '#f2b544', '#2e8b57', '#2b6cb0', '#fff'];
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:100000;overflow:hidden';
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('span');
+    const size = 6 + Math.random() * 6;
+    p.style.cssText = `
+      position:absolute; top:-5%; left:${Math.random()*100}%;
+      width:${size}px; height:${size*0.4}px; background:${colors[i % colors.length]};
+      opacity:${0.8 + Math.random()*0.2}; border-radius:2px;
+      transform:rotate(${Math.random()*360}deg);
+      animation:sdConfettiFall ${2 + Math.random()*1.2}s cubic-bezier(.25,.46,.45,.94) ${Math.random()*0.3}s forwards;
+    `;
+    wrap.appendChild(p);
+  }
+  if (!document.getElementById('sd-confetti-kf')) {
+    const kf = document.createElement('style');
+    kf.id = 'sd-confetti-kf';
+    kf.textContent = `@keyframes sdConfettiFall {
+      to { top: 105%; transform: rotate(600deg); opacity: 0; }
+    }`;
+    document.head.appendChild(kf);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(() => wrap.remove(), 3600);
+}
+window.sdConfetti = sdConfetti;
+
 // ── Shared logout helper ──────────────────────────────
 function doLogout() {
   localStorage.removeItem('sd_token');

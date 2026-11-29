@@ -2157,6 +2157,7 @@ async function initiateBooking() {
             guest_phone:         user?.phone || '',
           });
           showToast('Advance paid! Booking confirmed ✅', 'success');
+          if (window.sdConfetti) sdConfetti();
           setTimeout(() => { window.location.href = `guest-dashboard.html?booking_id=${result.booking_id}`; }, 1200);
         } catch(err) {
           showToast(err.message || 'Booking confirmation failed — contact support.', 'error');
