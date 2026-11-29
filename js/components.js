@@ -268,14 +268,17 @@ function injectFloatingCTA() {
   setTimeout(sdRevealAll, 2500);
   window.addEventListener('load', () => setTimeout(sdRevealAll, 1200));
 
-  document.querySelectorAll('.reveal, .reveal-left, .stagger').forEach(el => io.observe(el));
-
   // ── Sliding + rolling scroll animations (auto-applied) ──
   // Section headers alternate slide-left/slide-right; cards roll up with stagger.
   // Loading skeletons are skipped — hiding a placeholder defeats its purpose.
   const SD_SKIP = '.prop-skel, .skel-card, .skel-block, .sk, .swipe-hint';
 
   function sdAutoAnimate() {
+    // Plain .reveal/.reveal-left/.stagger elements — re-run on every call (not just
+    // once at load) so content injected later (e.g. property.html's async-filled
+    // #property-content) gets observed too, not just whatever was in the DOM at init.
+    document.querySelectorAll('.reveal, .reveal-left, .stagger').forEach(el => io.observe(el));
+
     document.querySelectorAll('.section .section-header, .section-sm .section-header').forEach((el, i) => {
       if (el.classList.contains('slide-l') || el.classList.contains('slide-r')) return;
       el.classList.remove('reveal');
@@ -283,7 +286,7 @@ function injectFloatingCTA() {
       io.observe(el);
     });
     document.querySelectorAll(
-      '.properties-grid > *, .review-grid-new > *, .stay-types-grid > *, .why-grid > *, .reel-grid > *'
+      '.properties-grid > *, .review-grid-new > *, .stay-types-grid > *, .why-grid > *, .reel-grid > *, .ppv-grid > *, .tg-grid > *, .tg-places-grid > *'
     ).forEach((c, i) => {
       if (c.classList.contains('roll-up') || c.matches(SD_SKIP)) return;
       c.classList.add('roll-up');
@@ -296,7 +299,9 @@ function injectFloatingCTA() {
   // Re-tag when dynamic content (properties/reviews) loads in, then re-arm the
   // safety net so freshly injected cards can't get stuck hidden either.
   const sdMo = new MutationObserver(() => { sdAutoAnimate(); setTimeout(sdRevealAll, 2500); });
-  document.querySelectorAll('.properties-grid, .review-grid-new, .stay-types-grid, .why-grid, .swipe-wrap').forEach(g => {
+  document.querySelectorAll(
+    '.properties-grid, .review-grid-new, .stay-types-grid, .why-grid, .swipe-wrap, #property-content'
+  ).forEach(g => {
     sdMo.observe(g, { childList: true });
   });
 

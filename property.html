@@ -1541,13 +1541,13 @@ function render(p, host, reviews) {
         </div>
 
         <!-- About -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3>About This Stay</h3>
           <div class="prop-description">${formatDescription(p.description)}</div>
         </div>
 
         <!-- Amenities -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3>Amenities</h3>
           <div class="amenities-grid">
             ${amens.length
@@ -1557,7 +1557,7 @@ function render(p, host, reviews) {
         </div>
 
         <!-- What's Included -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3>What's Included</h3>
           <div class="included-grid">
             <div class="included-item"><span class="included-icon">🛏️</span><span class="included-val">${p.beds} BHK</span><span class="included-lbl">Bedrooms</span></div>
@@ -1573,7 +1573,7 @@ function render(p, host, reviews) {
         </div>
 
         <!-- Availability Calendar -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
             Availability
             <span id="avail-cal-hint" style="font-size:.74rem;font-weight:500;color:var(--gray-400)">Select check-in date</span>
@@ -1592,7 +1592,7 @@ function render(p, host, reviews) {
         </div>
 
         <!-- Map / Location -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3 style="display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Location</h3>
           <p style="margin-bottom:14px">
             ${esc(p.location||'')} — ${esc((p.location||'').split(',').slice(-1)[0]?.trim()||'India')}
@@ -1611,7 +1611,7 @@ function render(p, host, reviews) {
 
         <!-- Add-ons (dynamic, admin-editable) -->
         ${(p.addons && p.addons.length)
-          ? `<div class="prop-section">
+          ? `<div class="prop-section reveal">
               <h3>Add-on Services</h3>
               <div class="addons-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px">
                 ${p.addons.map(a => {
@@ -1627,7 +1627,7 @@ function render(p, host, reviews) {
           : ''}
 
         <!-- House Rules (dynamic) -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3>House Rules</h3>
           <ul class="rules-list">
             ${renderRules(p.rules||[], p.checkin_time||'12:00 PM (Noon)', p.checkout_time||'10:00 AM')}
@@ -1635,13 +1635,13 @@ function render(p, host, reviews) {
         </div>
 
         <!-- FAQ -->
-        <div class="prop-section">
+        <div class="prop-section reveal">
           <h3>Frequently Asked Questions</h3>
           <div class="faq-list">${buildFaqHtml()}</div>
         </div>
 
         <!-- Reviews -->
-        <div class="prop-section" id="reviews-section">
+        <div class="prop-section reveal" id="reviews-section">
           <h3 style="display:flex;align-items:center;gap:8px">
             ${STAR_SVG} ${avg}
             <span style="font-weight:500;color:var(--gray-500);font-size:.95rem">· ${rcnt} Review${rcnt!==1?'s':''}</span>
@@ -2456,7 +2456,7 @@ function buildNearbyHtml(location) {
   const inner = spots
     ? spots.map(_nearbyItemHtml).join('')
     : '<div style="color:var(--gray-400);font-size:13px;padding:8px 0">Loading nearby places…</div>';
-  return `<div class="prop-section" id="nearby-section">
+  return `<div class="prop-section reveal" id="nearby-section">
     <h3>Nearby Attractions</h3>
     <div class="nearby-grid" id="nearby-grid">${inner}</div>
   </div>`;
