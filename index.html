@@ -396,18 +396,26 @@
       will-change: opacity, transform;
     }
     .slide.active { opacity: 1; z-index: 1; transform: rotateY(0deg) scale(1); }
+
+    /* Ken Burns — a proper slow pan+zoom while each slide is on screen, not just
+       a flat zoom. Alternates direction per slide (.pan-b) so consecutive slides
+       don't all drift the same way. Ends slightly over 100% scale so the pan
+       never reveals a gap at the photo's edge. */
     .slide img, .slide video {
       width: 100%; height: 100%;
       object-fit: cover;
       object-position: center;
       display: block;
-      transform: scale(1.05);
-      transition: transform 7s cubic-bezier(.25,0,.25,1);
+      transform: scale(1.18);
     }
-    .slide.active img, .slide.active video { transform: scale(1); }
+    @keyframes kenBurnsA { from { transform: scale(1.18) translate(2%, -1.5%); } to { transform: scale(1.04) translate(0, 0); } }
+    @keyframes kenBurnsB { from { transform: scale(1.18) translate(-2%, 1.5%); } to { transform: scale(1.04) translate(0, 0); } }
+    .slide.active img, .slide.active video { animation: kenBurnsA 6.5s cubic-bezier(.25,0,.25,1) forwards; }
+    .slide.pan-b.active img, .slide.pan-b.active video { animation-name: kenBurnsB; }
+    .slide.active video { animation-duration: 9s; } /* video slides stay on screen longer (8s dwell) */
     @media (prefers-reduced-motion: reduce) {
       .slide { transform: none !important; transition: opacity 1.1s ease !important; }
-      .slide img, .slide video { transition: none !important; transform: none !important; }
+      .slide img, .slide video { animation: none !important; transform: none !important; }
     }
 
     /* Natural dark overlay — images stay clear */
@@ -2117,7 +2125,10 @@
     dots   = document.querySelectorAll('.slider-dot');
     current = 0;
     if (slides.length === 0) return;
-    slides.forEach((s, i) => s.classList.toggle('active', i === 0));
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === 0);
+      s.classList.toggle('pan-b', i % 2 === 1); // alternate Ken Burns pan direction per slide
+    });
     dots.forEach((d, i) => {
       d.classList.toggle('active', i === 0);
       d.addEventListener('click', () => { goToSlide(+d.dataset.index); resetTimer(); });
