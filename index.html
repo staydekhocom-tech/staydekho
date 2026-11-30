@@ -1481,7 +1481,8 @@
          viewport height per section with nothing to show for it. */
       .section { padding: 56px 0; }
       .section-sm { padding: 40px 0; }
-      .hero-search-wrap { bottom: 16px; }
+      /* Stretch closer to the screen edges and sit a touch lower/shorter. */
+      .hero-search-wrap { bottom: 16px; width: calc(100vw - 16px); }
       /* Compact grid instead of 4 full-width stacked rows — same fields, same
          look, just ~40% shorter so the hero photo shows through far more.
          Row 1: destination (full width) · Row 2: check-in | check-out ·
@@ -1508,8 +1509,8 @@
       .search-field {
         border-bottom: 1px solid rgba(255,255,255,.2);
         border-radius: 0;
-        padding: 13px 14px;
-        min-height: 56px;
+        padding: 10px 14px;
+        min-height: 46px;
         justify-content: center;
       }
       /* Destination spans both columns (row 1) */
