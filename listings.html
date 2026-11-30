@@ -828,7 +828,8 @@ const sorted = sortProps(list);
 
   /* ── Scroll-to-top ──────────────────────────────────── */
   window.addEventListener('scroll', () => {
-    document.getElementById('scroll-top').classList.toggle('visible', window.scrollY > 400);
+    const st = document.getElementById('scroll-top');
+    if (st) st.classList.toggle('visible', window.scrollY > 400);
   }, { passive: true });
 
   /* ── INIT ───────────────────────────────────────────── */
