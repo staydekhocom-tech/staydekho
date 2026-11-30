@@ -3,6 +3,7 @@ const Razorpay  = require('razorpay');
 const jwt       = require('jsonwebtoken');
 const { Booking, Property, Payment, DatePrice, User, Staff } = require('../db/models');
 const { protect, adminOnly, teamOrAdmin } = require('../middleware/auth');
+const { withGuestIdCount } = require('../db/guestIds');
 const { sendEmail, bookingCancelledHtml } = require('../services/email');
 const { blockCalendarForBooking, unblockCalendarIfFree, createCleaningTaskForCheckout, notifyGuestBookingCancelled } = require('../services/bookingAutomation');
 const { notifyTeamBookingCancelled, notifyGuestPaymentReceived } = require('../services/whatsapp');
@@ -47,7 +48,7 @@ router.get('/', protect, async (req, res) => {
         .sort({ created_at: -1 })
         .lean();
       bookings = bookings.map(b => ({
-        ...b,
+        ...withGuestIdCount(b),
         user_name:         b.user_id?.name,
         user_email:        b.user_id?.email,
         property_name:     b.property_id?.name,
@@ -59,7 +60,7 @@ router.get('/', protect, async (req, res) => {
         .sort({ created_at: -1 })
         .lean();
       bookings = bookings.map(b => ({
-        ...b,
+        ...withGuestIdCount(b),
         property_name:     b.property_id?.name,
         property_location: b.property_id?.location,
         property_images:   b.property_id?.images,

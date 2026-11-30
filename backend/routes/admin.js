@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const bcrypt   = require('bcryptjs');
 const { User, Property, Booking, Review } = require('../db/models');
 const { protect, adminOnly, teamOrAdmin, stripBookingMoney } = require('../middleware/auth');
+const { withGuestIdCount } = require('../db/guestIds');
 const { notifyStaffNewBooking } = require('../services/notify');
 const { blockCalendarForBooking, createCleaningTaskForCheckout } = require('../services/bookingAutomation');
 const { notifyTeamNewBooking, notifyGuestBookingConfirmed } = require('../services/whatsapp');
@@ -260,12 +261,45 @@ router.get('/bookings', teamOrAdmin('bookings'), async (req, res) => {
       .lean();
 
     const bookings = stripBookingMoney(docs.map(b => ({
-      ...b,
+      ...withGuestIdCount(b),
       user_name:     b.user_id?.name,
       property_name: b.property_id?.name,
     })), req.user.role);
 
     res.json({ bookings });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/admin/bookings/:id/guest-ids — the govt ID photos staff captured at check-in.
+// Cloudinary entries are `authenticated` assets, so each one gets a signed delivery URL here;
+// the raw stored URL alone won't open.
+router.get('/bookings/:id/guest-ids', teamOrAdmin('bookings'), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Booking not found' });
+    const booking = await Booking.findById(req.params.id).select('guest_id_photos guest_name').lean();
+    if (!booking) return res.status(404).json({ error: 'Booking not found' });
+
+    let entries = [];
+    try { entries = JSON.parse(booking.guest_id_photos || '[]'); } catch { entries = []; }
+    if (!Array.isArray(entries)) entries = [];
+
+    let cld = null;
+    if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_CLOUD_NAME !== 'your_cloud_name') {
+      cld = require('cloudinary').v2;
+      cld.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
+    }
+
+    const photos = entries.map(e => {
+      if (typeof e === 'string') return { url: e, at: null };
+      const url = (e.public_id && cld)
+        ? cld.url(e.public_id, { type: 'authenticated', sign_url: true, secure: true, resource_type: 'image' })
+        : e.url;
+      return { url, at: e.at || null };
+    });
+
+    res.json({ guest_name: booking.guest_name, photos });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -1164,6 +1164,17 @@
   </div>
 </div>
 
+<!-- ── Guest ID photos (captured by staff at check-in) ── -->
+<div class="modal-bd" id="guest-ids-modal">
+  <div class="modal" style="max-width:720px;width:720px">
+    <div class="modal-hdr">
+      <div class="modal-title" id="gids-title">Guest IDs</div>
+      <button class="modal-close" onclick="closeModal('guest-ids-modal')">✕</button>
+    </div>
+    <div id="gids-body" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px"></div>
+  </div>
+</div>
+
 <!-- ── Team Access modal (restricted dashboard login, no money) ── -->
 <div class="modal-bd" id="team-access-modal">
   <div class="modal" style="max-width:420px">
@@ -1748,6 +1759,7 @@ async function initAdmin() {
       propId: (b.property_id?._id || b.property_id || '').toString(),
       razorpay_payment_id: b.razorpay_payment_id || null,
       booked_by_name: b.booked_by_name || null,
+      guest_id_count: b.guest_id_count || 0,
     }));
 
     users = (usersRes.users || []).map(u => ({
@@ -3073,6 +3085,7 @@ async function refreshMainBookings() {
       guest_phone: b.guest_phone || '', nights: b.nights || 1,
       status: b.status || 'pending', propId: (b.property_id?._id || b.property_id || '').toString(),
       booked_by_name: b.booked_by_name || null,
+      guest_id_count: b.guest_id_count || 0,
     }));
     applyBookingFilters();
     renderRecentBookings(bookings.slice(0, 5));
@@ -3796,6 +3809,9 @@ function filterUsers(q) { renderUsers(users.filter(u => (u.name || '').toLowerCa
 function renderProps(list) { document.getElementById('prop-grid').innerHTML = list.map(p => { const imgs = p.images && p.images.length ? p.images : (p.img ? [p.img] : []); const cover = imgs[0] || 'https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'; const count = imgs.length; const thumbs = imgs.slice(1, 4).map(src => `<img src="${src}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:2px solid #fff" onerror="this.style.display='none'"/>`).join(''); return `<div class="prop-card"><div style="position:relative"><img class="prop-img" src="${cover}" alt="${p.name}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'"/>${count > 1 ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:100px">📷 ${count} photos</span>` : ''}</div><div class="prop-body"><div class="prop-name">${p.name}</div><div class="prop-loc">📍 ${p.location}</div>${count > 1 ? `<div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">${thumbs}${count>4?`<span style="font-size:11px;color:var(--gray-400);margin-left:2px">+${count-4} more</span>`:''}` + `</div>` : ''}<div class="prop-meta"><div><div class="prop-price">₹${p.price.toLocaleString('en-IN')}<span style="font-weight:400;color:var(--gray-400);font-size:12px">/night</span></div><div class="prop-info">👤 ${p.guests} guests · 🛏 ${p.beds} beds</div></div><span class="badge ${p.status==='Active'?'b-active':'b-inactive'}">${p.status}</span></div><div class="prop-actions"><button class="btn btn-primary btn-sm" style="flex:1" onclick="openPropDash('${p.id}')">📊 Details</button><button class="btn btn-outline btn-sm" style="flex:1" onclick="editProp('${p.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteProp('${p.id}')">🗑</button></div></div></div>`; }).join(''); }
 function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); document.getElementById('bookings-tbody').innerHTML = rows.map(b => { const st = b.status || 'pending'; const actions = []; if (st === 'pending') actions.push(`<button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:none;padding:4px 8px" onclick="confirmBookingWithCheck('${b.id}',${!!b.razorpay_payment_id})">✓ Confirm</button>`); if (st !== 'cancelled') actions.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled')">✕</button>`); actions.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice">📋 Proforma</button>`);
   actions.push(`<button class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','owner')" title="Owner Payout Statement">🏠 Owner</button>`);
+  actions.push(b.guest_id_count
+    ? `<button class="btn btn-sm" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:4px 8px" onclick="openGuestIds('${b.id}')" title="Guest ID photos captured at check-in">🪪 IDs (${b.guest_id_count})</button>`
+    : `<span style="font-size:10.5px;color:var(--gray-400);align-self:center" title="Staff haven't saved any guest ID for this booking yet">🪪 No ID</span>`);
   // Balance pending button
   const balanceAmt = b.balance_amount || b.balanceAmount;
   const balancePaid = b.balance_paid || b.balancePaid;
@@ -3813,6 +3829,28 @@ function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); docu
     ? `<div style="font-size:10px;color:#16a34a;font-weight:600;margin-top:3px">✓ Online Paid</div>`
     : (st === 'pending' ? `<div style="font-size:10px;color:#854d0e;font-weight:600;margin-top:3px">⚠ Unpaid</div>` : '');
   return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${b.guest}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join(''); }
+
+async function openGuestIds(id) {
+  const body = document.getElementById('gids-body');
+  const b = bookings.find(x => String(x.id) === String(id));
+  document.getElementById('gids-title').textContent = `Guest IDs — ${b ? b.guest : ''} (#${bookingSeqNo(id)})`;
+  body.innerHTML = '<div style="color:var(--gray-400);font-size:13px">Loading…</div>';
+  document.getElementById('guest-ids-modal').classList.add('open');
+  try {
+    const d = await request('GET', `/admin/bookings/${id}/guest-ids`);
+    const photos = d.photos || [];
+    if (!photos.length) { body.innerHTML = '<div style="color:var(--gray-400);font-size:13px">No ID photos saved for this booking yet.</div>'; return; }
+    body.innerHTML = photos.map((p, i) => {
+      const when = p.at ? new Date(p.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+      return `<a href="${p.url}" target="_blank" rel="noopener" style="display:block;text-decoration:none;color:inherit">
+        <img src="${p.url}" alt="Guest ID ${i + 1}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:1px solid var(--gray-200);background:#f5f5f5"/>
+        <div style="font-size:11px;color:var(--gray-400);margin-top:4px">#${i + 1}${when ? ' · ' + when : ''}</div>
+      </a>`;
+    }).join('');
+  } catch (e) {
+    body.innerHTML = `<div style="color:#b91c1c;font-size:13px">Could not load IDs: ${e.message}</div>`;
+  }
+}
 
 // Short sequential booking number: oldest booking = #1 (full Mongo id in hover tooltip)
 function bookingSeqNo(id) {
