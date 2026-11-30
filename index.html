@@ -1521,7 +1521,12 @@
       .search-box > .search-field:nth-child(3) { border-right: 1px solid rgba(255,255,255,.2); }
       .search-field:last-of-type { border-bottom: none; }
       .search-btn {
+        /* Base desktop rule fixes width at 52px (just enough for the bare
+           icon) — this button also carries " Search" text on mobile, so it
+           needs to grow to fit instead of clipping/overflowing the text. */
+        width: auto;
         height: 44px;
+        padding: 0 18px;
         border-radius: 12px;
         margin: 8px;
         justify-content: center;
