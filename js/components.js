@@ -212,6 +212,28 @@ function injectFloatingCTA() {
     </a>
   `;
   document.body.appendChild(wrap);
+
+  // Mobile only: lift these buttons clear of whatever bottom search card a
+  // page has (home's .hero-search-wrap, listings' .search-card) while that
+  // card is actually on screen, so they never sit on top of its fields or
+  // button — and drop back to the normal, thumb-reachable spot the instant
+  // it scrolls out of view. The clearance is computed from the card's own
+  // live position, not a hardcoded number, so it works regardless of how
+  // tall any given page's card is.
+  const searchCard = document.querySelector('.hero-search-wrap, .search-card');
+  if (searchCard) {
+    const mq = window.matchMedia('(max-width: 700px)');
+    const updateFloatClearance = () => {
+      if (!mq.matches) { wrap.style.bottom = ''; return; }
+      const r = searchCard.getBoundingClientRect();
+      wrap.style.bottom = (r.top < window.innerHeight && r.bottom > 0)
+        ? Math.max(80, window.innerHeight - r.top + 12) + 'px'
+        : '';
+    };
+    window.addEventListener('scroll', updateFloatClearance, { passive: true });
+    window.addEventListener('resize', updateFloatClearance, { passive: true });
+    updateFloatClearance();
+  }
 }
 
 // ── Inject nav + footer ───────────────────────────────

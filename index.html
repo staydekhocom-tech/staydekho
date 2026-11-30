@@ -1535,13 +1535,9 @@
         font-weight: 700;
       }
       .search-btn::after { content: ' Search'; }
-      /* The shared floating WhatsApp/Call buttons default to bottom:80px,
-         which sits right on top of this page's hero search card (the only
-         page with a card down there) — lift them clear of it, mobile only,
-         but ONLY while the hero card is actually on screen (toggled by the
-         IntersectionObserver below) so they drop back to the normal,
-         thumb-reachable spot as soon as you scroll past it. */
-      body.sd-float-clear #sd-float-cta { bottom: 215px !important; right: 14px !important; }
+      /* Floating WhatsApp/Call button clearance above the hero search card
+         is now handled generically (for every page with a bottom search
+         card) in js/components.js — nothing page-specific needed here. */
       /* Bigger tap targets on the guest +/- and destination chips — 22px and
          38px were both under the ~40px minimum for a comfortable thumb tap. */
       .gctr-btn { width: 36px; height: 36px; font-size: 16px; }
@@ -2059,7 +2055,7 @@
 <!-- ── SCRIPTS ────────────────────────────────────────────── -->
 <script src="js/config.js?v=20260922"></script>
 <script src="js/api.js?v=20260922" onerror="void(0)"></script>
-<script src="js/components.js?v=20261129" onerror="void(0)"></script><script>
+<script src="js/components.js?v=20261130" onerror="void(0)"></script><script>
   /* ── Footer social links from config ── */
   (function wireFooterSocial() {
     const cfg = window.SD || {};
@@ -2152,18 +2148,6 @@
   })();
 
   let slides, dots, current = 0, autoTimer = null;
-
-  // Lift the floating WhatsApp/Call buttons clear of the hero search card
-  // only while that card is actually on screen; drop back to the normal
-  // spot the instant it scrolls out of view.
-  (function () {
-    const card = document.querySelector('.hero-search-wrap');
-    if (!card || !('IntersectionObserver' in window)) return;
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach(e => document.body.classList.toggle('sd-float-clear', e.isIntersecting));
-    }, { threshold: 0 });
-    obs.observe(card);
-  })();
 
   function initHeroSlider() {
     slides = document.querySelectorAll('.slide');
