@@ -223,16 +223,29 @@ function injectFloatingCTA() {
   const searchCard = document.querySelector('.hero-search-wrap, .search-card');
   if (searchCard) {
     const mq = window.matchMedia('(max-width: 700px)');
-    const updateFloatClearance = () => {
-      if (!mq.matches) { wrap.style.bottom = ''; return; }
+    let ticking = false;
+    const apply = () => {
+      ticking = false;
+      if (!mq.matches) { wrap.style.removeProperty('bottom'); return; }
       const r = searchCard.getBoundingClientRect();
-      wrap.style.bottom = (r.top < window.innerHeight && r.bottom > 0)
-        ? Math.max(80, window.innerHeight - r.top + 12) + 'px'
-        : '';
+      if (r.top < window.innerHeight && r.bottom > 0) {
+        // !important so this always wins regardless of event ordering —
+        // a plain inline value was observed losing out to the stylesheet's
+        // default bottom:80px on some re-layouts.
+        wrap.style.setProperty('bottom', Math.max(80, window.innerHeight - r.top + 12) + 'px', 'important');
+      } else {
+        wrap.style.removeProperty('bottom');
+      }
     };
-    window.addEventListener('scroll', updateFloatClearance, { passive: true });
-    window.addEventListener('resize', updateFloatClearance, { passive: true });
-    updateFloatClearance();
+    const requestApply = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(apply);
+    };
+    window.addEventListener('scroll', requestApply, { passive: true });
+    window.addEventListener('resize', requestApply, { passive: true });
+    window.addEventListener('load', requestApply);
+    requestApply();
   }
 }
 
