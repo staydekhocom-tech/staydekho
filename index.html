@@ -1481,9 +1481,10 @@
          viewport height per section with nothing to show for it. */
       .section { padding: 56px 0; }
       .section-sm { padding: 40px 0; }
-      /* Full-bleed — card touches both screen edges, sits a touch shorter. */
-      .hero-search-wrap { bottom: 16px; width: 100vw; left: 0; transform: none; }
-      .search-box { border-radius: 0; }
+      /* Full-bleed — card touches left, right AND bottom screen edges, no
+         gap strip of photo peeking out underneath it. */
+      .hero-search-wrap { bottom: 0; width: 100vw; left: 0; transform: none; }
+      .search-box { border-radius: 0; padding-bottom: 14px; }
       /* Compact grid instead of 4 full-width stacked rows — same fields, same
          look, just ~40% shorter so the hero photo shows through far more.
          Row 1: destination (full width) · Row 2: check-in | check-out ·
