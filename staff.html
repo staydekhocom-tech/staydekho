@@ -99,6 +99,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .preview-img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;position:relative}
 .preview-wrap{position:relative}
 .preview-del{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.preview-num{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}
+.gid-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.gid-pick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border:2px dashed #ddd;border-radius:12px;background:#fff;font-size:14px;font-weight:600;color:#444;cursor:pointer}
+.gid-pick button:active{border-color:#8B1717;background:#fff8f8}
+.gid-pick span{font-size:28px;line-height:1}
+.gid-count{font-size:13px;color:#555;margin:-4px 0 12px;display:none}
+.gid-count b{color:#8B1717}
 
 /* ── Issue form ── */
 .issue-input{width:100%;padding:12px 14px;border:1.5px solid #ddd;border-radius:10px;font-size:15px;outline:none;margin-bottom:10px}
@@ -317,8 +324,8 @@ textarea.issue-input{resize:none;height:80px;font-family:inherit}
   <div class="page" id="page-guestid">
     <div class="ready-hero">
       <div style="font-size:40px;margin-bottom:10px">🪪</div>
-      <h2>Save Guest ID</h2>
-      <p>Select the booking and capture a photo of the guest's valid govt ID at check-in.</p>
+      <h2>Save Guest IDs</h2>
+      <p>Select the booking and add a photo of every guest's valid govt ID — front &amp; back, as many as needed.</p>
     </div>
 
     <div class="card">
@@ -328,13 +335,17 @@ textarea.issue-input{resize:none;height:80px;font-family:inherit}
           <option value="">— Select a booking —</option>
         </select>
 
-        <p style="font-size:13px;font-weight:500;margin-bottom:8px;color:#444">Guest ID Photo(s)</p>
-        <div class="upload-zone" id="guestid-upload-zone" onclick="document.getElementById('guestid-photo-input').click()">
-          <div style="font-size:36px">📷</div>
-          <p>Tap to take a photo of the guest's ID or select from gallery</p>
+        <p style="font-size:13px;font-weight:500;margin-bottom:8px;color:#444">Guest ID Photos</p>
+        <!-- Camera input takes one shot per tap (that's how phone cameras work),
+             so it's a separate button from the gallery, which allows multi-select. -->
+        <div class="gid-pick">
+          <button type="button" onclick="document.getElementById('guestid-camera-input').click()"><span>📷</span>Take Photo</button>
+          <button type="button" onclick="document.getElementById('guestid-photo-input').click()"><span>🖼️</span>From Gallery</button>
         </div>
-        <input type="file" id="guestid-photo-input" accept="image/*" multiple capture="environment" style="display:none" onchange="handleGuestIdPhotos(event)">
+        <input type="file" id="guestid-camera-input" accept="image/*" capture="environment" style="display:none" onchange="handleGuestIdPhotos(event)">
+        <input type="file" id="guestid-photo-input" accept="image/*" multiple style="display:none" onchange="handleGuestIdPhotos(event)">
 
+        <p class="gid-count" id="guestid-count"></p>
         <div class="photo-preview" id="guestid-photo-preview"></div>
 
         <button class="btn-primary" id="guestid-btn" onclick="submitGuestId()">Save Guest ID</button>
@@ -1230,24 +1241,52 @@ async function loadGuestIdBookings() {
     unique.map(b => `<option value="${b.id}">${b.guest_name} — ${fmt(b.checkin)}</option>`).join('');
 }
 
-function handleGuestIdPhotos(e) {
-  Array.from(e.target.files).forEach(file => {
-    const reader = new FileReader();
-    reader.onload = ev => {
-      guestIdPhotos.push(ev.target.result);
-      renderGuestIdPreviews();
+// Phone photos are 3–5MB each; shrink to ~1600px JPEG (~200–400KB) so a whole
+// group's IDs fit in one upload. Still sharp enough to read an ID card.
+function compressGuestIdImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.82));
     };
-    reader.readAsDataURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read image')); };
+    img.src = url;
   });
+}
+
+const GUEST_ID_MAX = 30;
+
+async function handleGuestIdPhotos(e) {
+  const files = Array.from(e.target.files);
   e.target.value = '';
+  for (const file of files) {
+    if (guestIdPhotos.length >= GUEST_ID_MAX) { toast(`Max ${GUEST_ID_MAX} photos per save`); break; }
+    try {
+      guestIdPhotos.push(await compressGuestIdImage(file));
+      renderGuestIdPreviews();
+    } catch { toast('One photo could not be read — try again'); }
+  }
 }
 
 function renderGuestIdPreviews() {
   document.getElementById('guestid-photo-preview').innerHTML = guestIdPhotos.map((src, i) => `
     <div class="preview-wrap">
       <img class="preview-img" src="${src}" alt="ID photo ${i+1}">
+      <span class="preview-num">${i+1}</span>
       <button class="preview-del" onclick="removeGuestIdPhoto(${i})">×</button>
     </div>`).join('');
+  const count = document.getElementById('guestid-count');
+  const n = guestIdPhotos.length;
+  count.style.display = n ? 'block' : 'none';
+  count.innerHTML = `<b>${n} photo${n === 1 ? '' : 's'}</b> added — keep tapping Take Photo for the next guest / back side`;
+  document.getElementById('guestid-btn').textContent = n ? `Save ${n} ID Photo${n === 1 ? '' : 's'}` : 'Save Guest ID';
 }
 
 function removeGuestIdPhoto(i) { guestIdPhotos.splice(i, 1); renderGuestIdPreviews(); }
@@ -1268,15 +1307,14 @@ async function submitGuestId() {
     });
     const data = await r.json();
     if (r.ok) {
-      toast('Guest ID saved ✅', 3000);
+      toast(`Saved ✅ — ${data.total} ID photo${data.total === 1 ? '' : 's'} on this booking now`, 3500);
       guestIdPhotos = [];
-      document.getElementById('guestid-photo-preview').innerHTML = '';
       document.getElementById('guestid-booking-select').value = '';
     } else {
       toast(data.error || 'Something went wrong');
     }
   } catch { toast('Could not connect. Try again.'); }
-  finally { btn.disabled = false; btn.textContent = 'Save Guest ID'; }
+  finally { btn.disabled = false; renderGuestIdPreviews(); }
 }
 
 // ── Issue ──────────────────────────────────────────────────

@@ -225,23 +225,63 @@ router.post('/room-ready', staffProtect, async (req, res) => {
 });
 
 // ── POST /api/staff/guest-id ───────────────────────────────
-// Staff captures a photo of the guest's valid govt ID at check-in — saved on the booking itself,
+// Staff captures photos of every guest's valid govt ID at check-in — saved on the booking itself,
 // so it's in one place for any future requirement (no separate lookup needed).
+// Each save ADDS to what's already there (a group's IDs often get captured in more than one go).
+// Photos go to Cloudinary as `authenticated` assets — govt IDs shouldn't sit at a public URL,
+// so viewing one later needs a signed URL built from the stored public_id.
+const GUEST_ID_MAX_PER_SAVE = 30;
+
+function uploadGuestIdToCloudinary(cld, dataUrl, bookingId) {
+  return cld.uploader.upload(dataUrl, {
+    folder: `staydekho/guest-ids/${bookingId}`,
+    type: 'authenticated',
+    resource_type: 'image',
+  });
+}
+
 router.post('/guest-id', staffProtect, async (req, res) => {
   try {
     const { booking_id, photos } = req.body;
     if (!booking_id) return res.status(400).json({ error: 'booking_id required' });
     if (!Array.isArray(photos) || !photos.length) return res.status(400).json({ error: 'At least 1 ID photo required' });
+    if (photos.length > GUEST_ID_MAX_PER_SAVE) return res.status(400).json({ error: `Max ${GUEST_ID_MAX_PER_SAVE} photos per save` });
+    if (!photos.every(p => typeof p === 'string' && p.startsWith('data:image/'))) {
+      return res.status(400).json({ error: 'Invalid photo data' });
+    }
 
     const propIds = staffPropIds(req.staff);
     const propFilter = propIds.length === 1 ? propIds[0] : { $in: propIds };
     const booking = await Booking.findOne({ _id: booking_id, property_id: propFilter });
     if (!booking) return res.status(404).json({ error: 'Booking not found' });
 
-    booking.guest_id_photos = JSON.stringify(photos);
+    let cld = null;
+    if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_CLOUD_NAME !== 'your_cloud_name') {
+      cld = require('cloudinary').v2;
+      cld.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
+    }
+
+    const now = new Date();
+    const added = [];
+    for (let i = 0; i < photos.length; i += 4) {
+      const batch = photos.slice(i, i + 4);
+      const results = await Promise.all(batch.map(async (p) => {
+        if (!cld) return { url: p, at: now, by: req.staff.id };
+        const r = await uploadGuestIdToCloudinary(cld, p, booking._id.toString());
+        return { url: r.secure_url, public_id: r.public_id, at: now, by: req.staff.id };
+      }));
+      added.push(...results);
+    }
+
+    let existing = [];
+    try { existing = JSON.parse(booking.guest_id_photos || '[]'); } catch { existing = []; }
+    if (!Array.isArray(existing)) existing = [];
+    const all = existing.concat(added);
+
+    booking.guest_id_photos = JSON.stringify(all);
     await booking.save();
 
-    res.json({ success: true });
+    res.json({ success: true, added: added.length, total: all.length });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
