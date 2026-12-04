@@ -801,7 +801,7 @@
      content card overlapping it, chips + amenity icons, booking bar
   ═══════════════════════════════════════════ */
   @media (max-width: 600px) {
-    .prop-main { padding-top: 0 !important; padding-bottom: 110px !important; }
+    .prop-main { padding-top: 62px !important; padding-bottom: 110px !important; } /* sits right under the fixed 62px navbar */
     #property-content .breadcrumb,
     #property-content .gallery-wrap,
     #property-content #cat-tabs,
@@ -854,6 +854,11 @@
     .mob-sticky-bar { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 0;
       border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.12); }
     .mob-sticky-price { font-size: 1.3rem; line-height: 1.1; }
+    .mob-sticky-price #mob-s-price { font-size: inherit; font-weight: 800; color: var(--dark); }
+    /* Check-in / check-out side by side, compact */
+    .checkinout-strip { flex-direction: row !important; }
+    .checkinout-strip > div { flex: 1 1 0 !important; width: auto !important; padding: 10px 12px !important; }
+    .checkinout-strip > div > div:last-child { font-size: .98rem !important; }
     .mob-s-guests { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 3px 0 0;
       font: 600 .74rem 'Inter', sans-serif; color: var(--dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
     .mob-s-wa { width: 44px; height: 44px; padding: 0 !important; border-radius: 50%; display: grid; place-items: center; }
