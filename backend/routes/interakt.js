@@ -6,8 +6,11 @@
 // ║  don't change when WA_PROVIDER flips to meta.           ║
 // ╚══════════════════════════════════════════════════════╝
 const router = require('express').Router();
-const { WhatsAppLead, WhatsAppMessage } = require('../db/models');
-const { protect, adminOnly } = require('../middleware/auth');
+const jwt = require('jsonwebtoken');
+const { WhatsAppLead, WhatsAppMessage, WAQuickReply, User } = require('../db/models');
+const { protect, adminOnly, teamOrAdmin } = require('../middleware/auth');
+const leadScore = require('../services/waLeadScore');
+const waPush = require('../services/waPush');
 const wa = require('../services/waProvider');
 const inbox = require('../services/waInbox');
 
@@ -98,11 +101,34 @@ router.post('/webhook', async (req, res) => {
 
 // .lean() skips the schema's toJSON transform — add the string id back.
 const withId = doc => ({ ...doc, id: doc._id.toString() });
+const isAdmin = req => req.user?.role === 'admin';
+const canWa = teamOrAdmin('whatsapp');
+
+// Team members see chats assigned to them plus unassigned ones; admins see all.
+function visibleFilter(req) {
+  return isAdmin(req) ? {} : { $or: [{ assigned_to_id: req.user._id }, { assigned_to_id: null }] };
+}
+function canSee(req, lead) {
+  return isAdmin(req) || !lead.assigned_to_id || String(lead.assigned_to_id) === String(req.user._id);
+}
+
+// Score is recomputed on every read so it decays as a lead goes quiet.
+function present(req, lead) {
+  const base = lead.toObject ? lead.toObject() : { ...lead };
+  const o = base._id ? withId(base) : base;
+  Object.assign(o, (({ score, temp, reasons }) => ({ score, temp, reasons }))(leadScore.score(o)));
+  if (!isAdmin(req)) delete o.quote_amount;
+  return o;
+}
 
 async function loadLead(req, res) {
   const lead = await WhatsAppLead.findById(req.params.id).catch(() => null);
-  if (!lead) res.status(404).json({ error: 'Lead not found' });
+  if (!lead || !canSee(req, lead)) { res.status(404).json({ error: 'Lead not found' }); return null; }
   return lead;
+}
+
+function emitLead(lead) {
+  inbox.events.emit('lead', { lead: lead.toJSON ? lead.toJSON() : lead });
 }
 
 function sendResult(res, r) {
@@ -111,7 +137,81 @@ function sendResult(res, r) {
   res.status(code).json({ error: r.error?.detail || r.error?.title || 'Send failed', code: r.error?.code, provider: r.provider });
 }
 
-// ── Diagnostics: which provider/number is actually live ──
+const WINDOW_MS = 24 * 3600e3;
+function windowClosed(lead) {
+  return lead.last_inbound_at && Date.now() - new Date(lead.last_inbound_at).getTime() > WINDOW_MS;
+}
+
+// Leads created before the tracking fields existed get them filled in once
+// from their message history, so old chats score and sort correctly too.
+let backfillDone = false;
+async function backfillOnce() {
+  if (backfillDone) return;
+  backfillDone = true;
+  const stale = await WhatsAppLead.find({ first_inbound_at: null }).limit(5000);
+  for (const lead of stale) {
+    const msgs = await WhatsAppMessage.find({ lead_id: lead._id, kind: { $ne: 'notification' } }).sort({ created_at: 1 }).lean();
+    const ins = msgs.filter(m => m.direction === 'inbound');
+    const outs = msgs.filter(m => m.direction === 'outbound');
+    if (!ins.length) continue;
+    lead.first_inbound_at = ins[0].created_at;
+    lead.last_inbound_at = lead.last_inbound_at || ins[ins.length - 1].created_at;
+    lead.msgs_in = ins.length; lead.msgs_out = outs.length;
+    const firstReply = outs.find(o => o.created_at > ins[0].created_at);
+    if (firstReply) lead.first_reply_at = firstReply.created_at;
+    const last = msgs[msgs.length - 1];
+    lead.awaiting_since = last.direction === 'inbound'
+      ? (ins.filter(m => !outs.some(o => o.created_at > m.created_at))[0]?.created_at || last.created_at)
+      : null;
+    for (const m of ins) leadScore.applySignals(lead, leadScore.extract(m.text, new Date(m.created_at)));
+    await lead.save().catch(() => {});
+  }
+}
+
+// ── Live updates (Server-Sent Events) ────────────────────
+// EventSource can't send headers, so the JWT comes as ?token=.
+router.get('/stream', async (req, res) => {
+  let user;
+  try {
+    const decoded = jwt.verify(String(req.query.token || ''), process.env.JWT_SECRET);
+    user = await User.findById(decoded.id).select('role permissions').lean();
+  } catch { /* fallthrough */ }
+  if (!user || !(user.role === 'admin' || (user.role === 'team' && user.permissions?.includes('whatsapp')))) return res.sendStatus(401);
+
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders();
+  res.write('retry: 4000\n\n');
+  const admin = user.role === 'admin';
+  const me = String(user._id);
+  const visible = async (leadId, lead) => {
+    if (admin) return true;
+    const l = lead || (leadId ? await WhatsAppLead.findById(leadId).select('assigned_to_id').lean() : null);
+    return !!l && (!l.assigned_to_id || String(l.assigned_to_id) === me);
+  };
+  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const onMessage = async d => {
+    if (!d.lead) return;  // notifications to non-chat numbers
+    if (!(await visible(null, d.lead))) return;
+    send('message', { lead: present({ user }, d.lead), message: d.message });
+  };
+  const onStatus = async d => { if (d.lead_id && await visible(d.lead_id)) send('status', d); };
+  const onUpdate = async d => { if (d.lead_id && await visible(d.lead_id)) send('update', d); };
+  const onLead = async d => { if (await visible(null, d.lead)) send('lead', { lead: present({ user }, d.lead) }); else send('lead-hidden', { id: String(d.lead._id || d.lead.id) }); };
+  inbox.events.on('message', onMessage);
+  inbox.events.on('status', onStatus);
+  inbox.events.on('update', onUpdate);
+  inbox.events.on('lead', onLead);
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => {
+    clearInterval(ping);
+    inbox.events.off('message', onMessage);
+    inbox.events.off('status', onStatus);
+    inbox.events.off('update', onUpdate);
+    inbox.events.off('lead', onLead);
+  });
+});
+
+// ── Diagnostics (admin) ──────────────────────────────────
 router.get('/health', protect, adminOnly, async (req, res) => {
   const s = await wa.status();
   const since = new Date(Date.now() - 7 * 24 * 3600 * 1000);
@@ -123,7 +223,6 @@ router.get('/health', protect, adminOnly, async (req, res) => {
   res.json(s);
 });
 
-// Recent outbound notification log — shows failures with Meta/Interakt's reason.
 router.get('/notifications', protect, adminOnly, async (req, res) => {
   const filter = { kind: 'notification' };
   if (req.query.status) filter.status = req.query.status;
@@ -131,7 +230,7 @@ router.get('/notifications', protect, adminOnly, async (req, res) => {
   res.json(rows.map(withId));
 });
 
-router.get('/templates', protect, adminOnly, async (req, res) => {
+router.get('/templates', protect, canWa, async (req, res) => {
   const p = req.query.provider ? wa.get(req.query.provider) : wa.active();
   if (!p) return res.status(400).json({ error: 'Unknown provider' });
   const r = await p.listTemplates();
@@ -139,72 +238,206 @@ router.get('/templates', protect, adminOnly, async (req, res) => {
   res.json({ provider: p.name, templates: r.templates });
 });
 
-// ── Leads + threads ──────────────────────────────────────
-router.get('/leads', protect, adminOnly, async (req, res) => {
-  const leads = await WhatsAppLead.find().sort({ last_msg_at: -1 }).lean();
-  res.json(leads.map(withId));
+// People a chat can be assigned to.
+router.get('/agents', protect, canWa, async (req, res) => {
+  const users = await User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: 'whatsapp' }] }).select('name email role').lean();
+  res.json(users.map(u => ({ id: String(u._id), name: u.name || u.email, role: u.role })));
 });
 
-router.get('/leads/:id/messages', protect, adminOnly, async (req, res) => {
-  const messages = await WhatsAppMessage.find({ lead_id: req.params.id }).sort({ created_at: 1 }).lean();
+router.get('/me', protect, canWa, (req, res) => {
+  res.json({ id: String(req.user._id), name: req.user.name, role: req.user.role });
+});
+
+// ── Leads + threads ──────────────────────────────────────
+router.get('/leads', protect, canWa, async (req, res) => {
+  await backfillOnce().catch(e => console.error('WA backfill error:', e.message));
+  const leads = await WhatsAppLead.find(visibleFilter(req)).sort({ last_msg_at: -1 }).limit(3000).lean();
+  res.json(leads.map(l => present(req, l)));
+});
+
+router.get('/leads/:id', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  res.json(present(req, lead));
+});
+
+router.get('/leads/:id/messages', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  const messages = await WhatsAppMessage.find({ lead_id: lead._id }).sort({ created_at: 1 }).limit(2000).lean();
   res.json(messages.map(withId));
 });
 
-router.post('/leads/:id/reply', protect, adminOnly, async (req, res) => {
+router.post('/leads/:id/reply', protect, canWa, async (req, res) => {
   const text = (req.body.text || '').trim();
   if (!text) return res.status(400).json({ error: 'text is required' });
   const lead = await loadLead(req, res); if (!lead) return;
+  if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — only an approved template can reach this guest now.', code: 'window_closed' });
   const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin', replyTo: req.body.reply_to }, { type: 'text', text });
+  if (r.ok) emitLead(lead);
   sendResult(res, r);
 });
 
 // url must already be hosted (POST /api/uploads/image → Cloudinary).
-router.post('/leads/:id/send-media', protect, adminOnly, async (req, res) => {
+router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
   const { url, caption, media_type, filename } = req.body;
   if (!url) return res.status(400).json({ error: 'url is required' });
   const type = ['image', 'video', 'audio', 'document'].includes(media_type) ? media_type : 'image';
   const lead = await loadLead(req, res); if (!lead) return;
+  if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });
   const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type, url, caption: caption || '', filename });
+  if (r.ok) emitLead(lead);
   sendResult(res, r);
 });
 
-// The only thing that reaches a guest outside the 24h window.
-router.post('/leads/:id/send-template', protect, adminOnly, async (req, res) => {
+router.post('/leads/:id/send-template', protect, canWa, async (req, res) => {
   const { template_name, language, params, header, buttons } = req.body;
   if (!template_name) return res.status(400).json({ error: 'template_name is required' });
   const lead = await loadLead(req, res); if (!lead) return;
   const body = Array.isArray(params) ? params.filter(p => p !== '') : [];
   const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' },
     { type: 'template', name: template_name, language: language || 'en', body, header, buttons: Array.isArray(buttons) ? buttons : [] });
+  if (r.ok) emitLead(lead);
   sendResult(res, r);
 });
 
-router.post('/leads/:id/read', protect, adminOnly, async (req, res) => {
-  const lead = await WhatsAppLead.findByIdAndUpdate(req.params.id, { unread: false }, { new: true });
+router.post('/leads/:id/read', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (lead.unread) { lead.unread = false; await lead.save(); emitLead(lead); }
   // Blue ticks on the guest's phone (Meta only; Interakt handles its own).
-  if (lead) {
-    const last = await WhatsAppMessage.findOne({ lead_id: lead._id, direction: 'inbound', wa_message_id: { $gt: '' } }).sort({ created_at: -1 }).lean();
-    if (last && last.provider === 'meta') wa.get('meta').markRead(last.wa_message_id).catch(() => {});
-  }
+  const last = await WhatsAppMessage.findOne({ lead_id: lead._id, direction: 'inbound', wa_message_id: { $gt: '' } }).sort({ created_at: -1 }).lean();
+  if (last && last.provider === 'meta') wa.get('meta').markRead(last.wa_message_id).catch(() => {});
   res.json({ success: true });
 });
 
 const VALID_STATUSES = ['new', 'contacted', 'quoted', 'converted', 'lost'];
-router.put('/leads/:id/status', protect, adminOnly, async (req, res) => {
-  const { status } = req.body;
-  if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
-  await WhatsAppLead.findByIdAndUpdate(req.params.id, { status });
+
+// One endpoint for every editable lead field the side panel exposes.
+router.put('/leads/:id', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  const b = req.body || {};
+  if (b.status !== undefined) {
+    if (!VALID_STATUSES.includes(b.status)) return res.status(400).json({ error: 'Invalid status' });
+    lead.status = b.status;
+    if (b.status !== 'lost') lead.lost_reason = '';
+  }
+  if (b.lost_reason !== undefined) lead.lost_reason = String(b.lost_reason).slice(0, 120);
+  if (b.name !== undefined) lead.name = String(b.name).slice(0, 80);
+  if (b.notes !== undefined) lead.notes = String(b.notes).slice(0, 5000);
+  const num = v => (v === '' || v === null ? null : (Number.isFinite(+v) ? +v : undefined));
+  if (b.guests !== undefined && num(b.guests) !== undefined) lead.guests = num(b.guests);
+  if (b.budget !== undefined && num(b.budget) !== undefined) lead.budget = num(b.budget);
+  if (b.quote_amount !== undefined && isAdmin(req) && num(b.quote_amount) !== undefined) lead.quote_amount = num(b.quote_amount);
+  if (b.travel_date !== undefined) {
+    lead.travel_date = b.travel_date ? new Date(b.travel_date) : null;
+    lead.trip_text = b.trip_text !== undefined ? String(b.trip_text).slice(0, 60) : '';
+  }
+  if (b.follow_up_at !== undefined) {
+    lead.follow_up_at = b.follow_up_at ? new Date(b.follow_up_at) : null;
+    lead.follow_up_notified = false;
+  }
+  if (b.follow_up_note !== undefined) lead.follow_up_note = String(b.follow_up_note).slice(0, 200);
+  await lead.save();
+  emitLead(lead);
+  res.json(present(req, lead));
+});
+
+// Back-compat for the old inbox UI.
+router.put('/leads/:id/status', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (!VALID_STATUSES.includes(req.body.status)) return res.status(400).json({ error: 'Invalid status' });
+  lead.status = req.body.status; await lead.save(); emitLead(lead);
+  res.json({ success: true });
+});
+router.put('/leads/:id/notes', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  lead.notes = String(req.body.notes || ''); await lead.save();
   res.json({ success: true });
 });
 
-router.put('/leads/:id/assign', protect, adminOnly, async (req, res) => {
-  await WhatsAppLead.findByIdAndUpdate(req.params.id, { assigned_to: String(req.body.assigned_to || '') });
+// Admin can assign to anyone; team can only claim an unassigned chat for
+// themselves or hand their own chat back.
+router.put('/leads/:id/assign', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  const target = req.body.user_id ? String(req.body.user_id) : '';
+  if (!isAdmin(req) && target && target !== String(req.user._id)) return res.status(403).json({ error: 'Team members can only assign chats to themselves' });
+  if (target) {
+    const u = await User.findById(target).select('name email role permissions').lean().catch(() => null);
+    if (!u || !(u.role === 'admin' || (u.role === 'team' && u.permissions?.includes('whatsapp')))) return res.status(400).json({ error: 'That user has no WhatsApp access' });
+    lead.assigned_to_id = u._id; lead.assigned_to = u.name || u.email;
+  } else if (req.body.assigned_to !== undefined && isAdmin(req) && !('user_id' in req.body)) {
+    lead.assigned_to = String(req.body.assigned_to || ''); lead.assigned_to_id = null;
+  } else {
+    lead.assigned_to_id = null; lead.assigned_to = '';
+  }
+  await lead.save();
+  emitLead(lead);
+  res.json(present(req, lead));
+});
+
+// ── Quick replies (/price, /location …) ─────────────────
+const DEFAULT_QUICK_REPLIES = [
+  { shortcut: 'hi', title: '👋 Greeting', text: "Hi! Thanks for reaching out to StayDekho 🙏 Could you share your check-in & check-out dates and group size? I'll share the best villas for you." },
+  { shortcut: 'dates', title: '📅 Ask dates', text: 'Which dates are you planning for, and how many guests will be staying?' },
+  { shortcut: 'price', title: '💰 Price', text: 'Sharing the pricing and availability for your dates shortly! Prices depend on dates and group size — weekdays are lighter on the pocket 😊' },
+  { shortcut: 'location', title: '📍 Location', text: "We're in Udaipur, Rajasthan 📍 I'll send you the exact location pin of the villa." },
+  { shortcut: 'checkin', title: '🕛 Check-in', text: 'Check-in is from 12:00 PM and check-out is by 10:00 AM. Early check-in / late check-out depends on availability — just let us know!' },
+  { shortcut: 'book', title: '✅ How to book', text: 'To confirm, we take a 30% advance and the balance is paid at check-in. Shall I send you the payment link?' },
+];
+
+router.get('/quick-replies', protect, canWa, async (req, res) => {
+  if (!(await WAQuickReply.estimatedDocumentCount())) {
+    await WAQuickReply.insertMany(DEFAULT_QUICK_REPLIES.map((q, i) => ({ ...q, sort: i }))).catch(() => {});
+  }
+  const rows = await WAQuickReply.find().sort({ sort: 1, created_at: 1 }).lean();
+  res.json(rows.map(withId));
+});
+
+const cleanShortcut = s => String(s || '').toLowerCase().replace(/^\//, '').replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+router.post('/quick-replies', protect, adminOnly, async (req, res) => {
+  const shortcut = cleanShortcut(req.body.shortcut);
+  const text = String(req.body.text || '').trim();
+  if (!shortcut || !text) return res.status(400).json({ error: 'shortcut and text are required' });
+  try {
+    const q = await WAQuickReply.create({ shortcut, title: String(req.body.title || '').slice(0, 40), text, sort: Date.now() % 1e9 });
+    res.status(201).json(withId(q.toObject()));
+  } catch (e) {
+    res.status(e.code === 11000 ? 409 : 500).json({ error: e.code === 11000 ? `/${shortcut} already exists` : e.message });
+  }
+});
+router.put('/quick-replies/:id', protect, adminOnly, async (req, res) => {
+  const upd = {};
+  if (req.body.shortcut !== undefined) upd.shortcut = cleanShortcut(req.body.shortcut);
+  if (req.body.title !== undefined) upd.title = String(req.body.title).slice(0, 40);
+  if (req.body.text !== undefined) upd.text = String(req.body.text).trim();
+  if (upd.shortcut === '' || upd.text === '') return res.status(400).json({ error: 'shortcut and text cannot be empty' });
+  try {
+    const q = await WAQuickReply.findByIdAndUpdate(req.params.id, upd, { new: true }).lean();
+    if (!q) return res.status(404).json({ error: 'Not found' });
+    res.json(withId(q));
+  } catch (e) {
+    res.status(e.code === 11000 ? 409 : 500).json({ error: e.code === 11000 ? 'Shortcut already exists' : e.message });
+  }
+});
+router.delete('/quick-replies/:id', protect, adminOnly, async (req, res) => {
+  await WAQuickReply.findByIdAndDelete(req.params.id);
   res.json({ success: true });
 });
 
-router.put('/leads/:id/notes', protect, adminOnly, async (req, res) => {
-  await WhatsAppLead.findByIdAndUpdate(req.params.id, { notes: String(req.body.notes || '') });
+// ── Push notifications (installable inbox PWA) ─────────
+router.get('/push/key', protect, canWa, async (req, res) => {
+  try { res.json({ key: await waPush.publicKey() }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.post('/push/subscribe', protect, canWa, async (req, res) => {
+  try { await waPush.subscribe(req.user._id, req.body.subscription, req.get('user-agent')); res.json({ success: true }); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+router.post('/push/unsubscribe', protect, canWa, async (req, res) => {
+  if (req.body.endpoint) await waPush.unsubscribe(String(req.body.endpoint));
   res.json({ success: true });
+});
+router.post('/push/test', protect, canWa, async (req, res) => {
+  const n = await waPush.sendTo([req.user._id], { title: '🔔 StayDekho Inbox', body: 'Notifications are working!', tag: 'wa-test', url: '/admin.html#wa' });
+  res.json({ sent: n });
 });
 
 module.exports = router;

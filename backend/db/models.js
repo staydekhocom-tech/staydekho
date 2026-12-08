@@ -341,7 +341,31 @@ const whatsappLeadSchema = new Schema({
   last_inbound_at: { type: Date, default: null },
   status:         { type: String, default: 'new', enum: ['new', 'contacted', 'quoted', 'converted', 'lost'] },
   notes:          { type: String, default: '' },
-  assigned_to:    { type: String, default: '' },  // team member's name — free text, not a user lookup
+  assigned_to:    { type: String, default: '' },  // display name of assignee
+  assigned_to_id: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+  // Response tracking — awaiting_since is set on a guest message and cleared
+  // by our reply, so "needs reply" and wait time are a single field lookup.
+  first_inbound_at: { type: Date, default: null },
+  first_reply_at:   { type: Date, default: null },
+  awaiting_since:   { type: Date, default: null },
+  msgs_in:          { type: Number, default: 0 },
+  msgs_out:         { type: Number, default: 0 },
+  // Buying signals picked out of the guest's messages (services/waLeadScore).
+  signals: {
+    dates:     { type: Boolean, default: false },
+    price:     { type: Boolean, default: false },
+    intent:    { type: Boolean, default: false },
+    objection: { type: Boolean, default: false },
+  },
+  trip_text:   { type: String, default: '' },   // "25-27 Dec" as the guest wrote it
+  travel_date: { type: Date, default: null },
+  guests:      { type: Number, default: null },
+  budget:      { type: Number, default: null },
+  quote_amount: { type: Number, default: null },  // admin-only (stripped for team)
+  lost_reason:  { type: String, default: '' },
+  follow_up_at:       { type: Date, default: null },
+  follow_up_note:     { type: String, default: '' },
+  follow_up_notified: { type: Boolean, default: false },
   // Which provider/number this contact last wrote in on, so a reply goes
   // out from the same business number they messaged.
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
@@ -382,6 +406,22 @@ const whatsappMessageSchema = new Schema({
 whatsappMessageSchema.index({ wa_message_id: 1 }, { partialFilterExpression: { wa_message_id: { $type: 'string', $gt: '' } } });
 whatsappMessageSchema.index({ lead_id: 1, created_at: 1 });
 
+// ── 27. WAQuickReply — "/price" style canned replies, managed in admin ──
+const waQuickReplySchema = new Schema({
+  shortcut: { type: String, required: true, unique: true },  // without the slash
+  title:    { type: String, default: '' },
+  text:     { type: String, required: true },
+  sort:     { type: Number, default: 0 },
+}, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+
+// ── 28. WAPushSub — browser push subscriptions for new-message alerts ──
+const waPushSubSchema = new Schema({
+  user_id:  { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  endpoint: { type: String, required: true, unique: true },
+  keys:     { p256dh: String, auth: String },
+  ua:       { type: String, default: '' },
+}, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+
 module.exports = {
   User:         mongoose.model('User',         userSchema),
   Property:     mongoose.model('Property',     propertySchema),
@@ -409,4 +449,6 @@ module.exports = {
   StaffIssue:      mongoose.model('StaffIssue',      staffIssueSchema),
   WhatsAppLead:    mongoose.model('WhatsAppLead',    whatsappLeadSchema),
   WhatsAppMessage: mongoose.model('WhatsAppMessage', whatsappMessageSchema),
+  WAQuickReply:    mongoose.model('WAQuickReply',    waQuickReplySchema),
+  WAPushSub:       mongoose.model('WAPushSub',       waPushSubSchema),
 };

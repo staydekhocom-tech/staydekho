@@ -33,6 +33,12 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 2. **Interakt-managed WABA** (+91 87692 22983, ID 1523541902725069) — Interakt is the BSP; needs `INTERAKT_API_KEY` env var + a webhook configured in Interakt's own dashboard pointing to `https://api.staydekho.com/api/interakt/webhook`. Used for the admin "WhatsApp Inbox" (`admin.html` → sidebar → 💬 WhatsApp Inbox) to view/reply to inbound leads without opening Interakt's dashboard.
 3. OTA (Airbnb/Booking.com/etc.) booking confirmations need a separate Meta-approved template `staydekho_booking_confirmed_ota` (NOT YET CREATED as of 2026-10 — code in `whatsapp.js` will silently no-op until it exists) because Advance/Balance wording doesn't apply to OTA bookings (guest pays the platform, not us).
 
+## WhatsApp platform (Interakt-style inbox, built in phases)
+- Interakt plan ends **Mar 2027, not renewing** → everything must run on Meta Cloud API after. Cutover = migrate number + set `WA_PROVIDER=meta` / `WA_NOTIFY_PROVIDER=meta`, nothing rebuilt.
+- `services/waProvider/` (interakt + meta adapters, one interface) · `services/waInbox.js` = the ONLY writer of WhatsAppLead/WhatsAppMessage (both webhooks + all sends) · `services/waLeadScore.js` (rule-based hot/warm/cold score, recomputed on read) · `services/waMedia.js` (inbound media → Cloudinary) · `services/waPush.js` (web push; VAPID keys auto-generated into SiteSetting `wa_vapid_keys` unless env set).
+- Routes in `routes/interakt.js`, mounted at both `/api/wa` and `/api/interakt` (old webhook URL). Live updates = SSE `GET /api/wa/stream?token=`; frontend `js/wa-inbox.js` + `css/wa-inbox.css`; PWA = `admin.webmanifest` + `sw-admin.js` (scope `/admin`, push only, no caching).
+- Never send real WhatsApp messages to guests while testing without Sanskar's explicit OK.
+
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages
 - Pattern for new SEO landing pages: static HTML page (not the dynamic `/travel-guide.html` system), e.g. `udaipur-private-pool-villas.html`, `udaipur-travel-guide.html` — add to `sitemap-static.xml` + internal links from `index.html` footer
@@ -40,9 +46,10 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 ## Team access (restricted admin dashboard, no financial data)
 - `User.role` can be `user` | `admin` | `team`. `team` also has `User.permissions: string[]` from `['bookings','properties','operations','reviews','reels']`.
 - `middleware/auth.js` → `teamOrAdmin(perm)` gates a route for admin OR a team user with that permission. `stripBookingMoney(data, role)` deletes `amount/total_amount/balance_amount/net_payout/remitted_tax/advance_amount` from booking objects for non-admins — used in `GET /api/admin/bookings`.
-- Financial routes (stats, users, accounts, expenses, payout-summary, dashboard, monthly-report, bookings-log, Interakt inbox) stay `adminOnly` — team never gets these regardless of permissions.
+- Financial routes (stats, users, accounts, expenses, payout-summary, dashboard, monthly-report, bookings-log, WhatsApp diagnostics `/api/wa/health`) stay `adminOnly` — team never gets these regardless of permissions.
 - Frontend: `admin.html` → `applyTeamRestrictions()` hides sidebar links per `SIDEBAR_PERM_PAGES` map; `fmtMoney()` returns `—` for team accounts (defense in depth — real numbers are already stripped server-side, this just avoids a misleading `₹0`).
 - Admin manages this from **Staff page → "Dashboard Access" sub-tab** (not the Users page — Users is guests only). Two ways to grant access: (1) "+ Add Team Member" → `POST /api/admin/team` — admin sets name/email/password/permissions directly, no self-signup needed, shown once in an alert to copy/share; (2) "✏️ Edit Access" on an existing team/admin row → `PUT /api/admin/users/:id/role`.
+- WhatsApp Inbox uses `teamOrAdmin('whatsapp')`: team sees only chats assigned to them + unassigned (can "Take chat", can't assign to others); `quote_amount` is stripped for team.
 - Known gap: "Operations / PMS" sidebar page bundles cleaning tasks with expenses/payout UI in one hub — not split yet, so team gets zero access to it even though the `operations` permission exists on the backend (`/api/operations/cleaning`, `/api/staff/tasks/*`) for future use.
 
 ## Known pending items

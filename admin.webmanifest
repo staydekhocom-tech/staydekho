@@ -1,0 +1,15 @@
+{
+  "name": "StayDekho Admin",
+  "short_name": "StayDekho",
+  "description": "StayDekho admin — WhatsApp inbox, bookings and operations",
+  "start_url": "/admin.html#wa",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6b1010",
+  "icons": [
+    { "src": "/images/icons/admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icons/admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icons/admin-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -8,6 +8,7 @@ const EventEmitter = require('events');
 const { WhatsAppLead, WhatsAppMessage } = require('../db/models');
 const wa = require('./waProvider');
 const { normalizePhone } = require('./waProvider/phone');
+const leadScore = require('./waLeadScore');
 
 // Live-update hook for the admin inbox (SSE/push in Phase 1).
 const events = new EventEmitter();
@@ -45,11 +46,17 @@ async function recordInbound(n) {
   if (n.business_phone_id) set.business_phone_id = n.business_phone_id;
   const lead = await WhatsAppLead.findOneAndUpdate(
     { phone },
-    { $set: set, $setOnInsert: { phone } },
+    { $set: set, $setOnInsert: { phone }, $inc: { msgs_in: 1 } },
     { upsert: true, new: true }
   );
   // Don't let a blank profile name wipe a name the admin already has.
-  if (n.name && !lead.name) { lead.name = n.name; await lead.save(); }
+  if (n.name && !lead.name) lead.name = n.name;
+  if (!lead.first_inbound_at) lead.first_inbound_at = at;
+  if (!lead.awaiting_since) lead.awaiting_since = at;
+  leadScore.applySignals(lead, leadScore.extract(n.text));
+  // A guest writing back after being marked lost is a lead again.
+  if (lead.status === 'lost') lead.status = 'contacted';
+  await lead.save();
 
   const msg = await WhatsAppMessage.create({
     lead_id: lead._id, to_phone: phone, direction: 'inbound', kind: 'chat',
@@ -60,6 +67,8 @@ async function recordInbound(n) {
     sender: 'guest', provider: n.provider || '', wa_message_id: n.wa_message_id || '',
     status: 'received', created_at: at,
   });
+  if (msg.media_type) require('./waMedia').rehost(msg).catch(e => console.error('WA media rehost failed:', e.message));
+  require('./waPush').notifyNewMessage(lead, msg).catch(e => console.error('WA push failed:', e.message));
   events.emit('message', { lead: lead.toJSON(), message: msg.toJSON() });
   return { lead, msg };
 }
@@ -73,6 +82,9 @@ async function recordEcho({ to, text, type, media_url, wa_message_id, provider }
   if (wa_message_id && await WhatsAppMessage.exists({ wa_message_id })) return null;
   const m = { type: type || 'text', text: text || '', media_url: media_url || '' };
   lead.last_message = preview(m); lead.last_direction = 'outbound'; lead.unread = false; lead.last_msg_at = new Date();
+  lead.awaiting_since = null; lead.msgs_out = (lead.msgs_out || 0) + 1;
+  if (!lead.first_reply_at && lead.first_inbound_at) lead.first_reply_at = new Date();
+  if ((lead.status || 'new') === 'new') lead.status = 'contacted';
   await lead.save();
   const msg = await WhatsAppMessage.create({
     lead_id: lead._id, to_phone: phone, direction: 'outbound', kind: 'chat', ...m,
@@ -145,8 +157,13 @@ async function deliver(opts, msg) {
     // Notifications are logged against an existing chat for history, but
     // shouldn't bump it to the top of the inbox as if someone replied.
     if (lead && kind === 'chat' && result.ok) {
+      const now = new Date();
       lead.last_message = preview(record); lead.last_direction = 'outbound';
-      lead.unread = false; lead.last_msg_at = new Date();
+      lead.unread = false; lead.last_msg_at = now;
+      lead.awaiting_since = null;
+      lead.msgs_out = (lead.msgs_out || 0) + 1;
+      if (!lead.first_reply_at && lead.first_inbound_at) lead.first_reply_at = now;
+      if ((lead.status || 'new') === 'new') lead.status = 'contacted';
       await lead.save();
     }
     events.emit('message', { lead: lead ? lead.toJSON() : null, message: saved.toJSON() });

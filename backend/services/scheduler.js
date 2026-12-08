@@ -94,7 +94,24 @@ async function runEveningWelfare() {
   }
 }
 
+// Every 10 min: push a reminder for WhatsApp leads whose follow-up is due.
+async function runWaFollowUps() {
+  try {
+    const { WhatsAppLead } = require('../db/models');
+    const { notifyFollowUp } = require('./waPush');
+    const due = await WhatsAppLead.find({ follow_up_at: { $ne: null, $lte: new Date() }, follow_up_notified: { $ne: true } }).limit(50);
+    for (const lead of due) {
+      await notifyFollowUp(lead).catch(e => console.error('Follow-up push error:', e.message));
+      lead.follow_up_notified = true;
+      await lead.save();
+    }
+  } catch (e) {
+    console.error('WA follow-up job error:', e.message);
+  }
+}
+
 function startScheduler() {
+  cron.schedule('*/10 * * * *', runWaFollowUps);
   // 04:30 UTC = 10:00 AM IST — morning reminders + caretaker alerts
   cron.schedule('30 4 * * *', runDailyReminders, { timezone: 'UTC' });
   // 12:30 UTC = 6:00 PM IST — evening welfare check
@@ -102,4 +119,4 @@ function startScheduler() {
   console.log('⏰ WhatsApp schedulers started — 10:00 AM & 6:00 PM IST daily');
 }
 
-module.exports = { startScheduler, runDailyReminders, runEveningWelfare };
+module.exports = { startScheduler, runDailyReminders, runEveningWelfare, runWaFollowUps };

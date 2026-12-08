@@ -6,6 +6,11 @@
   <title>Admin Panel — StayDekho</title>
   <meta name="robots" content="noindex, nofollow"/>
   <link rel="icon" type="image/png" href="images/favicon.png"/>
+  <link rel="manifest" href="admin.webmanifest"/>
+  <meta name="theme-color" content="#6b1010"/>
+  <link rel="apple-touch-icon" href="images/icons/admin-192.png"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261208"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -223,30 +228,6 @@
       .search-inp{width:100%;}
     }
 
-    /* ── WhatsApp Inbox ── */
-    .wa-card{border-radius:16px;box-shadow:0 2px 18px rgba(0,0,0,.07);border:1px solid var(--gray-100,#f1f1f1)}
-    .wa-metric{border-radius:14px;padding:16px;display:flex;align-items:center;gap:12px;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.05);transition:transform .15s ease,box-shadow .15s ease}
-    .wa-metric:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
-    .wa-metric-icon{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
-    .wa-search-wrap{position:relative}
-    .wa-search-wrap input{width:100%;padding:9px 12px 9px 32px;border-radius:10px;border:1px solid var(--gray-200,#e5e7eb);font-size:13px;background:#fafafa}
-    .wa-search-wrap input:focus{outline:none;border-color:var(--red);background:#fff}
-    .wa-search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.45;font-size:13px;pointer-events:none}
-    .wa-chip{cursor:pointer;font-size:11px;font-weight:700;padding:4px 11px;border-radius:999px;transition:background .15s ease,color .15s ease}
-    .wa-lead-item{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid #f3f3f3;cursor:pointer;border-left:3px solid transparent;transition:background .12s ease}
-    .wa-lead-item:hover{background:#fafafa}
-    .wa-lead-item.active{background:#f0f6ff}
-    .wa-avatar{flex:none;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
-    .wa-chat-bg{background:#e9e3d8;background-image:radial-gradient(rgba(0,0,0,.025) 1px,transparent 1px);background-size:16px 16px}
-    .wa-bubble{box-shadow:0 1px 1px rgba(0,0,0,.08);position:relative}
-    .wa-bubble-out{background:#d9fdd3;border-radius:13px 13px 3px 13px}
-    .wa-bubble-in{background:#fff;border-radius:13px 13px 13px 3px}
-    .wa-composer{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--gray-200,#e5e7eb);border-radius:24px;padding:5px 6px 5px 16px}
-    .wa-composer input{flex:1;border:none;outline:none;background:transparent;font-size:13.5px;padding:7px 0}
-    .wa-icon-btn{flex:none;width:36px;height:36px;border-radius:50%;border:none;background:var(--off-white,#f7f7f8);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;transition:background .15s ease}
-    .wa-icon-btn:hover{background:#ececec}
-    .wa-send-btn{flex:none;width:38px;height:38px;border-radius:50%;border:none;background:var(--red);color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s ease}
-    .wa-send-btn:hover{transform:scale(1.07)}
   </style>
 </head>
 <body>
@@ -1087,60 +1068,62 @@
 
   <!-- ── WhatsApp Inbox ── -->
   <div class="page-view" id="page-wa-inbox">
-    <div class="topbar">
+    <div class="wa-top">
       <div>
         <div class="page-title">WhatsApp Inbox</div>
-        <div class="page-subtitle">Leads from WhatsApp — reply straight from here</div>
-        <div id="wa-conn" style="font-size:11.5px;color:var(--gray-400);margin-top:4px"></div>
+        <div id="wa-conn" class="wa-conn"></div>
       </div>
-      <div class="topbar-right">
-        <button class="btn btn-outline btn-sm" onclick="loadWaLeads()">↻ Refresh</button>
-      </div>
-    </div>
-    <div id="wa-metrics" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px"></div>
-    <div class="wa-card" style="display:flex;height:72vh;overflow:hidden;background:#fff">
-      <!-- Lead list -->
-      <div style="width:300px;flex:none;border-right:1px solid #f0f0f0;display:flex;flex-direction:column;min-height:0">
-        <div style="padding:12px;border-bottom:1px solid #f0f0f0;flex:none">
-          <div class="wa-search-wrap">
-            <span class="wa-search-icon">🔍</span>
-            <input id="wa-search" placeholder="Search name or number…" oninput="renderWaLeadList()">
-          </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:10px" id="wa-status-filters"></div>
-        </div>
-        <div style="flex:1;overflow-y:auto" id="wa-lead-list">
-          <div style="text-align:center;color:var(--gray-400);padding:20px">Loading…</div>
-        </div>
-      </div>
-      <!-- Thread -->
-      <div style="flex:1;display:flex;flex-direction:column;min-width:0">
-        <div id="wa-thread-hdr" style="padding:12px 18px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:46px;background:#fff">
-          <span style="font-weight:700;font-size:14px;color:var(--gray-400)">Select a conversation</span>
-        </div>
-        <div id="wa-thread-body" class="wa-chat-bg" style="flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:9px">
-          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#00000030">
-            <span style="font-size:46px">💬</span>
-            <span style="font-size:13px;color:#00000055;font-weight:600">Pick a lead from the left to see the conversation</span>
-          </div>
-        </div>
-        <div id="wa-quick-replies" style="display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px 0"></div>
-        <div style="padding:10px 14px 14px">
-          <div class="wa-composer">
-            <input type="file" id="wa-media-input" accept="image/*" style="display:none" onchange="sendWaMedia(this.files[0])">
-            <button class="wa-icon-btn" title="Attach photo" onclick="document.getElementById('wa-media-input').click()">📎</button>
-            <button class="wa-icon-btn" title="Send an approved template (works outside the 24h window)" onclick="openWaTemplateModal()">📋</button>
-            <input id="wa-reply-input" placeholder="Type a reply…" onkeydown="if(event.key==='Enter')sendWaReply()">
-            <button class="wa-send-btn" title="Send" onclick="sendWaReply()">➤</button>
-          </div>
-        </div>
-      </div>
-      <!-- Notes sidebar -->
-      <div style="width:220px;flex:none;border-left:1px solid #f0f0f0;padding:16px;display:flex;flex-direction:column;gap:10px;background:#fcfcfc" id="wa-notes-panel">
-        <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-400)">📝 Private Notes</div>
-        <textarea id="wa-notes-input" placeholder="Internal notes about this lead (guest never sees this)…" style="flex:1;resize:none;border:1px solid var(--gray-200,#e5e7eb);border-radius:10px;padding:10px;font-size:12.5px;font-family:inherit;background:#fff" disabled></textarea>
-        <button class="btn btn-outline btn-sm" onclick="saveWaNotes()" id="wa-notes-save-btn" disabled>Save Notes</button>
+      <div class="wa-top-actions">
+        <span id="wa-live" class="wa-live">○ Connecting…</span>
+        <button id="wa-install-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waInstall()">📲 Install app</button>
+        <button id="wa-notif-btn" class="btn btn-outline btn-sm">🔔 Enable alerts</button>
+        <button class="btn btn-outline btn-sm" onclick="waOpenQuickReplies()">⚡ Quick replies</button>
       </div>
     </div>
+    <div id="wa-insights" class="wa-insights"></div>
+    <div id="wa-funnel" class="wa-funnel"></div>
+    <div class="wa-app" id="wa-app">
+      <aside class="wa-list-pane">
+        <div class="wa-list-head">
+          <div class="wa-search"><input id="wa-search" placeholder="Search name, number, message, notes…" oninput="waRenderList()"></div>
+          <div class="wa-chips" id="wa-chips"></div>
+          <div class="wa-list-tools">
+            <span id="wa-count"></span>
+            <span style="display:flex;gap:6px">
+              <select id="wa-stage-sel" onchange="WA.stage=this.value;waRenderAll()">
+                <option value="all">All stages</option><option value="new">New</option><option value="contacted">Contacted</option>
+                <option value="quoted">Quoted</option><option value="converted">Converted</option><option value="lost">Lost</option>
+              </select>
+              <select onchange="WA.sort=this.value;waRenderList()" title="Sort">
+                <option value="smart">⚡ Smart sort</option><option value="recent">🕑 Recent</option>
+                <option value="hot">🔥 Hottest</option><option value="waiting">⏳ Waiting longest</option>
+              </select>
+            </span>
+          </div>
+        </div>
+        <div class="wa-list" id="wa-lead-list"><div class="wa-empty">Loading…</div></div>
+      </aside>
+      <section class="wa-thread-pane">
+        <div class="wa-thread-hdr" id="wa-thread-hdr"><span style="color:#667781;font-weight:600;font-size:14px">Select a conversation</span></div>
+        <div id="wa-window" class="wa-window" style="display:none"></div>
+        <div id="wa-thread-body" class="wa-thread">
+          <div class="wa-thread-empty"><span class="big">💬</span>Pick a chat from the left.<br>Chats waiting for a reply are on top.</div>
+        </div>
+        <div id="wa-qr-pop" class="wa-qr-pop"></div>
+        <div id="wa-replying" class="wa-replying"></div>
+        <div class="wa-composer">
+          <input type="file" id="wa-media-input" accept="image/*" style="display:none" onchange="waSendPhoto(this.files[0])">
+          <button class="wa-ibtn" title="Quick replies ( / )" onclick="waToggleQr()">⚡</button>
+          <button class="wa-ibtn" title="Send photo" onclick="document.getElementById('wa-media-input').click()">📎</button>
+          <button class="wa-ibtn" title="Send approved template (works outside 24h)" onclick="waOpenTemplate()">📋</button>
+          <textarea id="wa-input" rows="1" placeholder="Type a message  ·  / for quick replies" onkeydown="waInputKey(event)" oninput="waInputChange(this)"></textarea>
+          <button class="wa-send" id="wa-send-btn" title="Send" onclick="waSend()">➤</button>
+        </div>
+      </section>
+      <aside class="wa-detail-pane" id="wa-detail"><div class="wa-empty">Select a chat to see lead details</div></aside>
+    </div>
+    <div class="wa-dp-backdrop" id="wa-dp-backdrop" onclick="waCloseDetails()"></div>
+    <div class="wa-lightbox" id="wa-lightbox" onclick="this.classList.remove('on')"></div>
   </div>
 
 </main>
@@ -1149,19 +1132,41 @@
 
 <!-- ── WhatsApp Send Template modal (the only way to message outside the 24h window) ── -->
 <div class="modal-bd" id="wa-template-modal">
-  <div class="modal" style="max-width:420px">
+  <div class="modal" style="max-width:460px">
     <div class="modal-hdr">
-      <div class="modal-title">Send Template</div>
+      <div class="modal-title">📋 Send Template</div>
       <button class="modal-close" onclick="closeModal('wa-template-modal')">✕</button>
     </div>
-    <div style="font-size:11.5px;color:var(--gray-400);margin-bottom:14px">Only an approved WhatsApp template can reach a guest who hasn't messaged in the last 24 hours. Use the exact template name from Interakt → Templates.</div>
-    <div class="form-grp"><label class="form-lbl">Template Name *</label><input class="form-ctrl" id="wat-name" placeholder="e.g. booking_confirmation"/></div>
-    <div class="form-grp"><label class="form-lbl">Language Code</label><input class="form-ctrl" id="wat-lang" value="en" placeholder="en"/></div>
-    <div class="form-grp">
-      <label class="form-lbl">Body Variables <span style="color:var(--gray-400);font-weight:400">(one per line, in order — leave blank if none)</span></label>
-      <textarea class="form-ctrl" id="wat-params" rows="4" placeholder="Jenish&#10;12 November&#10;13 November" style="resize:vertical"></textarea>
+    <div style="font-size:11.5px;color:var(--gray-400);margin-bottom:12px">An approved template is the only message that reaches a guest after the 24-hour window closes.</div>
+    <div class="form-grp"><label class="form-lbl">Template</label><select class="form-ctrl" id="wat-select" onchange="waPickTemplate(this.value)"></select></div>
+    <div id="wat-manual" style="display:none">
+      <div class="form-grp"><label class="form-lbl">Template name *</label><input class="form-ctrl" id="wat-name" placeholder="e.g. staydekho_follow_up"/></div>
+      <div class="form-grp"><label class="form-lbl">Variables <span style="color:var(--gray-400);font-weight:400">(one per line, in order)</span></label><textarea class="form-ctrl" id="wat-params" rows="3" style="resize:vertical"></textarea></div>
     </div>
+    <div id="wat-vars"></div>
+    <div class="form-grp"><label class="form-lbl">Language</label><input class="form-ctrl" id="wat-lang" value="en"/></div>
+    <div id="wat-preview"></div>
     <button class="btn btn-primary" style="width:100%" onclick="submitWaTemplate()">Send Template</button>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-qr-modal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-hdr">
+      <div class="modal-title">⚡ Quick Replies</div>
+      <button class="modal-close" onclick="closeModal('wa-qr-modal')">✕</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--gray-400);margin-bottom:10px">Type <b>/</b> in the chat box to use these. <b>{name}</b>, <b>{guests}</b> and <b>{dates}</b> are filled in from the lead automatically.</div>
+    <div id="wa-qr-form" style="background:var(--gray-50);border-radius:10px;padding:12px;margin-bottom:8px">
+      <input type="hidden" id="wqr-id"/>
+      <div style="display:grid;grid-template-columns:110px 1fr;gap:8px">
+        <input class="form-ctrl" id="wqr-short" placeholder="/shortcut"/>
+        <input class="form-ctrl" id="wqr-title" placeholder="Title (e.g. 💰 Price)"/>
+      </div>
+      <textarea class="form-ctrl" id="wqr-text" rows="3" placeholder="Hi {name}! …" style="margin-top:8px;resize:vertical"></textarea>
+      <button class="btn btn-primary btn-sm" id="wqr-save" style="margin-top:8px" onclick="waSaveQr()">Add</button>
+    </div>
+    <div id="wa-qr-list" style="max-height:50vh;overflow-y:auto"></div>
   </div>
 </div>
 
@@ -1194,6 +1199,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-operations" style="width:16px;height:16px"/> Operations — cleaning tasks</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-reviews" style="width:16px;height:16px"/> Reviews</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-reels" style="width:16px;height:16px"/> Guest Reels</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-whatsapp" style="width:16px;height:16px"/> WhatsApp Inbox — own + unassigned chats</label>
     </div>
     <div class="form-grp">
       <label class="form-lbl">Set/Reset Password <span style="color:var(--gray-400);font-weight:400">(optional)</span></label>
@@ -1233,6 +1239,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-operations" style="width:16px;height:16px"/> Operations — cleaning tasks</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-reviews" style="width:16px;height:16px"/> Reviews</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-reels" style="width:16px;height:16px"/> Guest Reels</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-whatsapp" style="width:16px;height:16px"/> WhatsApp Inbox — own + unassigned chats</label>
     </div>
     <button class="btn btn-primary" style="width:100%" onclick="submitAddTeamMember()">Create Account</button>
   </div>
@@ -1607,7 +1614,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261208"></script>
+<script src="js/api.js?v=20261208b"></script>
+<script src="js/wa-inbox.js?v=20261208" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1632,7 +1640,7 @@ const SIDEBAR_PERM_PAGES = {
   properties: 'properties', ical: 'properties',
   operations: null,  // hub page mixes cleaning with expenses/payout UI — not split yet, so team doesn't get it even with the 'operations' API permission
   reviews: 'reviews', reels: 'reviews',
-  'wa-inbox': null,  // guest/owner chat can reveal payment context
+  'wa-inbox': 'whatsapp',  // team sees only chats assigned to them + unassigned (enforced server-side)
   users: null, staff: null, 'site-settings': null, guides: null, addons: null, blog: null,
 };
 
@@ -1708,7 +1716,7 @@ async function initAdmin() {
   if (!checkAdminAccess()) return;
   applyTeamRestrictions();
   if (isTeamOnly()) {
-    const landing = teamHas('bookings') ? 'bookings' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
+    const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
     if (landing) showPage(landing);
     else { alert('Koi permission assigned nahi hai. Admin se baat karo.'); }
   }
@@ -3872,7 +3880,7 @@ async function markBalancePaid(bookingId) {
     await initAdmin();
   } catch(e) { alert(e.message); }
 }
-const TEAM_PERM_LABELS = { bookings: 'Bookings', properties: 'Properties', operations: 'Operations (cleaning)', reviews: 'Reviews', reels: 'Guest Reels' };
+const TEAM_PERM_LABELS = { bookings: 'Bookings', properties: 'Properties', operations: 'Operations (cleaning)', reviews: 'Reviews', reels: 'Guest Reels', whatsapp: 'WhatsApp Inbox' };
 function renderUsers(list) {
   usersList = list;
   document.getElementById('users-tbody').innerHTML = list.map(u => `<tr><td style="color:var(--gray-400);font-size:11.5px">#${u.id}</td><td><b>${u.name}</b></td><td>${u.email}</td><td>${u.phone || '—'}</td><td>${u.bookings || 0} bookings</td><td style="color:var(--gray-400)">${u.joined}</td><td><a class="btn btn-outline btn-sm" href="mailto:${u.email}">Email</a></td></tr>`).join('');
@@ -4144,295 +4152,6 @@ function switchStaffTab(tab) {
 async function loadStaffPage() {
   switchStaffTab('people');
   await loadStaffList();
-}
-
-// ── WhatsApp Inbox ─────────────────────────────────────
-let waLeads = [];
-let waActiveLeadId = null;
-let waStatusFilter = 'all';
-
-const WA_STATUS_META = {
-  new:       { label: 'New',       color: '#2563eb', bg: '#dbeafe' },
-  contacted: { label: 'Contacted', color: '#d97706', bg: '#fef3c7' },
-  quoted:    { label: 'Quoted',    color: '#7c3aed', bg: '#ede9fe' },
-  converted: { label: 'Converted', color: '#16a34a', bg: '#dcfce7' },
-  lost:      { label: 'Lost',      color: '#6b7280', bg: '#f3f4f6' },
-};
-const WA_QUICK_REPLIES = [
-  { label: '👋 Greeting',    text: "Hi! Thanks for reaching out to StayDekho 🙏 Could you share your check-in & check-out dates and group size?" },
-  { label: '📅 Ask dates',   text: "Sure! Which dates are you looking at, and how many guests will be staying?" },
-  { label: '💰 Will share price', text: "Sharing the pricing and availability for your dates shortly!" },
-  { label: '📍 Location',    text: "We're located in Udaipur, Rajasthan — I'll send you the exact location pin." },
-  { label: '✅ Confirmed',   text: "Your booking is confirmed! We'll send the full details and payment link shortly." },
-];
-
-async function loadWaLeads() {
-  const list = document.getElementById('wa-lead-list');
-  try {
-    waLeads = await api.waLeads();
-    loadWaConn();
-    renderWaMetrics();
-    renderWaStatusFilters();
-    renderWaLeadList();
-
-    const unreadCount = waLeads.filter(l => l.unread).length;
-    const badge = document.getElementById('wa-unread-badge');
-    if (unreadCount > 0) { badge.textContent = unreadCount; badge.style.display = 'inline-block'; }
-    else badge.style.display = 'none';
-  } catch (e) {
-    list.innerHTML = '<div style="text-align:center;color:#dc2626;padding:20px;font-size:13px">Failed to load: ' + e.message + '</div>';
-  }
-}
-
-function renderWaStatusFilters() {
-  const box = document.getElementById('wa-status-filters');
-  const counts = { all: waLeads.length };
-  Object.keys(WA_STATUS_META).forEach(s => counts[s] = waLeads.filter(l => (l.status || 'new') === s).length);
-  const chip = (key, label) => `<span class="wa-chip" onclick="waStatusFilter='${key}';renderWaLeadList();renderWaStatusFilters()"
-    style="${waStatusFilter===key?'background:var(--red);color:#fff':'background:var(--off-white);color:var(--gray-600)'}">${label} ${counts[key]||0}</span>`;
-  box.innerHTML = chip('all', 'All') + Object.entries(WA_STATUS_META).map(([k,m]) => chip(k, m.label)).join('');
-}
-
-function renderWaLeadList() {
-  const list = document.getElementById('wa-lead-list');
-  if (!waLeads.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--gray-400);padding:20px;font-size:13px">No leads yet</div>';
-    return;
-  }
-  const q = (document.getElementById('wa-search')?.value || '').trim().toLowerCase();
-  const filtered = waLeads.filter(l => {
-    if (waStatusFilter !== 'all' && (l.status || 'new') !== waStatusFilter) return false;
-    if (q && !((l.name||'').toLowerCase().includes(q) || (l.phone||'').includes(q))) return false;
-    return true;
-  });
-  if (!filtered.length) {
-    list.innerHTML = '<div style="text-align:center;color:var(--gray-400);padding:20px;font-size:13px">No leads match</div>';
-    return;
-  }
-  list.innerHTML = filtered.map(l => {
-    const sm = WA_STATUS_META[l.status || 'new'];
-    const displayName = l.name || l.phone;
-    const initial = displayName.trim().charAt(0).toUpperCase() || '?';
-    const preview = (l.last_message && l.last_message !== 'None') ? l.last_message : 'No messages yet';
-    return `
-    <div onclick="openWaThread('${l.id}')" class="wa-lead-item${waActiveLeadId===l.id?' active':''}" style="border-left-color:${sm.color}">
-      <div class="wa-avatar" style="background:${sm.bg};color:${sm.color}">${initial}</div>
-      <div style="flex:1;min-width:0">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(displayName)}</strong>
-          ${l.unread ? '<span style="width:8px;height:8px;border-radius:50%;background:#dc2626;flex:none"></span>' : ''}
-        </div>
-        <div style="font-size:11.5px;color:var(--gray-400)">${esc(l.phone)}</div>
-        <div style="font-size:12px;color:#555;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l.last_direction==='outbound'?'You: ':''}${esc(preview)}</div>
-        <div style="display:flex;gap:5px;align-items:center;margin-top:5px;flex-wrap:wrap">
-          <span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:8px;background:${sm.bg};color:${sm.color}">${sm.label}</span>
-          ${l.assigned_to ? `<span style="font-size:10px;font-weight:600;padding:1px 7px;border-radius:8px;background:var(--off-white);color:var(--gray-500)">👤 ${esc(l.assigned_to)}</span>` : ''}
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function renderWaMetrics() {
-  const box = document.getElementById('wa-metrics');
-  if (!box) return;
-  const total = waLeads.length;
-  const unread = waLeads.filter(l => l.unread).length;
-  const converted = waLeads.filter(l => l.status === 'converted').length;
-  const weekAgo = Date.now() - 7*24*60*60*1000;
-  const thisWeek = waLeads.filter(l => new Date(l.created_at || l.last_msg_at).getTime() >= weekAgo).length;
-  const rate = total ? Math.round((converted/total)*100) : 0;
-  const tile = (icon, label, val, color) => `
-    <div class="wa-metric">
-      <div class="wa-metric-icon" style="background:${color}1a;color:${color}">${icon}</div>
-      <div><div style="font-size:20px;font-weight:800;line-height:1.1">${val}</div><div style="font-size:11px;color:var(--gray-400);font-weight:600">${label}</div></div>
-    </div>`;
-  box.innerHTML =
-    tile('💬', 'Total Leads', total, '#2563eb') +
-    tile('🔴', 'Unread', unread, '#dc2626') +
-    tile('🆕', 'New This Week', thisWeek, '#d97706') +
-    tile('✅', `Converted (${rate}%)`, converted, '#16a34a');
-}
-
-async function openWaThread(leadId) {
-  waActiveLeadId = leadId;
-  const lead = waLeads.find(l => l.id === leadId);
-  renderWaLeadList(); // refresh highlight, no network call
-
-  const hdr = document.getElementById('wa-thread-hdr');
-  if (lead) {
-    const sm = WA_STATUS_META[lead.status || 'new'];
-    const displayName = lead.name || lead.phone;
-    const initial = displayName.trim().charAt(0).toUpperCase() || '?';
-    const statusOpts = Object.entries(WA_STATUS_META).map(([k,m]) => `<option value="${k}" ${((lead.status||'new')===k)?'selected':''}>${m.label}</option>`).join('');
-    hdr.innerHTML = `<span style="display:flex;align-items:center;gap:10px;min-width:0">
-        <span class="wa-avatar" style="background:${sm.bg};color:${sm.color};width:32px;height:32px;font-size:12px">${initial}</span>
-        <span style="min-width:0"><div style="font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(displayName)}</div><div style="font-size:11px;color:var(--gray-400)">${esc(lead.phone)}</div></span>
-      </span>
-      <span style="display:flex;gap:8px;align-items:center">
-        <input class="form-ctrl" placeholder="Assign to…" value="${esc(lead.assigned_to || '')}" style="width:120px;font-size:12px;padding:4px 8px" onchange="setWaAssign('${leadId}', this.value)"/>
-        <select class="form-ctrl" style="width:auto;font-size:12px;padding:4px 8px" onchange="setWaStatus('${leadId}', this.value)">${statusOpts}</select>
-      </span>`;
-  } else {
-    hdr.innerHTML = '<span style="font-weight:700;font-size:14px">Select a lead</span>';
-  }
-
-  document.getElementById('wa-quick-replies').innerHTML = WA_QUICK_REPLIES.map((q, i) =>
-    `<button class="wa-chip" style="background:var(--off-white);color:var(--gray-600);border:1px solid var(--gray-200,#e5e7eb)" onclick="fillWaQuickReply(${i})">${q.label}</button>`
-  ).join('');
-
-  const notesInput = document.getElementById('wa-notes-input');
-  notesInput.value = lead?.notes || '';
-  notesInput.disabled = false;
-  document.getElementById('wa-notes-save-btn').disabled = false;
-
-  const body = document.getElementById('wa-thread-body');
-  body.innerHTML = '<div style="text-align:center;color:var(--gray-400)">Loading…</div>';
-
-  try {
-    if (lead && lead.unread) { await api.waMarkRead(leadId); lead.unread = false; renderWaLeadList(); }
-    const messages = await api.waMessages(leadId);
-    body.innerHTML = messages.map(m => `
-      <div class="wa-bubble ${m.direction==='outbound'?'wa-bubble-out':'wa-bubble-in'}" style="align-self:${m.direction==='outbound'?'flex-end':'flex-start'};max-width:68%;padding:8px 12px">
-        ${waMediaHtml(m)}
-        ${m.text ? `<div style="font-size:13px;white-space:pre-wrap">${esc(m.text)}</div>` : ''}
-        <div style="font-size:10px;color:#888;margin-top:4px;text-align:right">${m.kind==='notification'?'🔔 auto · ':''}${new Date(m.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${m.direction==='outbound'?' '+waTicks(m):''}</div>
-        ${m.status==='failed' ? `<div style="font-size:11px;color:#dc2626;margin-top:3px">Not delivered${m.error&&(m.error.detail||m.error.title)?': '+esc(m.error.detail||m.error.title):''}</div>` : ''}
-      </div>
-    `).join('') || '<div style="text-align:center;color:var(--gray-400)">No messages yet</div>';
-    body.scrollTop = body.scrollHeight;
-  } catch (e) {
-    body.innerHTML = '<div style="text-align:center;color:#dc2626">Failed to load: ' + e.message + '</div>';
-  }
-}
-
-function waTicks(m) {
-  if (m.status === 'failed') return '<span style="color:#dc2626" title="Failed">⚠</span>';
-  if (m.status === 'read') return '<span style="color:#34b7f1" title="Read">✓✓</span>';
-  if (m.status === 'delivered') return '<span title="Delivered">✓✓</span>';
-  if (m.status === 'pending') return '<span title="Pending">🕓</span>';
-  return '<span title="Sent">✓</span>';
-}
-
-function waMediaHtml(m) {
-  const t = m.media_type || m.type;
-  if (t === 'location' && m.location && m.location.lat != null) {
-    return `<a href="https://maps.google.com/?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener" style="font-size:13px;color:var(--red);font-weight:600">📍 Open location</a>`;
-  }
-  if (!m.media_url) return m.media_id ? `<div style="font-size:12px;color:#888">${({image:'📷 Photo',video:'🎥 Video',audio:'🎤 Voice note',document:'📄 Document',sticker:'🙂 Sticker'})[t]||'📎 Media'} (preview coming soon)</div>` : '';
-  const u = esc(m.media_url);
-  if (t === 'document') return `<a href="${u}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--red);font-weight:600">📄 ${esc(m.media_filename || 'Document')}</a>`;
-  if (t === 'video') return `<video src="${u}" controls style="max-width:240px;border-radius:8px;display:block;margin-bottom:${m.text?'6px':'0'}"></video>`;
-  if (t === 'audio') return `<audio src="${u}" controls style="max-width:240px;display:block"></audio>`;
-  return `<img src="${u}" style="max-width:220px;border-radius:8px;display:block;margin-bottom:${m.text?'6px':'0'}"/>`;
-}
-
-async function loadWaConn() {
-  const el = document.getElementById('wa-conn');
-  if (!el) return;
-  try {
-    const h = await api.waHealth();
-    const p = h.providers || {};
-    const meta = p.meta || {};
-    const metaTxt = !meta.configured ? 'not set' : meta.ok ? `${meta.phone?.display_phone_number || '?'} (${meta.phone?.verified_name || ''}, ${meta.phone?.quality_rating || '?'})` : `error: ${meta.error?.detail || '?'}`;
-    const ikTxt = !p.interakt?.configured ? 'not set' : p.interakt.ok ? 'connected' : `error: ${p.interakt.error?.detail || '?'}`;
-    const failed = (h.last7d || []).filter(r => r.status === 'failed').reduce((a, r) => a + r.count, 0);
-    el.innerHTML = `Chats via <b>${esc(h.active)}</b> · Notifications via <b>${esc(h.notifications)}</b> · Meta: ${esc(metaTxt)} · Interakt: ${esc(ikTxt)}${failed ? ` · <span style="color:#dc2626;font-weight:700">${failed} failed sends (7d)</span>` : ''}`;
-  } catch (e) {
-    el.textContent = 'Connection status unavailable: ' + e.message;
-  }
-}
-
-function fillWaQuickReply(i) {
-  document.getElementById('wa-reply-input').value = WA_QUICK_REPLIES[i].text;
-}
-
-async function setWaStatus(leadId, status) {
-  try {
-    await api.waSetStatus(leadId, status);
-    const lead = waLeads.find(l => l.id === leadId);
-    if (lead) lead.status = status;
-    renderWaMetrics();
-    renderWaStatusFilters();
-    renderWaLeadList();
-  } catch (e) {
-    alert('Error updating status: ' + e.message);
-  }
-}
-
-async function setWaAssign(leadId, assigned_to) {
-  try {
-    await api.waAssign(leadId, assigned_to);
-    const lead = waLeads.find(l => l.id === leadId);
-    if (lead) lead.assigned_to = assigned_to;
-    showAdminToast(assigned_to ? `Assigned to ${assigned_to}` : 'Unassigned', 'success');
-  } catch (e) {
-    alert('Error assigning lead: ' + e.message);
-  }
-}
-
-function openWaTemplateModal() {
-  if (!waActiveLeadId) { alert('Select a lead first'); return; }
-  document.getElementById('wat-name').value = '';
-  document.getElementById('wat-lang').value = 'en';
-  document.getElementById('wat-params').value = '';
-  showModal('wa-template-modal');
-}
-
-async function submitWaTemplate() {
-  const template_name = document.getElementById('wat-name').value.trim();
-  const language = document.getElementById('wat-lang').value.trim() || 'en';
-  const params = document.getElementById('wat-params').value.split('\n').map(s => s.trim());
-  if (!template_name) { alert('Template name is required'); return; }
-  try {
-    await api.waSendTemplate(waActiveLeadId, template_name, language, params);
-    closeModal('wa-template-modal');
-    await openWaThread(waActiveLeadId);
-  } catch (e) {
-    alert('Error sending template: ' + e.message);
-  }
-}
-
-async function saveWaNotes() {
-  if (!waActiveLeadId) return;
-  const notes = document.getElementById('wa-notes-input').value;
-  try {
-    await api.waSetNotes(waActiveLeadId, notes);
-    const lead = waLeads.find(l => l.id === waActiveLeadId);
-    if (lead) lead.notes = notes;
-    showAdminToast('Notes saved ✅', 'success');
-  } catch (e) {
-    alert('Error saving notes: ' + e.message);
-  }
-}
-
-async function sendWaReply() {
-  if (!waActiveLeadId) { alert('Select a lead first'); return; }
-  const input = document.getElementById('wa-reply-input');
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  try {
-    await api.waReply(waActiveLeadId, text);
-    await openWaThread(waActiveLeadId);
-  } catch (e) {
-    alert('Error sending reply: ' + e.message);
-  }
-}
-
-async function sendWaMedia(file) {
-  if (!file) return;
-  if (!waActiveLeadId) { alert('Select a lead first'); return; }
-  const fileInput = document.getElementById('wa-media-input');
-  try {
-    const { url } = await api.uploadImage(file);
-    await api.waSendMedia(waActiveLeadId, url, '', 'image');
-    await openWaThread(waActiveLeadId);
-  } catch (e) {
-    alert('Error sending photo: ' + e.message);
-  } finally {
-    fileInput.value = '';
-  }
 }
 
 async function loadStaffList() {
