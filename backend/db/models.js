@@ -328,29 +328,59 @@ const staffIssueSchema = new Schema({
   status:      { type: String, default: 'open', enum: ['open', 'resolved'] },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
-// ── 25. WhatsAppLead — Interakt WABA ka har unique phone number ──
+// ── 25. WhatsAppLead — har unique WhatsApp contact (Interakt ya Meta, dono) ──
 const whatsappLeadSchema = new Schema({
-  phone:          { type: String, required: true, unique: true },  // E.164, jaise 919876543210
+  phone:          { type: String, required: true, unique: true },  // digits only, jaise 919876543210
   name:           { type: String, default: '' },
   last_message:   { type: String, default: '' },
   last_direction: { type: String, default: 'inbound', enum: ['inbound', 'outbound'] },
   unread:         { type: Boolean, default: true },
   last_msg_at:    { type: Date, default: Date.now },
+  // 24h customer-service window is measured from the guest's last message,
+  // not ours — free-form replies only work while now < last_inbound_at + 24h.
+  last_inbound_at: { type: Date, default: null },
   status:         { type: String, default: 'new', enum: ['new', 'contacted', 'quoted', 'converted', 'lost'] },
   notes:          { type: String, default: '' },
   assigned_to:    { type: String, default: '' },  // team member's name — free text, not a user lookup
+  // Which provider/number this contact last wrote in on, so a reply goes
+  // out from the same business number they messaged.
+  channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
+  business_phone_id: { type: String, default: '' },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
-// ── 26. WhatsAppMessage — ek lead ki poori chat, message-by-message ──
+// ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
+const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
+  'contacts', 'template', 'interactive', 'button', 'reaction', 'unknown'];
 const whatsappMessageSchema = new Schema({
-  lead_id:    { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', required: true },
+  // Null for notifications sent to someone who has never chatted with us
+  // (owners/caretakers) — those are still logged so delivery failures show up.
+  lead_id:    { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', default: null, index: true },
+  to_phone:   { type: String, default: '' },
   direction:  { type: String, required: true, enum: ['inbound', 'outbound'] },
+  kind:       { type: String, default: 'chat', enum: ['chat', 'notification'] },
+  type:       { type: String, default: 'text', enum: WA_MSG_TYPES },
   text:       { type: String, default: '' },
-  media_url:  { type: String, default: '' },   // set when this message is a photo/document
-  media_type: { type: String, default: '', enum: ['', 'image', 'document'] },
-  sender:     { type: String, default: '' },   // 'guest' | admin user name | 'ai'
-  status:     { type: String, default: 'received', enum: ['received', 'sent', 'delivered', 'read', 'failed'] },
+  media_url:  { type: String, default: '' },
+  media_id:   { type: String, default: '' },   // Meta media id — needs a token to download
+  media_mime: { type: String, default: '' },
+  media_filename: { type: String, default: '' },
+  media_type: { type: String, default: '', enum: ['', 'image', 'video', 'audio', 'document', 'sticker'] },
+  location:   { lat: Number, lng: Number, name: String, address: String },
+  reply_to:   { type: String, default: '' },  // wa_message_id this message quotes
+  template_name:   { type: String, default: '' },
+  template_params: { type: [String], default: undefined },
+  sender:     { type: String, default: '' },   // 'guest' | admin user name | 'system' | 'interakt-app'
+  provider:   { type: String, default: '', enum: ['', 'interakt', 'meta'] },
+  wa_message_id: { type: String, default: '' },
+  status:     { type: String, default: 'received', enum: ['received', 'pending', 'sent', 'delivered', 'read', 'failed'] },
+  sent_at:      { type: Date, default: null },
+  delivered_at: { type: Date, default: null },
+  read_at:      { type: Date, default: null },
+  failed_at:    { type: Date, default: null },
+  error:        { code: String, title: String, detail: String },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+whatsappMessageSchema.index({ wa_message_id: 1 }, { partialFilterExpression: { wa_message_id: { $type: 'string', $gt: '' } } });
+whatsappMessageSchema.index({ lead_id: 1, created_at: 1 });
 
 module.exports = {
   User:         mongoose.model('User',         userSchema),

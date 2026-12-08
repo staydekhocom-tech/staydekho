@@ -1,48 +1,24 @@
 // ╔══════════════════════════════════════════════════════╗
-// ║  WhatsApp Notifications — Meta Cloud API              ║
+// ║  WhatsApp Notifications (via services/waProvider)     ║
 // ║  Booking bante hi owner + caretaker + admin ko update ║
-// ║  Keys nahi hain toh sirf console pe log hota hai      ║
+// ║  Provider = WA_NOTIFY_PROVIDER, else Meta if its keys ║
+// ║  exist. Every send is logged in WhatsAppMessage.      ║
 // ╚══════════════════════════════════════════════════════╝
-const axios = require('axios');
+const wa = require('./waProvider');
+const inbox = require('./waInbox');
 
-const configured = () =>
-  !!process.env.WHATSAPP_TOKEN && !!process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-// Sirf digits; 10-digit Indian number ho toh 91 laga do
-function cleanPhone(phone) {
-  let p = String(phone || '').replace(/\D/g, '');
-  if (p.length === 10) p = '91' + p;
-  return p;
-}
-
+// Free-form text only reaches someone who messaged us in the last 24h —
+// used for staff/admin alerts, everything guest-facing is a template.
 async function sendWhatsApp(phone, message) {
-  const to = cleanPhone(phone);
-  if (!to) return { success: false, reason: 'no phone' };
-
-  if (!configured()) {
-    console.log(`📱 [WhatsApp DRY-RUN — keys nahi hain] To +${to}:\n${message}\n`);
+  const p = wa.notifier();
+  if (!p.isConfigured()) {
+    console.log(`📱 [WhatsApp DRY-RUN — ${p.name} not configured] To ${phone}:
+${message}
+`);
     return { success: false, reason: 'not configured' };
   }
-
-  try {
-    const r = await axios.post(
-      `https://graph.facebook.com/v19.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        to,
-        type: 'text',
-        text: { preview_url: false, body: message },
-      },
-      { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
-    );
-    const msg = r.data.messages?.[0] || {};
-    console.log(`✅ WhatsApp sent to +${to} | id=${msg.id || '?'} | status=${msg.message_status || 'accepted'}`);
-    return { success: true, messageId: msg.id };
-  } catch (err) {
-    console.error(`❌ WhatsApp failed to +${to}:`, err.response?.data?.error?.message || err.message);
-    return { success: false, reason: err.message };
-  }
+  const r = await inbox.deliver({ to: phone, provider: p, kind: 'notification', sender: 'system' }, { type: 'text', text: message });
+  return r.ok ? { success: true, messageId: r.id } : { success: false, reason: r.error?.detail || 'failed' };
 }
 
 // ── Booking notification: owner + caretaker + manager ──
@@ -146,43 +122,14 @@ async function notifyTeamBookingCancelled(booking, property) {
 // ─────────────────────────────────────────────────────────────
 
 async function sendWhatsAppTemplate(phone, templateName, params = []) {
-  const to = cleanPhone(phone);
-  if (!to) return { success: false, reason: 'no phone' };
-
-  if (!configured()) {
-    console.log(`📱 [WA TEMPLATE DRY-RUN] +${to} | ${templateName} | params: ${params.join(', ')}`);
+  const p = wa.notifier();
+  if (!p.isConfigured()) {
+    console.log(`📱 [WA TEMPLATE DRY-RUN — ${p.name} not configured] ${phone} | ${templateName} | params: ${params.join(', ')}`);
     return { success: false, reason: 'not configured' };
   }
-
-  try {
-    const r = await axios.post(
-      `https://graph.facebook.com/v19.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        messaging_product: 'whatsapp',
-        to,
-        type: 'template',
-        template: {
-          name: templateName,
-          language: { code: process.env.WHATSAPP_LANG || 'en' },
-          components: params.length ? [{
-            type: 'body',
-            parameters: params.map(p => ({ type: 'text', text: String(p) })),
-          }] : [],
-        },
-      },
-      { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' } }
-    );
-    const msg = r.data.messages?.[0] || {};
-    // message_status can be "accepted" (normal) or "held_for_quality_assessment"
-    // (Meta is throttling this number/template pending a quality check) — the
-    // plain checkmark log was hiding this, which is exactly the kind of
-    // accepted-but-not-delivered case we've been chasing.
-    console.log(`✅ WA template '${templateName}' sent to +${to} | id=${msg.id || '?'} | status=${msg.message_status || 'accepted'}`);
-    return { success: true, messageId: msg.id };
-  } catch (err) {
-    console.error(`❌ WA template '${templateName}' failed +${to}:`, err.response?.data?.error?.message || err.message);
-    return { success: false, reason: err.message };
-  }
+  const r = await inbox.deliver({ to: phone, provider: p, kind: 'notification', sender: 'system' },
+    { type: 'template', name: templateName, language: process.env.WHATSAPP_LANG || 'en', body: params });
+  return r.ok ? { success: true, messageId: r.id } : { success: false, reason: r.error?.detail || 'failed' };
 }
 
 // ── Guest: booking confirmed ───────────────────────────────

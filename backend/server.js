@@ -38,11 +38,18 @@ app.use('/uploads', (req, res, next) => {
 
 // Raw body for Razorpay webhook
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
-app.use(express.json({ limit: '50mb' }));
+// rawBody is kept only for the Meta webhook (X-Hub-Signature-256 check).
+app.use(express.json({
+  limit: '50mb',
+  verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; },
+}));
 
 // Rate limiting
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: { error: 'Too many requests' } }));
-app.use('/api',      rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+// Webhooks come from a handful of Meta/Interakt IPs in bursts — a 429 there
+// makes them retry and can get the webhook disabled.
+const isWebhook = req => /^\/api\/(whatsapp\/webhook|interakt\/webhook|wa\/webhook)/.test(req.originalUrl);
+app.use('/api',      rateLimit({ windowMs: 15 * 60 * 1000, max: 300, skip: isWebhook }));
 
 // Raw JSON API responses should never be indexed as pages — GSC was
 // showing api.staydekho.com endpoints as "blocked/forbidden" pages; this
@@ -74,6 +81,7 @@ app.use('/api/staff',         require('./routes/staff'));
 app.use('/api/checkin',       require('./routes/checkin'));
 app.use('/api/whatsapp/webhook', require('./routes/whatsappWebhook'));
 app.use('/api/interakt',      require('./routes/interakt'));
+app.use('/api/wa',            require('./routes/interakt'));
 
 // ── Public invoice & payout pages (no auth needed) ───
 app.use('/',                  require('./routes/invoice'));

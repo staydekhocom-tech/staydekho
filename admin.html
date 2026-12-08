@@ -1090,7 +1090,8 @@
     <div class="topbar">
       <div>
         <div class="page-title">WhatsApp Inbox</div>
-        <div class="page-subtitle">Leads from the Interakt number — reply straight from here</div>
+        <div class="page-subtitle">Leads from WhatsApp — reply straight from here</div>
+        <div id="wa-conn" style="font-size:11.5px;color:var(--gray-400);margin-top:4px"></div>
       </div>
       <div class="topbar-right">
         <button class="btn btn-outline btn-sm" onclick="loadWaLeads()">↻ Refresh</button>
@@ -1606,7 +1607,7 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261007"></script>
+<script src="js/api.js?v=20261208"></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -4169,6 +4170,7 @@ async function loadWaLeads() {
   const list = document.getElementById('wa-lead-list');
   try {
     waLeads = await api.waLeads();
+    loadWaConn();
     renderWaMetrics();
     renderWaStatusFilters();
     renderWaLeadList();
@@ -4292,17 +4294,52 @@ async function openWaThread(leadId) {
     const messages = await api.waMessages(leadId);
     body.innerHTML = messages.map(m => `
       <div class="wa-bubble ${m.direction==='outbound'?'wa-bubble-out':'wa-bubble-in'}" style="align-self:${m.direction==='outbound'?'flex-end':'flex-start'};max-width:68%;padding:8px 12px">
-        ${m.media_url ? (m.media_type === 'document'
-          ? `<a href="${esc(m.media_url)}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--red);font-weight:600">📄 Document</a>`
-          : `<img src="${esc(m.media_url)}" style="max-width:220px;border-radius:8px;display:block;margin-bottom:${m.text?'6px':'0'}"/>`
-        ) : ''}
+        ${waMediaHtml(m)}
         ${m.text ? `<div style="font-size:13px;white-space:pre-wrap">${esc(m.text)}</div>` : ''}
-        <div style="font-size:10px;color:#888;margin-top:4px;text-align:right">${new Date(m.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+        <div style="font-size:10px;color:#888;margin-top:4px;text-align:right">${m.kind==='notification'?'🔔 auto · ':''}${new Date(m.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}${m.direction==='outbound'?' '+waTicks(m):''}</div>
+        ${m.status==='failed' ? `<div style="font-size:11px;color:#dc2626;margin-top:3px">Not delivered${m.error&&(m.error.detail||m.error.title)?': '+esc(m.error.detail||m.error.title):''}</div>` : ''}
       </div>
     `).join('') || '<div style="text-align:center;color:var(--gray-400)">No messages yet</div>';
     body.scrollTop = body.scrollHeight;
   } catch (e) {
     body.innerHTML = '<div style="text-align:center;color:#dc2626">Failed to load: ' + e.message + '</div>';
+  }
+}
+
+function waTicks(m) {
+  if (m.status === 'failed') return '<span style="color:#dc2626" title="Failed">⚠</span>';
+  if (m.status === 'read') return '<span style="color:#34b7f1" title="Read">✓✓</span>';
+  if (m.status === 'delivered') return '<span title="Delivered">✓✓</span>';
+  if (m.status === 'pending') return '<span title="Pending">🕓</span>';
+  return '<span title="Sent">✓</span>';
+}
+
+function waMediaHtml(m) {
+  const t = m.media_type || m.type;
+  if (t === 'location' && m.location && m.location.lat != null) {
+    return `<a href="https://maps.google.com/?q=${m.location.lat},${m.location.lng}" target="_blank" rel="noopener" style="font-size:13px;color:var(--red);font-weight:600">📍 Open location</a>`;
+  }
+  if (!m.media_url) return m.media_id ? `<div style="font-size:12px;color:#888">${({image:'📷 Photo',video:'🎥 Video',audio:'🎤 Voice note',document:'📄 Document',sticker:'🙂 Sticker'})[t]||'📎 Media'} (preview coming soon)</div>` : '';
+  const u = esc(m.media_url);
+  if (t === 'document') return `<a href="${u}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--red);font-weight:600">📄 ${esc(m.media_filename || 'Document')}</a>`;
+  if (t === 'video') return `<video src="${u}" controls style="max-width:240px;border-radius:8px;display:block;margin-bottom:${m.text?'6px':'0'}"></video>`;
+  if (t === 'audio') return `<audio src="${u}" controls style="max-width:240px;display:block"></audio>`;
+  return `<img src="${u}" style="max-width:220px;border-radius:8px;display:block;margin-bottom:${m.text?'6px':'0'}"/>`;
+}
+
+async function loadWaConn() {
+  const el = document.getElementById('wa-conn');
+  if (!el) return;
+  try {
+    const h = await api.waHealth();
+    const p = h.providers || {};
+    const meta = p.meta || {};
+    const metaTxt = !meta.configured ? 'not set' : meta.ok ? `${meta.phone?.display_phone_number || '?'} (${meta.phone?.verified_name || ''}, ${meta.phone?.quality_rating || '?'})` : `error: ${meta.error?.detail || '?'}`;
+    const ikTxt = !p.interakt?.configured ? 'not set' : p.interakt.ok ? 'connected' : `error: ${p.interakt.error?.detail || '?'}`;
+    const failed = (h.last7d || []).filter(r => r.status === 'failed').reduce((a, r) => a + r.count, 0);
+    el.innerHTML = `Chats via <b>${esc(h.active)}</b> · Notifications via <b>${esc(h.notifications)}</b> · Meta: ${esc(metaTxt)} · Interakt: ${esc(ikTxt)}${failed ? ` · <span style="color:#dc2626;font-weight:700">${failed} failed sends (7d)</span>` : ''}`;
+  } catch (e) {
+    el.textContent = 'Connection status unavailable: ' + e.message;
   }
 }
 

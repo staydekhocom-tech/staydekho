@@ -313,6 +313,8 @@ const api = {
   waSendMedia: (leadId, url, caption, media_type) => request('POST', `/interakt/leads/${leadId}/send-media`, { url, caption, media_type }),
   waSendTemplate: (leadId, template_name, language, params) => request('POST', `/interakt/leads/${leadId}/send-template`, { template_name, language, params }),
   waAssign: (leadId, assigned_to) => request('PUT', `/interakt/leads/${leadId}/assign`, { assigned_to }),
+  waHealth: () => request('GET', '/wa/health'),
+  waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),
 
   getSiteSettings:    () => request('GET', '/site-settings'),
   getPublicStats:     () => request('GET', '/site-settings/public-stats'),
