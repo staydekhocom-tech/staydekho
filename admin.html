@@ -3976,7 +3976,7 @@ async function saveTeamAccess() {
   const enabled = document.getElementById('ta-enabled').checked;
   const permissions = Object.keys(TEAM_PERM_LABELS).filter(p => document.getElementById('ta-perm-' + p).checked);
   const password = document.getElementById('ta-password').value.trim();
-  if (password && password.length < 6) { alert('Password kam se kam 6 characters ka hona chahiye'); return; }
+  if (password && password.length < 8) { alert('Password kam se kam 8 characters ka hona chahiye'); return; }
   try {
     await api.setUserRole(id, enabled ? 'team' : 'user', permissions, password || undefined);
     showAdminToast(enabled ? 'Team access saved ✅' : 'Team access removed', 'success');
@@ -4002,7 +4002,7 @@ async function submitAddTeamMember() {
   const permissions = Object.keys(TEAM_PERM_LABELS).filter(p => document.getElementById('atm-perm-' + p).checked);
 
   if (!name || !email || !password) { alert('Name, email aur password zaroori hai'); return; }
-  if (password.length < 6) { alert('Password kam se kam 6 characters ka hona chahiye'); return; }
+  if (password.length < 8) { alert('Password kam se kam 8 characters ka hona chahiye'); return; }
   if (!permissions.length && !confirm('Koi permission select nahi ki — ye account login karke kuch nahi dekh payega. Phir bhi banau?')) return;
 
   try {
@@ -4042,11 +4042,12 @@ async function confirmBookingWithCheck(id, isPaid) {
 // ── Open invoice/bill in blank window (prevents API URL showing in printed PDF) ──
 async function openInvoiceBlank(bookingId, type) {
   const token = localStorage.getItem('sd_token');
+  // Token goes in the Authorization header — never in the URL.
   const url   = type === 'owner'
-    ? `${getApiBase()}/bookings/${bookingId}/owner-bill?token=${token}`
-    : `${getApiBase()}/bookings/${bookingId}/invoice?type=${type}&token=${token}`;
+    ? `${getApiBase()}/bookings/${encodeURIComponent(bookingId)}/owner-bill`
+    : `${getApiBase()}/bookings/${encodeURIComponent(bookingId)}/invoice?type=${encodeURIComponent(type)}`;
   try {
-    const res  = await fetch(url);
+    const res  = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) { alert('Could not load document'); return; }
     const html = await res.text();
     const win  = window.open('', '_blank');

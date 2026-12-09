@@ -1,4 +1,5 @@
 const router  = require('express').Router();
+const { serverError } = require('../utils/security');
 const jwt     = require('jsonwebtoken');
 const bcrypt  = require('bcryptjs');
 const crypto  = require('crypto');
@@ -11,8 +12,22 @@ const { notifyGuestRoomReady, notifyAdminGuestSigned, notifyAdminIssue } = requi
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://staydekho.com';
 const ADMIN_PHONE  = process.env.ADMIN_PHONE || '';
 
-function staffToken(id) {
-  return jwt.sign({ id, type: 'staff' }, process.env.JWT_SECRET, { expiresIn: '30d' });
+const { isLocked, recordFail, clearFails, lockMsg } = require('../utils/security');
+
+function staffToken(id, tv = 0) {
+  return jwt.sign({ id, type: 'staff', tv }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '30d' });
+}
+
+// A 4-digit PIN is only 10,000 combinations, so guessing must be throttled hard:
+// 5 wrong → 15 min lock; 15 wrong in a day → 24 h lock (per phone AND per IP).
+async function pinLockLeft(phone, ip) {
+  return Math.max(await isLocked(`staff-pin:${phone}`), await isLocked(`staff-pin-day:${phone}`), await isLocked(`staff-pin-ip:${ip}`));
+}
+async function pinFail(phone, ip) {
+  const a = await recordFail(`staff-pin:${phone}`,     { max: 5,  windowMs: 15 * 60e3, lockMs: 15 * 60e3 });
+  const b = await recordFail(`staff-pin-day:${phone}`, { max: 15, windowMs: 24 * 3600e3, lockMs: 24 * 3600e3 });
+  const c = await recordFail(`staff-pin-ip:${ip}`,     { max: 20, windowMs: 60 * 60e3, lockMs: 60 * 60e3 });
+  return Math.max(a, b, c);
 }
 
 function today() {
@@ -38,20 +53,32 @@ router.post('/login', async (req, res) => {
     if (!phone || !pin) return res.status(400).json({ error: 'Phone and PIN required' });
 
     const clean = String(phone).replace(/\D/g, '').slice(-10);
+    if (!/^\d{10}$/.test(clean) || !/^\d{4,8}$/.test(String(pin)))
+      return res.status(401).json({ error: 'Incorrect phone or PIN' });
+
+    const left = await pinLockLeft(clean, req.ip);
+    if (left) return res.status(429).json({ error: lockMsg(left) });
+
     const staff = await Staff.findOne({ phone: clean })
       .populate('property_id', 'name location images')
       .populate('property_ids', 'name location images')
       .lean();
 
-    if (!staff) return res.status(401).json({ error: 'Incorrect phone or PIN' });
+    if (!staff) {
+      const l = await pinFail(clean, req.ip);
+      return res.status(l ? 429 : 401).json({ error: l ? lockMsg(l) : 'Incorrect phone or PIN' });
+    }
 
     // Support both bcrypt-hashed PINs and legacy plaintext (auto-upgrade on login)
     const isBcrypt = staff.pin?.startsWith('$2');
     const pinMatch = isBcrypt
       ? bcrypt.compareSync(String(pin), staff.pin)
       : staff.pin === String(pin);
-    if (!pinMatch)
-      return res.status(401).json({ error: 'Incorrect phone or PIN' });
+    if (!pinMatch) {
+      const l = await pinFail(clean, req.ip);
+      return res.status(l ? 429 : 401).json({ error: l ? lockMsg(l) : 'Incorrect phone or PIN' });
+    }
+    await clearFails(`staff-pin:${clean}`);
     // Auto-upgrade plaintext PIN to bcrypt hash
     if (!isBcrypt) {
       Staff.findByIdAndUpdate(staff._id, { pin: bcrypt.hashSync(String(pin), 10) }).catch(() => {});
@@ -61,7 +88,7 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: 'Account deactivated. Contact admin.' });
 
     res.json({
-      token: staffToken(staff._id),
+      token: staffToken(staff._id, staff.token_version || 0),
       staff: {
         id:         staff._id.toString(),
         name:       staff.name,
@@ -72,7 +99,7 @@ router.post('/login', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -87,7 +114,7 @@ router.get('/me', staffProtect, async (req, res) => {
     const { pin: _pin, ...safe } = staff;
     res.json({ staff: { ...safe, id: staff._id.toString() } });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -132,7 +159,7 @@ router.get('/dashboard', staffProtect, async (req, res) => {
       issues:            issues.map(i => ({ ...i, id: i._id.toString() })),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -155,7 +182,7 @@ router.get('/tasks', staffProtect, async (req, res) => {
       checkout:   t.booking_id?.checkout,
     })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -176,7 +203,7 @@ router.put('/tasks/:id/done', staffProtect, async (req, res) => {
 
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -220,7 +247,7 @@ router.post('/room-ready', staffProtect, async (req, res) => {
 
     res.json({ success: true, checkin_link: checkinLink });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -283,7 +310,7 @@ router.post('/guest-id', staffProtect, async (req, res) => {
 
     res.json({ success: true, added: added.length, total: all.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -293,7 +320,7 @@ router.get('/sop', staffProtect, async (req, res) => {
     const sop = await PropertySOP.findOne({ property_id: req.staff.property_id }).lean();
     res.json({ sop_photo: sop?.sop_photo || null });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -316,7 +343,7 @@ router.post('/issues', staffProtect, async (req, res) => {
 
     res.json({ success: true, id: issue._id.toString() });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -338,7 +365,7 @@ router.get('/all', protect, adminOnly, async (req, res) => {
       };
     }) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -365,7 +392,7 @@ router.post('/create', protect, adminOnly, async (req, res) => {
     res.json({ success: true, id: staff._id.toString() });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ error: 'Phone already registered' });
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -390,12 +417,14 @@ router.put('/update/:id', protect, adminOnly, async (req, res) => {
     if (pin) {
       if (!/^\d{4}$/.test(String(pin))) return res.status(400).json({ error: 'PIN must be exactly 4 digits' });
       s.pin = bcrypt.hashSync(String(pin), 10);
+      s.token_version = (s.token_version || 0) + 1;   // old PIN's sessions stop working
     }
+    if (status === 'inactive') s.token_version = (s.token_version || 0) + 1;
     await s.save();
 
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -404,7 +433,7 @@ router.delete('/delete/:id', protect, adminOnly, async (req, res) => {
     await Staff.findByIdAndUpdate(req.params.id, { status: 'inactive' });
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -425,7 +454,7 @@ router.post('/tasks/create', protect, teamOrAdmin('operations'), async (req, res
     });
     res.json({ success: true, id: task._id.toString() });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -449,7 +478,7 @@ router.get('/tasks/all', protect, teamOrAdmin('operations'), async (req, res) =>
       guest_name:    t.booking_id?.guest_name,
     })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -467,7 +496,7 @@ router.get('/issues/all', protect, adminOnly, async (req, res) => {
       property_name: i.property_id?.name,
     })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -476,7 +505,7 @@ router.put('/issues/:id/resolve', protect, adminOnly, async (req, res) => {
     await StaffIssue.findByIdAndUpdate(req.params.id, { status: 'resolved' });
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -492,7 +521,7 @@ router.post('/sop', protect, adminOnly, async (req, res) => {
     );
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -527,7 +556,7 @@ router.get('/sales-bookings', protect, adminOnly, async (req, res) => {
       })),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -564,7 +593,7 @@ router.get('/availability/:property_id', staffProtect, async (req, res) => {
 
     res.json({ blocked_dates: [...blockedSet] });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -574,7 +603,7 @@ router.get('/properties', staffProtect, async (req, res) => {
     const props = await Property.find({ status: 'Active' }).select('name location').lean();
     res.json({ properties: props.map(p => ({ id: p._id.toString(), name: p.name, location: p.location })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -631,7 +660,7 @@ router.post('/sales-booking', staffProtect, async (req, res) => {
 
     res.json({ success: true, id: booking._id.toString(), booking_no: bookingNo });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -669,7 +698,7 @@ router.get('/my-bookings', staffProtect, async (req, res) => {
       })),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -700,7 +729,7 @@ router.put('/edit-booking/:id', staffProtect, async (req, res) => {
     await booking.save();
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -725,7 +754,7 @@ router.get('/my-listing', staffProtect, async (req, res) => {
       property:       { ...prop, id: prop._id.toString() },
       all_properties: allProps.map(p => ({ id: p._id.toString(), name: p.name, status: p.status })),
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Listing Manager: update property details ──────────────
@@ -752,7 +781,7 @@ router.put('/my-listing', staffProtect, async (req, res) => {
     const prop = await Property.findByIdAndUpdate(propId, { $set: updates }, { new: true, runValidators: true }).lean();
     if (!prop) return res.status(404).json({ error: 'Property not found' });
     res.json({ success: true, property: { ...prop, id: prop._id.toString() } });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Listing Manager: add / remove photo (URL) ────────────
@@ -782,7 +811,7 @@ router.put('/my-listing/photos', staffProtect, async (req, res) => {
     await prop.save();
     const photos = JSON.parse(prop.images || '[]');
     res.json({ success: true, property: { ...(prop.toObject()), id: prop._id.toString(), photos } });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Listing Manager: direct photo upload (file → Cloudinary) ─
@@ -891,7 +920,7 @@ router.get('/my-listing/calendar', staffProtect, async (req, res) => {
     }
 
     res.json({ property_id: propId, month, days: dayMap });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Listing Manager: block / unblock dates ────────────────────
@@ -914,7 +943,7 @@ router.post('/my-listing/block-dates', staffProtect, async (req, res) => {
       );
     }
     res.json({ success: true, updated: dates.length });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Caretaker: mark booking checked_in / checked_out ────────
@@ -936,7 +965,7 @@ router.put('/booking/:id/status', staffProtect, async (req, res) => {
     await booking.save();
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -955,13 +984,17 @@ router.put('/change-pin', staffProtect, async (req, res) => {
     const pinMatches = isBcrypt
       ? bcrypt.compareSync(String(current_pin), staff.pin)
       : staff.pin === String(current_pin);
-    if (!pinMatches) return res.status(400).json({ error: 'Current PIN is incorrect' });
+    if (!pinMatches) {
+      const l = await pinFail(staff.phone, req.ip);
+      return res.status(l ? 429 : 400).json({ error: l ? lockMsg(l) : 'Current PIN is incorrect' });
+    }
 
     staff.pin = bcrypt.hashSync(String(new_pin), 10);
+    staff.token_version = (staff.token_version || 0) + 1;   // logs out every other device
     await staff.save();
-    res.json({ success: true });
+    res.json({ success: true, token: staffToken(staff._id, staff.token_version) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

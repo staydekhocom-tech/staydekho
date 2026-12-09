@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const mongoose = require('mongoose');
 const { Property, Review, DatePrice, Booking } = require('../db/models');
 const { protect, adminOnly, optionalAuth, teamOrAdmin } = require('../middleware/auth');
@@ -115,7 +116,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
     res.json({ properties: rows });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -151,7 +152,7 @@ router.get('/:id', async (req, res) => {
 
     res.json({ property: prop, host, reviews });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -211,7 +212,7 @@ router.post('/', protect, teamOrAdmin('properties'), upload.array('images', 70),
 
     res.status(201).json({ property: normalize(created.toObject()) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -281,7 +282,7 @@ router.put('/:id', protect, teamOrAdmin('properties'), upload.array('images', 70
     const updated = await Property.findByIdAndUpdate(req.params.id, updateData, { new: true }).lean();
     res.json({ property: normalize(updated) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -300,7 +301,7 @@ router.get('/:id/availability', async (req, res) => {
 
     res.json({ booked });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -312,7 +313,7 @@ router.get('/:id/date-prices', async (req, res) => {
       .lean();
     res.json({ date_prices: rows.map(r => ({ date: r.date, price: r.price, blocked: r.blocked, note: r.note, hike_pct: r.hike_pct || 0, holiday_note: r.holiday_note || '', targets: r.targets || {} })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -351,7 +352,7 @@ router.post('/:id/date-prices', protect, teamOrAdmin('properties'), async (req, 
     const updated = await DatePrice.find({ property_id: req.params.id }).sort({ date: 1 }).lean();
     res.json({ date_prices: updated.map(r => ({ date: r.date, price: r.price, blocked: r.blocked, note: r.note, hike_pct: r.hike_pct || 0, holiday_note: r.holiday_note || '', targets: r.targets || {} })) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -363,7 +364,7 @@ router.delete('/:id', protect, teamOrAdmin('properties'), async (req, res) => {
     await Property.findByIdAndDelete(req.params.id);
     res.json({ message: 'Property deleted' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

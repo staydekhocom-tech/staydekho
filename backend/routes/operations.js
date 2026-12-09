@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { Booking, Property, Expense, CleaningTask, PlatformSetting } = require('../db/models');
 const { protect, adminOnly, teamOrAdmin } = require('../middleware/auth');
 const {
@@ -29,7 +30,7 @@ router.get('/bookings-log', adminOnly, async (req, res) => {
       property_id:   b.property_id?._id,
     }));
     res.json({ bookings });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.post('/bookings-log', adminOnly, async (req, res) => {
@@ -106,7 +107,7 @@ router.post('/bookings-log', adminOnly, async (req, res) => {
     }
 
     res.status(201).json({ booking: booking.toObject() });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.put('/bookings-log/:id', adminOnly, async (req, res) => {
@@ -196,7 +197,7 @@ router.put('/bookings-log/:id', adminOnly, async (req, res) => {
     }
 
     res.json({ booking: updated });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.delete('/bookings-log/:id', adminOnly, async (req, res) => {
@@ -207,7 +208,7 @@ router.delete('/bookings-log/:id', adminOnly, async (req, res) => {
     }
     await Booking.findByIdAndDelete(req.params.id);
     res.json({ message: 'Booking deleted' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Cleaning Tracker ───────────────────────────────────
@@ -217,7 +218,7 @@ router.get('/cleaning', teamOrAdmin('operations'), async (req, res) => {
     const q = property_id ? { property_id } : {};
     const tasks = await CleaningTask.find(q).sort({ date: 1 }).lean();
     res.json({ tasks });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.post('/cleaning', teamOrAdmin('operations'), async (req, res) => {
@@ -230,12 +231,12 @@ router.post('/cleaning', teamOrAdmin('operations'), async (req, res) => {
       { new: true, upsert: true }
     ).lean();
     res.status(201).json({ task });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.delete('/cleaning/:id', teamOrAdmin('operations'), async (req, res) => {
   try { await CleaningTask.findByIdAndDelete(req.params.id); res.json({ message: 'Deleted' }); }
-  catch (err) { res.status(500).json({ error: err.message }); }
+  catch (err) { serverError(res, err); }
 });
 
 // ── Expenses ───────────────────────────────────────────
@@ -245,7 +246,7 @@ router.get('/expenses', adminOnly, async (req, res) => {
     const q = property_id ? { property_id } : {};
     const expenses = await Expense.find(q).sort({ date: -1 }).lean();
     res.json({ expenses });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.post('/expenses', adminOnly, async (req, res) => {
@@ -254,19 +255,19 @@ router.post('/expenses', adminOnly, async (req, res) => {
     if (!date || !amount) return res.status(400).json({ error: 'Date aur amount required hain' });
     const expense = await Expense.create({ property_id: property_id || null, date, category, description, amount, paid_by, notes });
     res.status(201).json({ expense: expense.toObject() });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.put('/expenses/:id', adminOnly, async (req, res) => {
   try {
     const expense = await Expense.findByIdAndUpdate(req.params.id, req.body, { new: true }).lean();
     res.json({ expense });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 router.delete('/expenses/:id', adminOnly, async (req, res) => {
   try { await Expense.findByIdAndDelete(req.params.id); res.json({ message: 'Deleted' }); }
-  catch (err) { res.status(500).json({ error: err.message }); }
+  catch (err) { serverError(res, err); }
 });
 
 // ── Dashboard / Reports ────────────────────────────────
@@ -340,7 +341,7 @@ router.get('/dashboard', adminOnly, async (req, res) => {
       total_remitted_tax:     totalRemittedTax,
       by_platform: byPlatform,
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Monthly Revenue Report ─────────────────────────────
@@ -364,7 +365,7 @@ router.get('/monthly-report', adminOnly, async (req, res) => {
     }
     const report = Object.values(months).sort((a, b) => a.month.localeCompare(b.month));
     res.json({ report });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 // ── Owner Payout Summary (platform-wise) ───────────────
@@ -392,7 +393,7 @@ router.get('/payout-summary', adminOnly, async (req, res) => {
       };
     });
     res.json({ summary });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { serverError(res, err); }
 });
 
 module.exports = router;

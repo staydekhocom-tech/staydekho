@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { SiteSetting, Property, Booking, Review } = require('../db/models');
 const { protect, adminOnly } = require('../middleware/auth');
 
@@ -44,7 +45,7 @@ router.get('/', async (_req, res) => {
     res.set('Cache-Control', 'public, max-age=60');
     res.json({ settings });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -103,7 +104,7 @@ router.get('/public-stats', async (_req, res) => {
     res.set('Cache-Control', 'public, max-age=60');
     res.json(payload);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

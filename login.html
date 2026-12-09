@@ -306,7 +306,7 @@
         <div class="form-group">
           <label>Password</label>
           <div style="position:relative">
-            <input type="password" id="signup-password" placeholder="Min 6 characters" autocomplete="new-password" style="padding-right:42px"/>
+            <input type="password" id="signup-password" placeholder="Min 8 characters" autocomplete="new-password" style="padding-right:42px"/>
             <button onclick="togglePass('signup-password','eye2')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#6b6660;font-size:16px" id="eye2">👁</button>
           </div>
         </div>
@@ -354,11 +354,11 @@
       <!-- Step 3: New Password -->
       <div class="fp-step" id="fp-step-pass">
         <div style="font-size:1.1rem;font-weight:800;margin-bottom:6px">New Password</div>
-        <div style="font-size:.82rem;color:#6b6660;margin-bottom:20px">Choose a strong password (min 6 characters).</div>
+        <div style="font-size:.82rem;color:#6b6660;margin-bottom:20px">Choose a strong password (min 8 characters).</div>
         <div class="form-group">
           <label>New Password</label>
           <div style="position:relative">
-            <input type="password" id="fp-newpass" placeholder="Min 6 characters" style="padding-right:42px;width:100%;box-sizing:border-box"/>
+            <input type="password" id="fp-newpass" placeholder="Min 8 characters" style="padding-right:42px;width:100%;box-sizing:border-box"/>
             <button onclick="togglePass('fp-newpass','fp-eye')" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#6b6660;font-size:16px" id="fp-eye">👁</button>
           </div>
         </div>
@@ -604,7 +604,7 @@
     const phone = qs('signup-phone').value.trim();
     const pass  = qs('signup-password').value;
     if (!first || !email || !pass) { showToast('Fill in all required fields', 'error'); return; }
-    if (pass.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+    if (pass.length < 8) { showToast('Password must be at least 8 characters', 'error'); return; }
     const btn = event.target;
     btn.disabled = true; btn.textContent = 'Creating account…';
     try {
@@ -667,7 +667,7 @@
   async function fpReset() {
     const otp  = ['fp-o1','fp-o2','fp-o3','fp-o4','fp-o5','fp-o6'].map(id => qs(id).value).join('');
     const pass = qs('fp-newpass').value;
-    if (pass.length < 6) { showToast('Password min 6 characters ka hona chahiye', 'error'); return; }
+    if (pass.length < 8) { showToast('Password min 8 characters ka hona chahiye', 'error'); return; }
     const btn = qs('fp-step-pass').querySelector('button.btn-otp');
     btn.disabled = true; btn.textContent = 'Resetting…';
     try {

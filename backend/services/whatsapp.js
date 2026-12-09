@@ -6,6 +6,7 @@
 // ╚══════════════════════════════════════════════════════╝
 const wa = require('./waProvider');
 const inbox = require('./waInbox');
+const { docKey } = require('../utils/security');
 
 // Free-form text only reaches someone who messaged us in the last 24h —
 // used for staff/admin alerts, everything guest-facing is a template.
@@ -45,7 +46,7 @@ async function notifyTeamNewBooking(booking, property) {
       // /payout/:id is served by THIS backend (routes/invoice.js), not the
       // static frontend — FRONTEND_URL was pointing guests at staydekho.com
       // which has no such route and 404s.
-      `${process.env.API_URL || 'https://api.staydekho.com'}/payout/${booking._id}`,
+      `${process.env.API_URL || 'https://api.staydekho.com'}/payout/${booking._id}?k=${docKey('payout', booking._id)}`,
     ]).catch(() => {});
   }
 
@@ -164,7 +165,8 @@ async function notifyGuestBookingConfirmed(booking, property) {
   // /invoice/:id is served by THIS backend (routes/invoice.js), not the
   // static frontend — FRONTEND_URL was pointing guests at staydekho.com
   // which has no such route and 404s.
-  const invoiceUrl  = `${process.env.API_URL || 'https://api.staydekho.com'}/invoice/${booking._id || bookingCode}`;
+  // ?k= is the signed key the public invoice page requires (utils/security.js)
+  const invoiceUrl  = `${process.env.API_URL || 'https://api.staydekho.com'}/invoice/${booking._id}?k=${docKey('invoice', booking._id)}`;
 
   const platform = booking.platform || 'direct';
   const isDirect = platform === 'direct' || platform === 'walkin';

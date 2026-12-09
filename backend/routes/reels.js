@@ -1,4 +1,5 @@
 const router   = require('express').Router();
+const { serverError } = require('../utils/security');
 const multer   = require('multer');
 const path     = require('path');
 const fs       = require('fs');
@@ -48,7 +49,7 @@ router.get('/', async (req, res) => {
       .lean();
     res.json({ reels });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -60,7 +61,7 @@ router.get('/all', protect, teamOrAdmin('reels'), async (req, res) => {
       .lean();
     res.json({ reels });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -92,7 +93,7 @@ router.post('/', protect, teamOrAdmin('reels'), fields, async (req, res) => {
 
     res.status(201).json({ reel: reel.toObject() });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -128,7 +129,7 @@ router.put('/:id', protect, teamOrAdmin('reels'), fields, async (req, res) => {
     const reel = await GuestReel.findByIdAndUpdate(req.params.id, updateData, { new: true }).lean();
     res.json({ reel });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -140,7 +141,7 @@ router.delete('/:id', protect, teamOrAdmin('reels'), async (req, res) => {
     await GuestReel.findByIdAndDelete(req.params.id);
     res.json({ message: 'Reel delete ho gayi' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const crypto = require('crypto');
 const axios  = require('axios');
 const { Property, Booking, IcalBlock, IcalSource } = require('../db/models');
@@ -72,19 +73,25 @@ router.get('/property/:id', protect, adminOnly, async (req, res) => {
       sources,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
 // POST /api/ical/property/:id/sources  body: { url, label? }
 router.post('/property/:id/sources', protect, adminOnly, async (req, res) => {
   const { url, label } = req.body;
-  if (!url) return res.status(400).json({ error: 'url required' });
+  if (typeof url !== 'string' || !url) return res.status(400).json({ error: 'url required' });
+  // Calendar links must be public https URLs — never internal/private
+  // addresses the server could be tricked into fetching (SSRF).
+  let u;
+  try { u = new URL(url.trim()); } catch { return res.status(400).json({ error: 'Invalid URL' }); }
+  if (u.protocol !== 'https:' || /^(localhost|0\.|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[|metadata)/i.test(u.hostname) || /\.(internal|local)$/i.test(u.hostname))
+    return res.status(400).json({ error: 'Calendar URL must be a public https:// link (Airbnb / Booking.com export link)' });
   try {
-    const source = await IcalSource.create({ property_id: req.params.id, url, label: label || '' });
+    const source = await IcalSource.create({ property_id: req.params.id, url: u.toString(), label: String(label || '').slice(0, 80) });
     res.status(201).json({ source });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -122,7 +129,7 @@ router.delete('/sources/:sourceId', protect, adminOnly, async (req, res) => {
     }
     res.json({ message: 'Source removed and calendar re-synced' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -166,7 +173,7 @@ router.post('/sync', protect, adminOnly, async (req, res) => {
     }
     res.json({ imported, errors, sources_checked: sources.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -176,7 +183,7 @@ router.get('/property/:id/blocks', protect, adminOnly, async (req, res) => {
     const blocks = await IcalBlock.find({ property_id: req.params.id }).sort({ start_date: 1 }).lean();
     res.json({ blocks });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -186,7 +193,7 @@ router.delete('/property/:id/blocks', protect, adminOnly, async (req, res) => {
     const result = await IcalBlock.deleteMany({ property_id: req.params.id, source: 'external' });
     res.json({ message: 'External blocks cleared', deleted: result.deletedCount });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

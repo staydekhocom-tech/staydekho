@@ -1,13 +1,18 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { Contact } = require('../db/models');
 const { sendEmail } = require('../services/email');
 const { protect, adminOnly } = require('../middleware/auth');
 
 // POST /api/contact
 router.post('/', async (req, res) => {
-  const { name, email, phone, subject, message } = req.body;
+  const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const name = str(req.body.name, 100), email = str(req.body.email, 200), subject = str(req.body.subject, 200);
+  const message = str(req.body.message, 5000), phone = str(String(req.body.phone ?? ''), 20);
   if (!name || !email || !subject || !message)
     return res.status(400).json({ error: 'Name, email, subject aur message required hain.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))
+    return res.status(400).json({ error: 'Valid email daalo.' });
 
   // Escape HTML to prevent injection in admin email
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -50,7 +55,7 @@ router.post('/', async (req, res) => {
 
     res.json({ message: 'Message received! We will get back to you within 24 hours.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -60,7 +65,7 @@ router.get('/', protect, adminOnly, async (req, res) => {
     const submissions = await Contact.find().sort({ created_at: -1 }).lean();
     res.json({ submissions });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

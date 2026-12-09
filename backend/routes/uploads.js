@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const multer = require('multer');
 const path   = require('path');
 const fs     = require('fs');
@@ -169,7 +170,7 @@ router.post('/brochure/:propertyId', protect, adminOnly, brochureUpload.single('
     await Property.findByIdAndUpdate(req.params.propertyId, { brochure_url: url });
     res.json({ url });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -181,7 +182,7 @@ router.post('/avatar', protect, avatarUpload.single('avatar'), async (req, res) 
     await User.findByIdAndUpdate(req.user.id, { avatar_url: url });
     res.json({ url });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

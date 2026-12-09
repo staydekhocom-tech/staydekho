@@ -15,14 +15,31 @@ const { connectDB } = require('./db/mongodb');
 
 const app = express();
 
+// Weak/missing signing secret = anyone can forge admin logins. Shout about it.
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  console.error('🚨 SECURITY: JWT_SECRET is missing or shorter than 32 characters — set a long random value in Railway.');
+}
+
 // ── Trust proxy (Railway/Vercel ke peeche hai) ────────
 app.set('trust proxy', 1);
 
 // ── Security & Middleware ─────────────────────────────
-app.use(helmet({ contentSecurityPolicy: false }));
+const { sanitizeInput, safeEqual } = require('./utils/security');
+const { verifyJwt } = require('./middleware/auth');
+
+app.disable('x-powered-by');
+app.use(helmet({
+  // JSON API: nothing here should ever be framed or run script. The few HTML
+  // pages (invoice/payout) set their own stricter CSP in utils/security.js.
+  contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  hsts: { maxAge: 31536000, includeSubDomains: true },
+}));
+// Only our own sites may call the API from a browser. (No 'null'/file://
+// origins, and only this project's Vercel previews — not every *.vercel.app.)
 const allowedOrigins = [
-  'null', /^file:/, /^http:\/\/localhost/, /^http:\/\/127\.0\.0\.1/,
-  'https://staydekho.com', 'https://www.staydekho.com', /\.vercel\.app$/,
+  /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/,
+  'https://staydekho.com', 'https://www.staydekho.com', /^https:\/\/staydekho[a-z0-9-]*\.vercel\.app$/,
 ];
 if (process.env.FRONTEND_URL)   allowedOrigins.push(process.env.FRONTEND_URL);
 if (process.env.FRONTEND_URL_2) allowedOrigins.push(process.env.FRONTEND_URL_2);
@@ -37,19 +54,52 @@ app.use('/uploads', (req, res, next) => {
 }, express.static(path.join(__dirname, 'uploads')));
 
 // Raw body for Razorpay webhook
-app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
-// rawBody is kept only for the Meta webhook (X-Hub-Signature-256 check).
-app.use(express.json({
-  limit: '50mb',
-  verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; },
-}));
+app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 
-// Rate limiting
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: { error: 'Too many requests' } }));
+// Body size by who is asking: anonymous requests get 100 KB (enough for any
+// form), signed-in users 25 MB, and staff uploading guest-ID / room photos
+// 50 MB. The JWT signature is checked here (cheap, no DB) so nobody can get
+// the big limit just by sending a fake Authorization header.
+// rawBody is kept only for the Meta webhook (X-Hub-Signature-256 check).
+const keepRaw = (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; };
+const jsonSmall   = express.json({ limit: '100kb', verify: keepRaw });
+const jsonWebhook = express.json({ limit: '2mb',   verify: keepRaw });
+const jsonAuthed  = express.json({ limit: '25mb' });   // WhatsApp inbox media sends
+const jsonStaff   = express.json({ limit: '50mb' });
+const isWebhook = req => /^\/api\/(whatsapp\/webhook|interakt\/webhook|wa\/webhook)/.test(req.originalUrl);
+app.use((req, res, next) => {
+  if (isWebhook(req)) return jsonWebhook(req, res, next);
+  const h = req.headers.authorization;
+  let tok = null;
+  if (h && h.startsWith('Bearer ')) { try { tok = verifyJwt(h.slice(7)); } catch { tok = null; } }
+  if (!tok) return jsonSmall(req, res, next);
+  if (tok.type === 'staff' && req.path.startsWith('/api/staff/')) return jsonStaff(req, res, next);
+  return jsonAuthed(req, res, next);
+});
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+
+// Strip $-operators / __proto__ keys from every body, query and param
+// (NoSQL injection + prototype pollution).
+app.use(sanitizeInput);
+
+// Rate limiting — general ceiling plus tighter limits on abuse-prone routes.
+// (Per-account lockouts for passwords / OTPs / PINs live in the routes.)
+const limit = (windowMin, max, msg) => rateLimit({
+  windowMs: windowMin * 60 * 1000, max, standardHeaders: true, legacyHeaders: false,
+  message: { error: msg || 'Too many requests. Please try again later.' },
+});
+app.use('/api/auth/send-otp',        limit(15, 8));
+app.use('/api/auth/forgot-password', limit(15, 5));
+app.use('/api/auth',                 limit(15, 40));
+app.use('/api/staff/login',          limit(15, 20));
+app.use('/api/contact',              limit(60, 10, 'Too many messages. Please try again later or WhatsApp us.'));
+app.use('/api/payments/create-guest-order', limit(15, 20));
+const reviewWriteLimit = limit(60, 15);
+app.use('/api/reviews', (req, res, next) => req.method === 'GET' ? next() : reviewWriteLimit(req, res, next));
 // Webhooks come from a handful of Meta/Interakt IPs in bursts — a 429 there
 // makes them retry and can get the webhook disabled.
-const isWebhook = req => /^\/api\/(whatsapp\/webhook|interakt\/webhook|wa\/webhook)/.test(req.originalUrl);
-app.use('/api',      rateLimit({ windowMs: 15 * 60 * 1000, max: 300, skip: isWebhook }));
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false, skip: isWebhook }));
+// (Interakt webhook URL key check lives in routes/interakt.js — INTERAKT_WEBHOOK_TOKEN.)
 
 // Raw JSON API responses should never be indexed as pages — GSC was
 // showing api.staydekho.com endpoints as "blocked/forbidden" pages; this
@@ -166,12 +216,23 @@ app.get('/api/health', (req, res) => {
 });
 
 // ── 404 ───────────────────────────────────────────────
-app.use((req, res) => res.status(404).json({ error: `Route ${req.method} ${req.path} not found` }));
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ── Error handler ─────────────────────────────────────
+// Client errors (bad JSON, too large, upload rejected) keep a short safe
+// message; anything else is logged and answered generically — stack traces
+// and internal messages never reach the browser.
 app.use((err, req, res, _next) => {
-  console.error(err.stack);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+  const status = err.status || err.statusCode || (err.name === 'MulterError' ? 400 : 500);
+  if (status >= 500) {
+    console.error('💥 Unhandled error:', req.method, req.path, err.stack || err);
+    return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+  const safe = err.type === 'entity.too.large' ? 'Upload too large'
+    : err.type === 'entity.parse.failed' ? 'Invalid request body'
+    : (err.expose || err.name === 'MulterError' || /only|allowed|file/i.test(err.message || '')) ? err.message
+    : 'Bad request';
+  res.status(status).json({ error: safe });
 });
 
 // ── iCal periodic sync (MongoDB version) ─────────────

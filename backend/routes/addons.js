@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { AddonRequest, Booking, User, Property } = require('../db/models');
 const { protect, adminOnly } = require('../middleware/auth');
 
@@ -23,7 +24,7 @@ router.get('/mine', protect, async (req, res) => {
 
     res.json({ requests });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -48,7 +49,7 @@ router.post('/', protect, async (req, res) => {
 
     res.status(201).json({ request: created.toObject() });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -74,7 +75,7 @@ router.get('/', protect, adminOnly, async (_req, res) => {
 
     res.json({ requests });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -89,7 +90,7 @@ router.put('/:id/status', protect, adminOnly, async (req, res) => {
     await AddonRequest.findByIdAndUpdate(req.params.id, { status });
     res.json({ message: 'Updated' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

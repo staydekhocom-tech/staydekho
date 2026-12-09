@@ -62,3 +62,22 @@ for (const file of htmlFiles) {
   fs.writeFileSync(file, src);
   console.log(`[build] minified inline blocks in ${file} (${before} -> ${src.length} bytes)`);
 }
+
+// ── Strip everything that isn't the public website ─────────────────────
+// outputDirectory is "." so Vercel would otherwise serve the whole repo —
+// backend source, internal notes, scripts, zips — at www.staydekho.com/….
+// Only inside Vercel's throwaway build container (VERCEL=1); never locally.
+if (process.env.VERCEL) {
+  const PRIVATE = [
+    'backend', 'scripts', 'node_modules', '.claude', '.vercel', '.github',
+    'CLAUDE.md', 'railway.toml', 'frontend-server.js', 'test-payment.html',
+    'package.json', 'package-lock.json', '.gitignore', '.vercelignore',
+  ];
+  for (const f of fs.readdirSync('.')) {
+    if (/\.(bat|zip|md|toml|env|log)$/i.test(f) && !PRIVATE.includes(f)) PRIVATE.push(f);
+  }
+  for (const p of PRIVATE) {
+    try { fs.rmSync(p, { recursive: true, force: true }); console.log(`[build] removed private path ${p}`); }
+    catch (e) { console.warn(`[build] could not remove ${p}: ${e.message}`); }
+  }
+}

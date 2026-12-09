@@ -1497,12 +1497,20 @@ async function loadMyBookings() {
 }
 
 // ── Invoice — uses the same backend proforma route as admin ─
-function showBookingInvoice(id) {
+async function showBookingInvoice(id) {
   const b = salesBookingCache[id];
   if (!b || !b.id) { toast('Booking not found'); return; }
-  const url = `${API}/api/bookings/${b.id}/invoice?type=proforma&token=${encodeURIComponent(staffToken)}`;
-  const win = window.open(url, '_blank');
-  if (!win) toast('Allow pop-ups to open invoice');
+  // Open the window first (inside the click, so pop-up blockers allow it),
+  // then fetch with the token in the header — never in the URL.
+  const win = window.open('', '_blank');
+  if (!win) { toast('Allow pop-ups to open invoice'); return; }
+  win.document.write('<p style="font-family:sans-serif;padding:20px">Loading invoice…</p>');
+  try {
+    const r = await fetch(`${API}/api/bookings/${encodeURIComponent(b.id)}/invoice?type=proforma`, { headers: { Authorization: `Bearer ${staffToken}` } });
+    if (!r.ok) throw new Error();
+    const html = await r.text();
+    win.document.open(); win.document.write(html); win.document.close();
+  } catch { win.close(); toast('Could not load invoice'); }
 }
 
 // ── Edit Booking ───────────────────────────────────────────
@@ -1580,6 +1588,7 @@ async function submitPinChange(prefix = '') {
     });
     const data = await r.json();
     if (!r.ok) { errEl.textContent = data.error || 'Failed to update PIN'; errEl.style.display = 'block'; return; }
+    if (data.token) { staffToken = data.token; localStorage.setItem('sd_staff_token', staffToken); }
     toast('PIN updated successfully ✅');
     document.getElementById(`${pfx}-current`).value = '';
     document.getElementById(`${pfx}-new`).value     = '';

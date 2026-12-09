@@ -1,4 +1,5 @@
 const router   = require('express').Router();
+const { serverError } = require('../utils/security');
 const mongoose = require('mongoose');
 const bcrypt   = require('bcryptjs');
 const { User, Property, Booking, Review } = require('../db/models');
@@ -201,7 +202,7 @@ router.get('/stats', adminOnly, async (req, res) => {
       propertyRevenue,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -241,7 +242,7 @@ router.get('/today', teamOrAdmin('bookings'), async (_req, res) => {
       checkouts: checkoutDocs.map(mapBooking),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -268,7 +269,7 @@ router.get('/bookings', teamOrAdmin('bookings'), async (req, res) => {
 
     res.json({ bookings });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -301,7 +302,7 @@ router.get('/bookings/:id/guest-ids', teamOrAdmin('bookings'), async (req, res) 
 
     res.json({ guest_name: booking.guest_name, photos });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -332,7 +333,7 @@ router.get('/users', adminOnly, async (req, res) => {
 
     res.json({ users });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -353,7 +354,7 @@ router.get('/reviews', teamOrAdmin('reviews'), async (req, res) => {
 
     res.json({ reviews });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -364,8 +365,8 @@ router.post('/team', adminOnly, async (req, res) => {
   const { name, email, phone, password, permissions } = req.body;
   if (!name || !email || !password)
     return res.status(400).json({ error: 'name, email and password are required' });
-  if (password.length < 6)
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  if (typeof password !== 'string' || password.length < 8)
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
 
   const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
   try {
@@ -384,7 +385,7 @@ router.post('/team', adminOnly, async (req, res) => {
 
     res.status(201).json({ id: user._id.toString(), email: user.email, message: 'Team account created' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -396,8 +397,10 @@ router.put('/users/:id/role', adminOnly, async (req, res) => {
   const { role, permissions, password } = req.body;
   if (!['user', 'admin', 'team'].includes(role))
     return res.status(400).json({ error: 'Role must be user, admin or team' });
-  if (password && password.length < 6)
-    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  if (password && (typeof password !== 'string' || password.length < 8))
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  if (req.params.id === req.user.id)
+    return res.status(400).json({ error: 'You cannot change your own role' });
   const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
   try {
     const update = { role };
@@ -407,10 +410,12 @@ router.put('/users/:id/role', adminOnly, async (req, res) => {
       update.permissions = [];
     }
     if (password) update.password = bcrypt.hashSync(password, 10);
-    await User.findByIdAndUpdate(req.params.id, update);
+    // Any role/permission/password change signs that person out everywhere,
+    // so a demoted team member can't keep using an old admin-level token.
+    await User.findByIdAndUpdate(req.params.id, { ...update, $inc: { token_version: 1 } });
     res.json({ message: 'Role updated' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -422,7 +427,7 @@ router.delete('/users/:id', adminOnly, async (req, res) => {
     await User.findByIdAndDelete(req.params.id);
     res.json({ message: 'User deleted' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -484,7 +489,7 @@ router.post('/booking', adminOnly, async (req, res) => {
 
     res.status(201).json({ success: true, booking_id: booking._id.toString(), booking_no: bookingNo, status, nights, total_amount: totalAmt, advance_amount: advAmt, balance_amount: balAmt });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

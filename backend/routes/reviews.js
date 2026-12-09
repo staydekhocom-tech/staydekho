@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const router = require('express').Router();
 const { Review, Property, Booking } = require('../db/models');
 const { protect } = require('../middleware/auth');
@@ -25,7 +26,8 @@ router.get('/featured', async (req, res) => {
 
     res.json({ reviews });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('reviews error:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -52,18 +54,25 @@ router.get('/', async (req, res) => {
 
     res.json({ reviews, avg_rating: avg, count: reviews.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('reviews error:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
 // POST /api/reviews  — auth required
 // Admin can also pass: guest_name, image_url (to create curated homepage reviews)
 router.post('/', protect, async (req, res) => {
-  const { property_id, booking_id, rating, text, guest_name, image_url } = req.body;
-  if (!property_id || !rating || !text)
+  const { property_id, booking_id, guest_name, image_url } = req.body;
+  const rating = Number(req.body.rating);
+  const text   = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (!mongoose.isValidObjectId(property_id) || !text)
     return res.status(400).json({ error: 'property_id, rating and text are required' });
-  if (rating < 1 || rating > 5)
-    return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+    return res.status(400).json({ error: 'Rating must be a whole number from 1 to 5' });
+  if (text.length > 2000)
+    return res.status(400).json({ error: 'Review is too long (max 2000 characters)' });
+  if (booking_id && !mongoose.isValidObjectId(booking_id))
+    return res.status(400).json({ error: 'Invalid booking' });
 
   try {
     // Check property exists
@@ -74,16 +83,17 @@ router.post('/', protect, async (req, res) => {
 
     // Non-admin: one review per user per property — update if exists
     if (!isAdmin) {
-      if (booking_id) {
-        const bk = await Booking.findOne({ _id: booking_id, user_id: req.user.id }).lean();
-        if (!bk) return res.status(403).json({ error: 'Booking not found or not yours' });
-      }
+      // Only guests who actually stayed (or are staying) here can review it.
+      const stayQ = { user_id: req.user.id, property_id, status: { $in: ['checked_in', 'checked_out'] } };
+      if (booking_id) stayQ._id = booking_id;
+      const bk = await Booking.findOne(stayQ).lean();
+      if (!bk) return res.status(403).json({ error: 'You can review a property after your stay there.' });
       const existing = await Review.findOne({ user_id: req.user.id, property_id }).lean();
       if (existing) {
         await Review.findByIdAndUpdate(existing._id, {
-          rating:     Number(rating),
-          text:       String(text).trim(),
-          booking_id: booking_id || null,
+          rating,
+          text,
+          booking_id: bk._id,
         });
         const updated = await Review.findById(existing._id).populate('user_id', 'name').lean();
         return res.json({
@@ -98,14 +108,14 @@ router.post('/', protect, async (req, res) => {
       user_id:       req.user.id,
       property_id,
       booking_id:    booking_id || null,
-      rating:        Number(rating),
-      text:          String(text).trim(),
+      rating,
+      text,
       property_name: prop.name || '',
     };
     // Admin extras — custom guest name & photo
     if (isAdmin) {
-      if (guest_name) reviewData.guest_name = String(guest_name).trim();
-      if (image_url)  reviewData.image_url  = String(image_url).trim();
+      if (guest_name) reviewData.guest_name = String(guest_name).trim().slice(0, 80);
+      if (image_url && /^https:\/\//i.test(String(image_url))) reviewData.image_url = String(image_url).trim();
     }
 
     const created = await Review.create(reviewData);
@@ -118,7 +128,8 @@ router.post('/', protect, async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('reviews error:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -131,17 +142,28 @@ router.put('/:id', protect, async (req, res) => {
       return res.status(403).json({ error: 'Not authorized' });
 
     const { rating, text, guest_name, image_url } = req.body;
+    const isAdmin = req.user.role === 'admin';
     const update = {};
-    if (rating)     update.rating     = Number(rating);
-    if (text)       update.text       = String(text).trim();
-    if (guest_name !== undefined) update.guest_name = String(guest_name).trim();
-    if (image_url  !== undefined) update.image_url  = String(image_url).trim();
+    if (rating !== undefined) {
+      const r = Number(rating);
+      if (!Number.isInteger(r) || r < 1 || r > 5) return res.status(400).json({ error: 'Rating must be 1 to 5' });
+      update.rating = r;
+    }
+    if (text) update.text = String(text).trim().slice(0, 2000);
+    // Display name / photo are admin-only — a guest can't relabel their review.
+    if (isAdmin && guest_name !== undefined) update.guest_name = String(guest_name).trim().slice(0, 80);
+    if (isAdmin && image_url  !== undefined) {
+      const u = String(image_url).trim();
+      if (u && !/^https:\/\//i.test(u)) return res.status(400).json({ error: 'Image URL must start with https://' });
+      update.image_url = u;
+    }
 
     const updated = await Review.findByIdAndUpdate(req.params.id, update, { new: true })
       .populate('user_id', 'name').lean();
     res.json({ review: { ...updated, user_name: updated.guest_name || updated.user_id?.name || 'Guest' } });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('reviews error:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 
@@ -155,7 +177,8 @@ router.delete('/:id', protect, async (req, res) => {
     await Review.findByIdAndDelete(req.params.id);
     res.json({ message: 'Review deleted' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('reviews error:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
   }
 });
 

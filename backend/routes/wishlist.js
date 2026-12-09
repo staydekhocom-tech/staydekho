@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { Wishlist } = require('../db/models');
 const { protect } = require('../middleware/auth');
 
@@ -14,7 +15,7 @@ router.get('/', protect, async (req, res) => {
       .map(w => w.property_id);
     res.json({ properties });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -24,7 +25,7 @@ router.get('/ids', protect, async (req, res) => {
     const docs = await Wishlist.find({ user_id: req.user.id }, 'property_id').lean();
     res.json({ ids: docs.map(r => r.property_id.toString()) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -38,7 +39,7 @@ router.post('/:id', protect, async (req, res) => {
     );
     res.json({ wishlisted: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -48,7 +49,7 @@ router.delete('/:id', protect, async (req, res) => {
     await Wishlist.deleteOne({ user_id: req.user.id, property_id: req.params.id });
     res.json({ wishlisted: false });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

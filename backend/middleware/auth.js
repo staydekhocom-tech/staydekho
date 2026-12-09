@@ -2,19 +2,39 @@
 const jwt  = require('jsonwebtoken');
 const { User } = require('../db/models');
 
+// Admin / team sessions are the keys to everything (bookings, payouts, guest
+// IDs) — they expire after 7 days even though guest logins last longer.
+const PRIVILEGED_MAX_AGE_S = 7 * 24 * 3600;
+
+function verifyJwt(token) {
+  // Pin the algorithm: never let a token choose how it gets verified.
+  return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+}
+
+// Resolves a raw user JWT to the user doc, or throws. Shared by protect,
+// optionalAuth and any route that reads a token itself.
+async function userFromToken(token) {
+  const decoded = verifyJwt(token);
+  if (decoded.type === 'staff') throw new Error('staff token');
+  const user = await User.findById(decoded.id).select('-password -__v').lean();
+  if (!user) throw new Error('user not found');
+  if ((decoded.tv || 0) !== (user.token_version || 0)) throw new Error('token revoked');
+  if ((user.role === 'admin' || user.role === 'team') &&
+      (!decoded.iat || Date.now() / 1000 - decoded.iat > PRIVILEGED_MAX_AGE_S)) {
+    throw new Error('privileged session expired');
+  }
+  return { ...user, id: user._id.toString() };
+}
+
 async function protect(req, res, next) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer '))
     return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const token   = header.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user    = await User.findById(decoded.id).select('-password -__v').lean();
-    if (!user) return res.status(401).json({ error: 'User not found' });
-    req.user = { ...user, id: user._id.toString() };
+    req.user = await userFromToken(header.split(' ')[1]);
     next();
   } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    res.status(401).json({ error: 'Session expired. Please log in again.' });
   }
 }
 
@@ -48,10 +68,8 @@ async function optionalAuth(req, res, next) {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) return next();
   try {
-    const decoded = jwt.verify(header.split(' ')[1], process.env.JWT_SECRET);
-    const user    = await User.findById(decoded.id).select('-password -__v').lean();
-    if (user) req.user = { ...user, id: user._id.toString() };
-  } catch { /* ignore */ }
+    req.user = await userFromToken(header.split(' ')[1]);
+  } catch { /* ignore — treat as logged out */ }
   next();
 }
 
@@ -61,12 +79,14 @@ async function staffProtect(req, res, next) {
     return res.status(401).json({ error: 'Not authenticated' });
   try {
     const token   = header.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = verifyJwt(token);
     if (decoded.type !== 'staff')
       return res.status(401).json({ error: 'Invalid staff token' });
     const { Staff } = require('../db/models');
-    const staff = await Staff.findById(decoded.id).lean();
+    const staff = await Staff.findById(decoded.id).select('-pin').lean();
     if (!staff) return res.status(401).json({ error: 'Staff not found' });
+    if ((decoded.tv || 0) !== (staff.token_version || 0))
+      return res.status(401).json({ error: 'Session expired. Please log in again.' });
     if (staff.status !== 'active') return res.status(403).json({ error: 'Account deactivated. Contact admin.' });
     req.staff = {
       ...staff,
@@ -80,4 +100,4 @@ async function staffProtect(req, res, next) {
   }
 }
 
-module.exports = { protect, adminOnly, optionalAuth, staffProtect, teamOrAdmin, stripBookingMoney };
+module.exports = { protect, adminOnly, optionalAuth, staffProtect, teamOrAdmin, stripBookingMoney, verifyJwt, userFromToken };

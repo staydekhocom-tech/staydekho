@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { CheckinToken, PropertySOP } = require('../db/models');
 const { notifyAdminGuestSigned }    = require('../services/notify');
 
@@ -30,7 +31,7 @@ router.get('/:token', async (req, res) => {
       signed_at:         row.signed_at || null,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -57,7 +58,7 @@ router.post('/:token/sign', async (req, res) => {
 
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

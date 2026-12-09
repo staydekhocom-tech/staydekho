@@ -2,7 +2,9 @@ const router   = require('express').Router();
 const Razorpay  = require('razorpay');
 const jwt       = require('jsonwebtoken');
 const { Booking, Property, Payment, DatePrice, User, Staff } = require('../db/models');
-const { protect, adminOnly, teamOrAdmin } = require('../middleware/auth');
+const { protect, adminOnly, teamOrAdmin, verifyJwt, userFromToken } = require('../middleware/auth');
+const mongoose = require('mongoose');
+const { escDeep, setDocHeaders, isIsoDate, serverError } = require('../utils/security');
 const { withGuestIdCount } = require('../db/guestIds');
 const { sendEmail, bookingCancelledHtml } = require('../services/email');
 const { blockCalendarForBooking, unblockCalendarIfFree, createCleaningTaskForCheckout, notifyGuestBookingCancelled } = require('../services/bookingAutomation');
@@ -68,7 +70,7 @@ router.get('/', protect, async (req, res) => {
     }
     res.json({ bookings });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
@@ -94,15 +96,17 @@ router.get('/:id', protect, async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
 // POST /api/bookings  — create booking (returns order to pay)
 router.post('/', protect, async (req, res) => {
-  const { property_id, checkin, checkout, guests, guest_name, guest_email, guest_phone } = req.body;
-  if (!property_id || !checkin || !checkout)
-    return res.status(400).json({ error: 'Property, check-in and check-out are required' });
+  const { property_id, checkin, checkout, guest_name, guest_email, guest_phone } = req.body;
+  if (!mongoose.isValidObjectId(property_id) || !isIsoDate(checkin) || !isIsoDate(checkout))
+    return res.status(400).json({ error: 'Property, check-in and check-out (YYYY-MM-DD) are required' });
+  if (checkin < new Date().toISOString().slice(0, 10))
+    return res.status(400).json({ error: 'Check-in date is in the past' });
 
   try {
     const property = await Property.findOne({ _id: property_id, status: 'Active' }).lean();
@@ -131,6 +135,10 @@ router.post('/', protect, async (req, res) => {
     if (blockedInRange) return res.status(409).json({ error: 'Some dates in your selection are not available. Please choose different dates.' });
 
     const nights = Math.max(1, Math.round((cout - cin) / (1000 * 60 * 60 * 24)));
+    if (nights > 30) return res.status(400).json({ error: 'Online booking is for up to 30 nights. Contact us for longer stays.' });
+    const maxGuests = Number(property.guests) || 50;
+    const guests = parseInt(req.body.guests, 10) || 1;
+    if (guests < 1 || guests > maxGuests) return res.status(400).json({ error: `This property allows up to ${maxGuests} guests` });
 
     // Build per-night prices — single query instead of N+1
     const dpRows = await DatePrice.find({
@@ -162,12 +170,12 @@ router.post('/', protect, async (req, res) => {
       user_id:      req.user.id,
       booking_no:   bookingNo,
       property_id,
-      guest_name:   guest_name  || req.user.name,
-      guest_email:  guest_email || req.user.email,
-      guest_phone:  guest_phone || req.user.phone || '',
+      guest_name:   (typeof guest_name  === 'string' && guest_name.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 80))  || req.user.name,
+      guest_email:  (typeof guest_email === 'string' && guest_email.trim().slice(0, 200)) || req.user.email,
+      guest_phone:  (typeof guest_phone === 'string' && guest_phone.replace(/\D/g, '').slice(-10)) || req.user.phone || '',
       checkin,
       checkout,
-      guests:       guests || 1,
+      guests,
       nights,
       amount:       advance,        // only 30% charged online
       total_amount: total,          // full price
@@ -185,7 +193,7 @@ router.post('/', protect, async (req, res) => {
       nights,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
@@ -211,7 +219,7 @@ router.put('/:id/balance-paid', protect, adminOnly, async (req, res) => {
 
     res.json({ message: 'Balance marked as collected', booking });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
@@ -246,7 +254,7 @@ router.put('/:id/status', protect, teamOrAdmin('bookings'), async (req, res) => 
 
     res.json({ message: 'Status updated', status, refund_initiated: !!refund });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
@@ -254,33 +262,34 @@ router.put('/:id/status', protect, teamOrAdmin('bookings'), async (req, res) => 
 // ?type=proforma → Proforma Invoice (advance payment)
 // ?type=final    → Final Tax Invoice (full payment)
 // Auto-detects if ?type not provided: balance_paid=false → Proforma, else Final
-// Supports ?token=JWT for direct browser tab opening
+// Auth via Authorization header only (user OR staff JWT). Tokens in the URL
+// (?token=) are no longer accepted — they leak into history, logs and
+// referrers. The admin/staff panels fetch() this with the header instead.
 router.get('/:id/invoice', async (req, res) => {
-  // Accept token from ?token= query param or Authorization header (supports both user + staff JWTs)
-  const rawToken = req.query.token
-    || (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null);
+  const rawToken = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] : null;
   if (!rawToken) return res.status(401).json({ error: 'Not authenticated' });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Booking not found' });
 
   let isAdmin = false, userId = null, staffId = null;
   try {
-    const decoded = jwt.verify(rawToken, process.env.JWT_SECRET);
+    const decoded = verifyJwt(rawToken);
     if (decoded.type === 'staff') {
       const staff = await Staff.findById(decoded.id).lean();
-      if (!staff || staff.status !== 'active') return res.status(401).json({ error: 'Staff not authorized' });
+      if (!staff || staff.status !== 'active' || (decoded.tv || 0) !== (staff.token_version || 0))
+        return res.status(401).json({ error: 'Staff not authorized' });
       staffId = staff._id.toString();
     } else {
-      const user = await User.findById(decoded.id).lean();
-      if (!user) return res.status(401).json({ error: 'User not found' });
+      const user = await userFromToken(rawToken);
       isAdmin = user.role === 'admin';
-      userId  = user._id.toString();
+      userId  = user.id;
     }
   } catch { return res.status(401).json({ error: 'Invalid or expired token' }); }
 
   try {
-    const booking = await Booking.findById(req.params.id)
+    const booking = escDeep(await Booking.findById(req.params.id)
       .populate('user_id', 'name email phone')
       .populate('property_id', 'name location price beds guests')
-      .lean();
+      .lean());
 
     if (!booking) return res.status(404).json({ error: 'Booking not found' });
     const staffIsOwner = staffId && booking.booked_by_staff_id?.toString() === staffId;
@@ -588,26 +597,22 @@ router.get('/:id/invoice', async (req, res) => {
 </body>
 </html>`;
 
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    setDocHeaders(res);
     res.send(html);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
 // GET /api/bookings/:id/owner-bill — Owner Payout Statement (admin only, printable)
 // Direct/walk-in: (total − GST) split 70% owner / 30% StayDekho
 // OTA: platform net payout split 70/30 directly — no tax lines
-router.get('/:id/owner-bill', (req, res, next) => {
-  if (req.query.token && !req.headers.authorization) {
-    req.headers.authorization = `Bearer ${req.query.token}`;
-  }
-  next();
-}, protect, adminOnly, async (req, res) => {
+router.get('/:id/owner-bill', protect, adminOnly, async (req, res) => {
   try {
-    const booking = await Booking.findById(req.params.id)
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Booking not found' });
+    const booking = escDeep(await Booking.findById(req.params.id)
       .populate('property_id', 'name location')
-      .lean();
+      .lean());
     if (!booking) return res.status(404).json({ error: 'Booking not found' });
 
     const nights   = booking.nights || 1;
@@ -732,10 +737,10 @@ router.get('/:id/owner-bill', (req, res, next) => {
 </body>
 </html>`;
 
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    setDocHeaders(res);
     res.send(html);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 
@@ -782,7 +787,7 @@ router.delete('/:id', protect, async (req, res) => {
 
     res.json({ message: 'Booking cancelled' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err, 'bookings');
   }
 });
 

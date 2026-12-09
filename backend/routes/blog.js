@@ -1,4 +1,6 @@
 const router = require('express').Router();
+const { userFromToken } = require('../middleware/auth');
+const { serverError } = require('../utils/security');
 const jwt    = require('jsonwebtoken');
 const { BlogPost, User } = require('../db/models');
 const { protect, adminOnly } = require('../middleware/auth');
@@ -19,10 +21,8 @@ router.get('/', async (req, res) => {
     const authHeader = req.headers.authorization;
     if (authHeader) {
       try {
-        const token   = authHeader.split(' ')[1];
-        const payload = jwt.verify(token, process.env.JWT_SECRET);
-        const u = await User.findById(payload.id).select('role').lean();
-        isAdmin = u?.role === 'admin';
+        const u = await userFromToken(authHeader.split(' ')[1]);
+        isAdmin = u.role === 'admin';
       } catch { /* not admin */ }
     }
 
@@ -36,7 +36,7 @@ router.get('/', async (req, res) => {
 
     res.json({ posts });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -51,9 +51,8 @@ router.get('/:slug', async (req, res) => {
       const authHeader = req.headers.authorization;
       if (!authHeader) return res.status(404).json({ error: 'Post not found' });
       try {
-        const payload = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
-        const u = await User.findById(payload.id).select('role').lean();
-        if (u?.role !== 'admin') return res.status(404).json({ error: 'Post not found' });
+        const u = await userFromToken(authHeader.split(' ')[1]);
+        if (u.role !== 'admin') return res.status(404).json({ error: 'Post not found' });
       } catch {
         return res.status(404).json({ error: 'Post not found' });
       }
@@ -61,7 +60,7 @@ router.get('/:slug', async (req, res) => {
 
     res.json({ post });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -92,7 +91,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
 
     res.status(201).json({ post: post.toObject() });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -131,7 +130,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 
     res.json({ post });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -143,7 +142,7 @@ router.delete('/:id', protect, adminOnly, async (req, res) => {
     await BlogPost.findByIdAndDelete(req.params.id);
     res.json({ message: 'Post deleted' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

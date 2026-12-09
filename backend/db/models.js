@@ -21,6 +21,9 @@ const userSchema = new Schema({
   // Values: 'bookings' | 'properties' | 'operations' | 'reviews' | 'reels'
   permissions:{ type: [String], default: [] },
   avatar_url: { type: String, default: '' },
+  // Bumped on password reset / "log out everywhere" — every JWT minted
+  // before the bump stops working (see middleware/auth.js).
+  token_version: { type: Number, default: 0 },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
 // ── 2. Property ────────────────────────────────────────
@@ -116,9 +119,10 @@ const paymentSchema = new Schema({
 // ── 5. OTP ─────────────────────────────────────────────
 const otpSchema = new Schema({
   phone:      { type: String, required: true },
-  otp:        { type: String, required: true },
+  otp:        { type: String, required: true },   // HMAC of the code, never the code itself
   expires_at: { type: Date, required: true },
   used:       { type: Boolean, default: false },
+  attempts:   { type: Number, default: 0 },        // wrong guesses against THIS code
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
 // ── 6. Review ──────────────────────────────────────────
@@ -284,6 +288,7 @@ const staffSchema = new Schema({
   property_ids: [{ type: Schema.Types.ObjectId, ref: 'Property' }],              // multi-property
   role:         { type: String, default: 'caretaker', enum: ['caretaker', 'housekeeping', 'manager', 'security', 'cook', 'sales', 'listing_manager'] },
   status:      { type: String, default: 'active', enum: ['active', 'inactive'] },
+  token_version: { type: Number, default: 0 },  // bumped on PIN change → old logins die
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
 // ── 21. StaffTask ─────────────────────────────────────

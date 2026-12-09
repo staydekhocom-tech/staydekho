@@ -7,6 +7,14 @@
 // ╚══════════════════════════════════════════════════════╝
 const router   = require('express').Router();
 const { Booking, Property, Payment } = require('../db/models');
+const { escDeep, setDocHeaders, verifyDocKey } = require('../utils/security');
+const mongoose = require('mongoose');
+
+// Public links carry ?k=<HMAC of the booking id>. Without the right key the
+// page answers exactly like a missing booking, so IDs can't be enumerated.
+function validDocRequest(kind, req) {
+  return mongoose.isValidObjectId(req.params.id) && verifyDocKey(kind, req.params.id, req.query.k);
+}
 
 const INR = n => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 });
 const fmtD = s => { try { return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return s || '—'; } };
@@ -17,9 +25,10 @@ const bookingCode = b => `SD-${String(b.booking_no || 0).padStart(4, '0')}`;
 // authenticated); this is the guest-facing twin of that route.
 router.get('/invoice/:id', async (req, res) => {
   try {
-    const booking = await Booking.findById(req.params.id).lean();
+    if (!validDocRequest('invoice', req)) return res.status(404).send('<h2>Invoice not found</h2><p>This link is invalid or has expired. Please ask StayDekho to resend it.</p>');
+    const booking = escDeep(await Booking.findById(req.params.id).lean());
     if (!booking) return res.status(404).send('<h2>Invoice not found</h2>');
-    const property = await Property.findById(booking.property_id).lean();
+    const property = escDeep(await Property.findById(booking.property_id).lean());
     const prop = property || {};
 
     const nights_  = booking.nights || 1;
@@ -67,7 +76,7 @@ router.get('/invoice/:id', async (req, res) => {
     const gstin = process.env.BUSINESS_GSTIN || 'GSTIN: 08XXXXX0000X1ZX';
     const inr   = n => '₹' + INR(n);
 
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    setDocHeaders(res);
     res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -289,7 +298,8 @@ router.get('/invoice/:id', async (req, res) => {
 </body>
 </html>`);
   } catch (err) {
-    res.status(500).send(`<h2>Error: ${err.message}</h2>`);
+    console.error('Public doc page error:', err);
+    res.status(500).send('<h2>Something went wrong</h2><p>Please try again later.</p>');
   }
 });
 
@@ -301,9 +311,10 @@ const PLATFORM_LABELS = { direct: 'Direct (Website)', airbnb: 'Airbnb', booking_
 
 router.get('/payout/:id', async (req, res) => {
   try {
-    const booking = await Booking.findById(req.params.id).lean();
+    if (!validDocRequest('payout', req)) return res.status(404).send('<h2>Payout record not found</h2><p>This link is invalid or has expired. Please ask StayDekho to resend it.</p>');
+    const booking = escDeep(await Booking.findById(req.params.id).lean());
     if (!booking) return res.status(404).send('<h2>Payout record not found</h2>');
-    const property = await Property.findById(booking.property_id).lean();
+    const property = escDeep(await Property.findById(booking.property_id).lean());
     const prop = property || {};
 
     const nights   = booking.nights || 1;
@@ -339,7 +350,7 @@ router.get('/payout/:id', async (req, res) => {
     const email = process.env.BUSINESS_EMAIL || 'info@staydekho.com';
     const inr   = n => '₹' + INR(n);
 
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    setDocHeaders(res);
     res.send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -414,7 +425,8 @@ router.get('/payout/:id', async (req, res) => {
 </body>
 </html>`);
   } catch (err) {
-    res.status(500).send(`<h2>Error: ${err.message}</h2>`);
+    console.error('Public doc page error:', err);
+    res.status(500).send('<h2>Something went wrong</h2><p>Please try again later.</p>');
   }
 });
 

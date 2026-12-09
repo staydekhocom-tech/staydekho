@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { serverError } = require('../utils/security');
 const { TravelGuide } = require('../db/models');
 const { protect, adminOnly } = require('../middleware/auth');
 
@@ -16,7 +17,7 @@ router.get('/', async (_req, res) => {
       .lean();
     res.json({ guides });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -27,7 +28,7 @@ router.get('/:slug', async (req, res) => {
     if (!guide) return res.status(404).json({ error: 'Guide not found' });
     res.json({ guide });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -50,7 +51,7 @@ router.post('/', protect, adminOnly, async (req, res) => {
     res.status(201).json({ guide: guide.toObject() });
   } catch (e) {
     if (e.code === 11000) return res.status(409).json({ error: 'A guide with that city/title already exists' });
-    res.status(500).json({ error: e.message });
+    serverError(res, e);
   }
 });
 
@@ -77,7 +78,7 @@ router.put('/:id', protect, adminOnly, async (req, res) => {
 
     res.json({ guide });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -87,7 +88,7 @@ router.delete('/:id', protect, adminOnly, async (req, res) => {
     await TravelGuide.findByIdAndDelete(req.params.id);
     res.json({ message: 'Deleted' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
