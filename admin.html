@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Admin Panel — StayDekho</title>
   <meta name="robots" content="noindex, nofollow"/>
   <link rel="icon" type="image/png" href="images/favicon.png"/>
@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#6b1010"/>
   <link rel="apple-touch-icon" href="images/icons/admin-192.png"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261209b"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -695,7 +695,7 @@
     <div class="card" style="margin-bottom:16px">
       <div class="sec-hdr"><div class="sec-title">Hero Section</div></div>
       <div class="form-grp">
-        <label class="form-lbl">Headline <span style="color:var(--gray-400);font-weight:400">(HTML allowed — <br/>, <em>)</span></label>
+        <label class="form-lbl">Headline <span style="color:var(--gray-400);font-weight:400">(HTML allowed — &lt;br/&gt;, &lt;em&gt;)</span></label>
         <textarea class="form-ctrl" id="ss-hero-headline" rows="2"></textarea>
         <div style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;background:#f9fafb;border-radius:8px;border:1px solid var(--gray-200)">
           <label style="font-size:12px;font-weight:600;color:var(--gray-600);white-space:nowrap;flex-shrink:0">Text Size</label>
@@ -1071,6 +1071,7 @@
   <div class="page-view" id="page-wa-inbox">
     <div class="wa-top">
       <div>
+        <div class="wa-hello" id="wa-hello"></div>
         <div class="page-title" id="wa-title">💬 Leads Inbox</div>
         <div id="wa-conn" class="wa-conn"></div>
       </div>
@@ -1104,16 +1105,19 @@
             </span>
           </div>
         </div>
-        <div class="wa-list" id="wa-lead-list"><div class="wa-empty">Loading…</div></div>
+        <div class="wa-list" id="wa-lead-list"><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div><div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div></div>
       </aside>
       <section class="wa-thread-pane">
         <div class="wa-thread-hdr" id="wa-thread-hdr"><span style="color:#667781;font-weight:600;font-size:14px">Select a conversation</span></div>
         <div id="wa-window" class="wa-window" style="display:none"></div>
+        <div id="wa-nba-bar" class="wa-nba-bar" onclick="waOpenDetails()"></div>
         <div id="wa-thread-body" class="wa-thread">
           <div class="wa-thread-empty"><span class="big">💬</span>Pick a chat from the left.<br>Chats waiting for a reply are on top.</div>
         </div>
         <div id="wa-qr-pop" class="wa-qr-pop"></div>
         <div id="wa-replying" class="wa-replying"></div>
+        <div id="wa-qchips" class="wa-qchips"></div>
+        <div class="wa-ptr" id="wa-ptr">↓ Pull to refresh</div>
         <div class="wa-composer">
           <input type="file" id="wa-media-input" accept="image/*" style="display:none" onchange="waSendPhoto(this.files[0])">
           <button class="wa-ibtn" title="Quick replies ( / )" onclick="waToggleQr()">⚡</button>
@@ -1130,6 +1134,15 @@
   </div>
 
 </main>
+
+<!-- Phone: app-style bottom navigation (≤768px). Desktop keeps the sidebar. -->
+<nav class="m-tabbar" id="m-tabbar" aria-label="Main">
+  <button data-pg="wa-inbox" data-perm="whatsapp" onclick="mTab('wa-inbox')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8l-4 3.5z"/><path d="M8 9h8M8 12.5h5"/></svg><span>Leads</span><b class="m-badge" id="m-badge-leads"></b></button>
+  <button data-pg="wa-guests" data-perm="wa_guests" onclick="mTab('wa-guests')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Guests</span><b class="m-badge" id="m-badge-guests"></b></button>
+  <button data-pg="bookings" data-perm="bookings" onclick="mTab('bookings')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Bookings</span></button>
+  <button data-pg="today" data-perm="bookings" onclick="mTab('today')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Today</span></button>
+  <button data-pg="more" onclick="mHaptic();openSidebar()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
+</nav>
 
 <!-- 🔥 MODALS 🔥 -->
 
@@ -1660,7 +1673,7 @@
 
 <!-- SCRIPTS -->
 <script src="js/api.js?v=20261209s"></script>
-<script src="js/wa-inbox.js?v=20261209s" defer></script>
+<script src="js/wa-inbox.js?v=20261210" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1734,8 +1747,27 @@ function showPage(name) {
   if(name === 'operations') { loadOpsProps().then(loadOperationsHub); }
   if(name === 'staff') loadStaffPage();
   if(name === 'accounts') loadAccountsData();
-  if(name === 'wa-inbox' || name === 'wa-guests') loadWaLeads(name === 'wa-guests' ? 'guests' : 'leads');
+  if(name === 'wa-inbox' || name === 'wa-guests') {
+    // wa-inbox.js is deferred; on first load initAdmin can get here before it's parsed.
+    const line = name === 'wa-guests' ? 'guests' : 'leads';
+    if (typeof loadWaLeads === 'function') loadWaLeads(line);
+    else document.addEventListener('DOMContentLoaded', () => loadWaLeads(line), { once: true });
+  }
+  mTabSync(name);
 }
+
+// ── Phone bottom tab bar ──
+function mHaptic(ms) { try { navigator.vibrate && navigator.vibrate(ms || 8); } catch {} }
+function mTab(name) { mHaptic(); showPage(name); window.scrollTo(0, 0); }
+function mTabSync(name) {
+  document.body.className = document.body.className.replace(/\bpg-\S+/g, '').trim() + ' pg-' + name;
+  document.querySelectorAll('#m-tabbar button[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === name));
+}
+function mTabPerms() {
+  if (!isTeamOnly()) return;
+  document.querySelectorAll('#m-tabbar button[data-perm]').forEach(b => { if (!teamHas(b.dataset.perm)) b.style.display = 'none'; });
+}
+const mIsPhoneApp = () => window.matchMedia('(max-width:768px)').matches || window.matchMedia('(display-mode: standalone)').matches;
 
 function showModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
@@ -1762,8 +1794,13 @@ function getApiBase() {
 async function initAdmin() {
   if (!checkAdminAccess()) return;
   applyTeamRestrictions();
+  mTabPerms();
+  // On the phone the admin "app" opens straight into the inbox, not the money dashboard.
+  if (!isTeamOnly() && mIsPhoneApp()) {
+    if (!/^#wa/.test(location.hash)) showPage('wa-inbox');
+  } else mTabSync('dashboard');
   if (isTeamOnly()) {
-    const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
+    const landing = mIsPhoneApp() && teamHas('whatsapp') ? 'wa-inbox' : mIsPhoneApp() && teamHas('wa_guests') ? 'wa-guests' : teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
     if (landing) showPage(landing);
     else { alert('Koi permission assigned nahi hai. Admin se baat karo.'); }
   }

@@ -120,6 +120,12 @@ function waApplyLine() {
   const g = waIsGuests();
   const title = document.getElementById('wa-title');
   if (title) title.textContent = g ? '🔔 Guest Messages' : '💬 Leads Inbox';
+  const hello = document.getElementById('wa-hello');
+  if (hello) {
+    const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    const first = (currentUser().name || '').trim().split(/\s+/)[0];
+    hello.textContent = `${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + first : ''}`;
+  }
   document.querySelectorAll('.wa-leads-only').forEach(el => { el.style.display = g ? 'none' : ''; });
   const ar = document.getElementById('wa-ar-btn'); if (ar) ar.style.display = g || !waIsAdmin() ? 'none' : '';
   const log = document.getElementById('wa-log-btn'); if (log) log.style.display = g && waIsAdmin() ? '' : 'none';
@@ -333,10 +339,12 @@ function waRenderList() {
 
 function waRenderBadge() {
   const n = WA.leads.filter(l => l.unread).length;
-  [['wa-unread-badge', 'leads'], ['wa-unread-badge-g', 'guests']].forEach(([id, line]) => {
+  [['wa-unread-badge', 'm-badge-leads', 'leads'], ['wa-unread-badge-g', 'm-badge-guests', 'guests']].forEach(([id, mid, line]) => {
     const c = WA.leads.filter(l => l.unread && waLineOf(l) === line).length;
     const badge = document.getElementById(id);
     if (badge) { badge.textContent = c; badge.style.display = c ? 'inline-block' : 'none'; }
+    const mb = document.getElementById(mid);
+    if (mb) { mb.textContent = c > 99 ? '99+' : c; mb.classList.toggle('on', c > 0); }
   });
   const base = document.title.replace(/^\(\d+\)\s*/, '');
   document.title = n ? `(${n}) ${base}` : base;
@@ -357,7 +365,7 @@ async function waOpen(id, fromHash) {
   waRenderReplying();
   waRenderHeader(); waRenderWindow(); waRenderDetails(); waRenderList();
   const body = document.getElementById('wa-thread-body');
-  if (changed) { WA.msgs = []; body.innerHTML = '<div class="wa-thread-empty">Loading…</div>'; }
+  if (changed) { WA.msgs = []; body.innerHTML = '<div class="wa-sk-thread"><i></i><i class="o"></i><i></i><i class="o w"></i></div>'; }
   const input = document.getElementById('wa-input');
   if (input && !waIsMobile()) input.focus();
   try {
@@ -405,6 +413,7 @@ function waRenderHeader() {
     <div class="wa-hdr-info" onclick="waOpenDetails()" style="cursor:pointer">
       <div class="wa-hdr-name">${esc(waName(l))} ${t ? `<span class="wa-tag ${l.temp}" style="vertical-align:2px">${t.icon} ${l.score}</span>` : ''}</div>
       <div class="wa-hdr-sub">${waPhoneFmt(l.phone)}${l.assigned_to ? ' · 👤 ' + esc(l.assigned_to) : ''}</div>
+      <div class="wa-hdr-sub2">${waHdrStatus(l)}</div>
     </div>
     <div class="wa-hdr-actions">
       ${isLead ? `<select onchange="waUpdate({status:this.value})" title="Pipeline stage">${stageOpts}</select>` : ''}
@@ -412,6 +421,32 @@ function waRenderHeader() {
       <a class="wa-ibtn" href="tel:+${esc(l.phone)}" title="Call">📞</a>
       <button class="wa-ibtn wa-info-btn" onclick="waOpenDetails()" title="Lead details">ℹ️</button>
     </div>`;
+}
+
+// Phone header second line: temperature + how long they've waited.
+function waHdrStatus(l) {
+  const bits = [];
+  const t = waLineOf(l) === 'leads' && WA_TEMP[l.temp];
+  if (t && !['won', 'lost'].includes(l.temp)) bits.push(`<span style="color:${t.color}">${t.icon} ${esc(t.label.split(' ')[0])} ${l.score}</span>`);
+  if (waNeeds(l)) bits.push(`<span style="color:#dc2626">waiting ${waDur(Date.now() - waT(l.awaiting_since))}</span>`);
+  else bits.push(esc(waPhoneFmt(l.phone)));
+  return bits.join(' · ');
+}
+
+function waRenderNextBar() {
+  const bar = document.getElementById('wa-nba-bar');
+  const l = WA.byId[WA.active];
+  if (!bar) return;
+  if (!l || waLineOf(l) !== 'leads') { bar.classList.remove('on'); return; }
+  bar.innerHTML = `<b>Next step</b><span>${esc(waNextAction(l))}</span>`;
+  bar.classList.add('on');
+}
+
+function waRenderQChips(closed) {
+  const box = document.getElementById('wa-qchips');
+  if (!box) return;
+  if (closed || !WA.active || !WA.qr.length) { box.innerHTML = ''; return; }
+  box.innerHTML = WA.qr.slice(0, 10).map(q => `<button onclick="waPickQr('${q.id}')">${esc(q.title || '/' + q.shortcut)}</button>`).join('');
 }
 
 function waRenderWindow() {
@@ -430,7 +465,9 @@ function waRenderWindow() {
     bar.className = 'wa-window ' + (left < 3 * 3600e3 ? 'soon' : 'open'); bar.style.display = 'flex';
     bar.innerHTML = `<span>${left < 3 * 3600e3 ? '⚠️' : '🟢'} Free reply window: <b>${waDur(left)}</b> left</span><span style="font-weight:500;opacity:.8">${left < 3 * 3600e3 ? 'Reply or set a follow-up' : ''}</span>`;
   }
-  if (input) { input.disabled = closed; input.placeholder = closed ? (waIsMobile() ? 'Window closed — use 📋' : 'Window closed — use 📋 template') : (waIsMobile() ? 'Message  ( / for quick replies )' : 'Type a message  ·  / for quick replies'); }
+  waRenderQChips(closed);
+  waRenderNextBar();
+  if (input) { input.disabled = closed; input.placeholder = closed ? (waIsMobile() ? 'Window closed — use 📋' : 'Window closed — use 📋 template') : (waIsMobile() ? 'Message' : 'Type a message  ·  / for quick replies'); }
   if (send) send.disabled = closed;
 }
 
@@ -607,6 +644,7 @@ async function waSend() {
   const id = WA.active;
   if (!text || !id || input.disabled) return;
   input.value = ''; waInputChange(input);
+  if (typeof mHaptic === 'function') mHaptic(12);
   const replyTo = WA.replyTo;
   WA.replyTo = null; waRenderReplying();
   const temp = { id: 'tmp' + Date.now(), _local: true, direction: 'outbound', kind: 'chat', type: 'text', text, status: 'pending', created_at: new Date().toISOString(), reply_to: replyTo?.wa_message_id || '', sender: currentUser().name };
@@ -1219,3 +1257,47 @@ if ('serviceWorker' in navigator) {
 // and toasts work on every admin page, not only inside the inbox.
 document.addEventListener('DOMContentLoaded', () => setTimeout(waBoot, 800));
 if (document.readyState !== 'loading') setTimeout(waBoot, 800);
+
+// ── phone gestures: pull-to-refresh on the list, edge-swipe back in a chat ──
+(function waGestures() {
+  if (!('ontouchstart' in window)) return;
+  const ptr = () => document.getElementById('wa-ptr');
+  const onInbox = () => document.getElementById('page-wa-inbox')?.classList.contains('active') && !document.body.classList.contains('wa-lock');
+  let y0 = null, pulled = 0, busy = false;
+  window.addEventListener('touchstart', e => {
+    y0 = onInbox() && window.scrollY <= 0 && !busy ? e.touches[0].clientY : null; pulled = 0;
+  }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    if (y0 === null) return;
+    pulled = Math.max(0, e.touches[0].clientY - y0);
+    const el = ptr(); if (!el) return;
+    el.classList.toggle('on', pulled > 12);
+    el.classList.toggle('ready', pulled > 80);
+    el.textContent = pulled > 80 ? '↻ Release to refresh' : '↓ Pull to refresh';
+    el.style.transform = `translate(-50%, ${Math.min(pulled, 110) * 0.5}px)`;
+  }, { passive: true });
+  window.addEventListener('touchend', async () => {
+    const el = ptr();
+    if (y0 !== null && pulled > 80 && el) {
+      busy = true; el.textContent = 'Refreshing…'; el.classList.add('spin');
+      if (typeof mHaptic === 'function') mHaptic(10);
+      await waRefreshLeads(true).catch(() => {});
+      busy = false; el.classList.remove('spin');
+    }
+    if (el) { el.classList.remove('on', 'ready'); el.style.transform = ''; }
+    y0 = null; pulled = 0;
+  });
+
+  // Swipe right from the left edge closes the chat, like a native back gesture.
+  let sx = null, sy = 0;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    sx = document.body.classList.contains('wa-lock') && t.clientX < 28 ? t.clientX : null; sy = t.clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const t = e.changedTouches[0];
+    if (t.clientX - sx > 80 && Math.abs(t.clientY - sy) < 60) waCloseThread();
+    sx = null;
+  });
+})();
