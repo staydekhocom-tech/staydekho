@@ -38,6 +38,8 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 - `services/waProvider/` (interakt + meta adapters, one interface) · `services/waInbox.js` = the ONLY writer of WhatsAppLead/WhatsAppMessage (both webhooks + all sends) · `services/waLeadScore.js` (rule-based hot/warm/cold score, recomputed on read) · `services/waMedia.js` (inbound media → Cloudinary) · `services/waPush.js` (web push; VAPID keys auto-generated into SiteSetting `wa_vapid_keys` unless env set).
 - Routes in `routes/interakt.js`, mounted at both `/api/wa` and `/api/interakt` (old webhook URL). Live updates = SSE `GET /api/wa/stream?token=`; frontend `js/wa-inbox.js` + `css/wa-inbox.css`; PWA = `admin.webmanifest` + `sw-admin.js` (scope `/admin`, push only, no caching).
 - Never send real WhatsApp messages to guests while testing without Sanskar's explicit OK.
+- Auto-reply (`services/waAutoReply.js`, scheduler every minute): config in SiteSetting `wa_autoreply`, edited from Inbox → 🤖 Auto-reply (admin only), default OFF. Only fresh conversations (no outbound chat in 24h), skips Won/Lost + guests with an active booking, once per lead per 24h, ignores backlog older than 30 min. Sent with `deliver({auto:true})` so the lead stays "needs reply".
+- **SiteSetting keys starting `wa_` are private** — the public `GET /api/site-settings` filters them out. Never store a secret in SiteSetting without the `wa_` (or another filtered) prefix. VAPID keys live in `wa_vapid_keys_v2` (v1 leaked publicly and was rotated 2026-12-09).
 
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages

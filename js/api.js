@@ -328,6 +328,9 @@ const api = {
   waPushKey:       () => request('GET', '/wa/push/key'),
   waPushSubscribe: (subscription) => request('POST', '/wa/push/subscribe', { subscription }),
   waPushTest:      () => request('POST', '/wa/push/test'),
+  waAutoReply:     () => request('GET', '/wa/autoreply'),
+  waSaveAutoReply: (body) => request('PUT', '/wa/autoreply', body),
+  waTestAutoReply: (phone, message) => request('POST', '/wa/autoreply/test', { phone, message }),
   // EventSource can't set an Authorization header, so the token rides in the URL.
   waStreamUrl:   () => `${API}/wa/stream?token=${encodeURIComponent(getToken() || '')}`,
   waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),

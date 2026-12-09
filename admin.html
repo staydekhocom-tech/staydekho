@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#6b1010"/>
   <link rel="apple-touch-icon" href="images/icons/admin-192.png"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261208"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261209"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -1078,6 +1078,7 @@
         <button id="wa-install-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waInstall()">📲 Install app</button>
         <button id="wa-notif-btn" class="btn btn-outline btn-sm">🔔 Enable alerts</button>
         <button class="btn btn-outline btn-sm" onclick="waOpenQuickReplies()">⚡ Quick replies</button>
+        <button id="wa-ar-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waOpenAutoReply()">🤖 Auto-reply</button>
       </div>
     </div>
     <div id="wa-insights" class="wa-insights"></div>
@@ -1167,6 +1168,35 @@
       <button class="btn btn-primary btn-sm" id="wqr-save" style="margin-top:8px" onclick="waSaveQr()">Add</button>
     </div>
     <div id="wa-qr-list" style="max-height:50vh;overflow-y:auto"></div>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-ar-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr">
+      <div class="modal-title">🤖 Auto-reply to new leads</div>
+      <button class="modal-close" onclick="closeModal('wa-ar-modal')">✕</button>
+    </div>
+    <div class="wa-ar">
+      <label class="wa-ar-switch"><input type="checkbox" id="war-enabled"/> <span><b>Auto-reply is <span id="war-state">OFF</span></b><br><small>When a new guest messages and nobody replies in time, this message goes out automatically — once per guest per 24 hours.</small></span></label>
+      <div class="wa-ar-row">
+        <label>Send if no reply within</label>
+        <select class="form-ctrl" id="war-delay"><option value="1">1 minute</option><option value="2">2 minutes</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select>
+      </div>
+      <label class="wa-ar-lbl">Message <small><b>{name}</b> = guest's first name</small></label>
+      <textarea class="form-ctrl" id="war-msg" rows="7" maxlength="1000"></textarea>
+      <label class="wa-ar-switch small"><input type="checkbox" id="war-night"/> <span>Different message at night</span></label>
+      <div id="war-night-box" style="display:none">
+        <div class="wa-ar-row"><label>Night time (IST)</label><input type="time" class="form-ctrl" id="war-ns"/> <span>to</span> <input type="time" class="form-ctrl" id="war-ne"/></div>
+        <textarea class="form-ctrl" id="war-nmsg" rows="5" maxlength="1000"></textarea>
+      </div>
+      <div class="wa-ar-note">Not sent to: chats someone already replied to · guests mid-conversation · Won/Lost leads · guests with an active booking.</div>
+      <div class="wa-ar-test">
+        <input class="form-ctrl" id="war-test-phone" placeholder="Your WhatsApp number to test" inputmode="tel"/>
+        <button class="btn btn-outline btn-sm" onclick="waTestAutoReply()">📤 Send test</button>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="waSaveAutoReply()">Save</button>
+    </div>
   </div>
 </div>
 
@@ -1614,8 +1644,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261208b"></script>
-<script src="js/wa-inbox.js?v=20261208" defer></script>
+<script src="js/api.js?v=20261209"></script>
+<script src="js/wa-inbox.js?v=20261209" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 

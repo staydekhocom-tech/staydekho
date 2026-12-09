@@ -219,3 +219,21 @@
   .wa-composer{padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
   body.wa-lock{overflow:hidden}
 }
+
+/* auto-reply settings */
+#wa-ar-btn.on{border-color:#16a34a;color:#16a34a;font-weight:700}
+.wa-ar{display:flex;flex-direction:column;gap:10px;font-size:13px}
+.wa-ar-switch{display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px}
+.wa-ar-switch.small{background:none;border:0;padding:0;align-items:center}
+.wa-ar-switch input{width:18px;height:18px;margin-top:2px;accent-color:#16a34a;flex:none}
+.wa-ar-switch small{color:#667781}
+.wa-ar-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wa-ar-row label{font-weight:600}
+.wa-ar-row .form-ctrl{width:auto;flex:0 1 auto}
+.wa-ar-lbl{font-weight:600}
+.wa-ar-lbl small{font-weight:400;color:#667781;margin-left:6px}
+.wa-ar textarea{resize:vertical;font-size:13px;line-height:1.45}
+.wa-ar-note{font-size:11.5px;color:#667781;background:#f8fafc;border-radius:8px;padding:8px 10px}
+.wa-ar-test{display:flex;gap:8px}
+.wa-ar-test .form-ctrl{flex:1;min-width:0}
+@media (max-width:900px){#wa-ar-modal .modal{max-height:92vh;overflow-y:auto}}

@@ -366,6 +366,7 @@ const whatsappLeadSchema = new Schema({
   follow_up_at:       { type: Date, default: null },
   follow_up_note:     { type: String, default: '' },
   follow_up_notified: { type: Boolean, default: false },
+  auto_replied_at:    { type: Date, default: null },
   // Which provider/number this contact last wrote in on, so a reply goes
   // out from the same business number they messaged.
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },

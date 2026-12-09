@@ -17,7 +17,9 @@ const statsCache    = makeCache(60 * 1000);
 const settingsCache = makeCache(60 * 1000);
 
 async function getAllSettings() {
-  const rows = await SiteSetting.find().lean();
+  // wa_* rows are server-side secrets/config (push keys, auto-reply) — this
+  // endpoint is public, so they must never be included.
+  const rows = await SiteSetting.find({ key: { $not: /^wa_/ } }).lean();
   const out  = {};
   for (const r of rows) out[r.key] = r.value;
   // hero_slides is stored as JSON

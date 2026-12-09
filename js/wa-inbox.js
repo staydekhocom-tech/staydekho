@@ -98,7 +98,7 @@ async function waBoot() {
 function loadWaLeads() {  // called by showPage('wa-inbox')
   if (!WA.booted) { waBoot(); }
   else waRefreshLeads();
-  if (waIsAdmin()) waLoadConn();
+  if (waIsAdmin()) { waLoadConn(); waLoadAutoReplyBtn(); }
   waRenderPushBtn();
 }
 
@@ -400,7 +400,8 @@ function waMsgHtml(m, byWamid) {
   if (m.kind === 'notification') cls.push('note');
   const q = m.reply_to && byWamid[m.reply_to];
   const quote = m.reply_to ? `<div class="quote" onclick="waJump('${esc(m.reply_to)}')">${q ? esc((q.direction === 'inbound' ? '' : 'You: ') + (q.text || '📎 Media')).slice(0, 140) : '↩ Replying to an earlier message'}</div>` : '';
-  const who = out && m.kind === 'notification' ? '🔔 Auto notification' + (m.template_name ? ' · ' + esc(m.template_name) : '')
+  const who = out && m.sender === 'auto-reply' ? '🤖 Auto-reply'
+    : out && m.kind === 'notification' ? '🔔 Auto notification' + (m.template_name ? ' · ' + esc(m.template_name) : '')
     : out && m.sender && !['system', 'admin'].includes(m.sender) && WA.me && m.sender !== currentUser().name ? esc(m.sender) : '';
   let text = m.text || '';
   if (m.type === 'template' && !text) text = '📋 ' + (m.template_name || 'Template') + (m.template_params?.length ? ' — ' + m.template_params.join(', ') : '');
@@ -792,6 +793,60 @@ async function waDeleteQr(id) {
   try { await api.waDeleteQuickReply(id); WA.qr = WA.qr.filter(q => q.id !== id); waRenderQrManager(); } catch (e) { alert(e.message); }
 }
 
+// ── auto-reply settings (admin) ─────────────────────────
+async function waLoadAutoReplyBtn() {
+  const b = document.getElementById('wa-ar-btn');
+  if (!b) return;
+  b.style.display = '';
+  try { WA.ar = await api.waAutoReply(); } catch { return; }
+  b.textContent = WA.ar.enabled ? '🤖 Auto-reply: On' : '🤖 Auto-reply: Off';
+  b.classList.toggle('on', !!WA.ar.enabled);
+}
+async function waOpenAutoReply() {
+  showModal('wa-ar-modal');
+  try { WA.ar = await api.waAutoReply(); } catch (e) { alert(e.message); return; }
+  const c = WA.ar, $ = id => document.getElementById(id);
+  $('war-enabled').checked = !!c.enabled;
+  $('war-delay').value = String(c.delay_min);
+  if (!$('war-delay').value) $('war-delay').value = '2';
+  $('war-msg').value = c.message;
+  $('war-night').checked = !!c.night_enabled;
+  $('war-ns').value = c.night_start; $('war-ne').value = c.night_end;
+  $('war-nmsg').value = c.night_message;
+  if (!$('war-test-phone').value) $('war-test-phone').value = currentUser().phone || '';
+  waArSync();
+  $('war-enabled').onchange = waArSync; $('war-night').onchange = waArSync;
+}
+function waArSync() {
+  const on = document.getElementById('war-enabled').checked;
+  const st = document.getElementById('war-state');
+  st.textContent = on ? 'ON' : 'OFF'; st.style.color = on ? '#16a34a' : '#dc2626';
+  document.getElementById('war-night-box').style.display = document.getElementById('war-night').checked ? 'block' : 'none';
+}
+async function waSaveAutoReply() {
+  const $ = id => document.getElementById(id);
+  const body = {
+    enabled: $('war-enabled').checked, delay_min: Number($('war-delay').value),
+    message: $('war-msg').value, night_enabled: $('war-night').checked,
+    night_start: $('war-ns').value, night_end: $('war-ne').value, night_message: $('war-nmsg').value,
+  };
+  if (body.enabled && !WA.ar?.enabled && !confirm('Turn ON auto-reply? New guests who message and get no reply within ' + body.delay_min + ' min will receive this message automatically.')) return;
+  try {
+    WA.ar = await api.waSaveAutoReply(body);
+    closeModal('wa-ar-modal');
+    showAdminToast(WA.ar.enabled ? '🤖 Auto-reply is ON' : 'Auto-reply saved (OFF)', 'success');
+    waLoadAutoReplyBtn();
+  } catch (e) { alert(e.message); }
+}
+async function waTestAutoReply() {
+  const phone = document.getElementById('war-test-phone').value.trim();
+  if (!phone) { alert('Enter your WhatsApp number'); return; }
+  try {
+    await api.waTestAutoReply(phone, document.getElementById('war-msg').value);
+    showAdminToast('Test message sent to ' + phone + ' 📤', 'success');
+  } catch (e) { alert('Test not sent: ' + e.message); }
+}
+
 // ── live updates ────────────────────────────────────────
 function waSetLive(on) {
   WA.live = on;
@@ -925,6 +980,8 @@ function waUrlB64(b64) {
   return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
 }
 
+function waSameBytes(a, b) { return a.length === b.length && a.every((v, i) => v === b[i]); }
+
 async function waRenderPushBtn() {
   const b = document.getElementById('wa-notif-btn');
   if (!b) return;
@@ -948,15 +1005,23 @@ async function waEnablePush() {
     if (!reg) return;
     await navigator.serviceWorker.ready;
     const { key } = await api.waPushKey();
+    const appKey = waUrlB64(key);
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: waUrlB64(key) });
+    // A subscription made with an older server key can't receive pushes.
+    const old = sub?.options?.applicationServerKey;
+    if (sub && old && !waSameBytes(new Uint8Array(old), appKey)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
     await api.waPushSubscribe(sub.toJSON());
     showAdminToast('🔔 Alerts on — you\'ll get new WhatsApp messages on this device', 'success');
     waRenderPushBtn();
   } catch (e) { alert('Could not enable alerts: ' + e.message); }
 }
 async function waTestPush() {
-  try { const r = await api.waPushTest(); showAdminToast(r.sent ? 'Test alert sent 🔔' : 'No device subscribed', r.sent ? 'success' : 'error'); }
+  try {
+    const r = await api.waPushTest();
+    if (r.sent) showAdminToast('Test alert sent 🔔', 'success');
+    else waEnablePush();
+  }
   catch (e) { showAdminToast(e.message, 'error'); }
 }
 

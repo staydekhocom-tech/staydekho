@@ -110,8 +110,14 @@ async function runWaFollowUps() {
   }
 }
 
+async function runWaAutoReply() {
+  try { await require('./waAutoReply').run(); }
+  catch (e) { console.error('WA auto-reply job error:', e.message); }
+}
+
 function startScheduler() {
   cron.schedule('*/10 * * * *', runWaFollowUps);
+  cron.schedule('* * * * *', runWaAutoReply);
   // 04:30 UTC = 10:00 AM IST — morning reminders + caretaker alerts
   cron.schedule('30 4 * * *', runDailyReminders, { timezone: 'UTC' });
   // 12:30 UTC = 6:00 PM IST — evening welfare check
@@ -119,4 +125,4 @@ function startScheduler() {
   console.log('⏰ WhatsApp schedulers started — 10:00 AM & 6:00 PM IST daily');
 }
 
-module.exports = { startScheduler, runDailyReminders, runEveningWelfare, runWaFollowUps };
+module.exports = { startScheduler, runDailyReminders, runEveningWelfare, runWaFollowUps, runWaAutoReply };

@@ -4,6 +4,7 @@ const webpush = require('web-push');
 const { WAPushSub, User, SiteSetting } = require('../db/models');
 
 let keysPromise = null;
+const KEY_ROW = 'wa_vapid_keys_v2';
 
 // VAPID keys come from env if set; otherwise generated once and kept in the
 // DB so subscriptions don't break on every redeploy.
@@ -13,11 +14,17 @@ function vapidKeys() {
       if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
         return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
       }
-      const row = await SiteSetting.findOne({ key: 'wa_vapid_keys' }).lean();
+      const row = await SiteSetting.findOne({ key: KEY_ROW }).lean();
       if (row?.value) return JSON.parse(row.value);
       const k = webpush.generateVAPIDKeys();
-      await SiteSetting.updateOne({ key: 'wa_vapid_keys' }, { $setOnInsert: { value: JSON.stringify(k) } }, { upsert: true });
-      const saved = await SiteSetting.findOne({ key: 'wa_vapid_keys' }).lean();
+      const r = await SiteSetting.updateOne({ key: KEY_ROW }, { $setOnInsert: { value: JSON.stringify(k) } }, { upsert: true });
+      if (r.upsertedCount) {
+        // v1 keys were exposed by the public site-settings endpoint; drop
+        // them and every subscription made against them.
+        await SiteSetting.deleteOne({ key: 'wa_vapid_keys' });
+        await WAPushSub.deleteMany({});
+      }
+      const saved = await SiteSetting.findOne({ key: KEY_ROW }).lean();
       return JSON.parse(saved.value);
     })().then(k => {
       webpush.setVapidDetails(`mailto:${process.env.VAPID_CONTACT || 'info@staydekho.com'}`, k.publicKey, k.privateKey);
@@ -58,7 +65,8 @@ async function sendTo(userIds, payload) {
   await Promise.all(subs.map(s => webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 3600, urgency: 'high' })
     .then(() => { sent++; })
     .catch(e => {
-      if (e.statusCode === 404 || e.statusCode === 410) return WAPushSub.deleteOne({ _id: s._id });
+      // 403 = subscription was made with a different VAPID key (rotated).
+      if ([403, 404, 410].includes(e.statusCode)) return WAPushSub.deleteOne({ _id: s._id });
       console.error('Push send error:', e.statusCode || '', e.body || e.message);
     })));
   return sent;

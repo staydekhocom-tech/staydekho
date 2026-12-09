@@ -117,7 +117,7 @@ async function applyStatus({ wa_message_id, status, timestamp, error }) {
 
 /**
  * The single outbound path. Sends through a provider and logs the result.
- * opts: { to, lead?, provider?, kind: 'chat'|'notification', sender, replyTo? }
+ * opts: { to, lead?, provider?, kind: 'chat'|'notification', sender, replyTo?, auto? }
  * msg:  { type: 'text', text }
  *     | { type: 'image'|'video'|'audio'|'document'|'sticker', url, caption?, filename? }
  *     | { type: 'template', name, language?, body?, header?, buttons? }
@@ -156,7 +156,12 @@ async function deliver(opts, msg) {
     saved = await WhatsAppMessage.create(record);
     // Notifications are logged against an existing chat for history, but
     // shouldn't bump it to the top of the inbox as if someone replied.
-    if (lead && kind === 'chat' && result.ok) {
+    if (lead && kind === 'chat' && result.ok && opts.auto) {
+      // The guest still needs a real answer: keep "needs reply", unread and
+      // first-reply time untouched so the inbox KPIs stay honest.
+      lead.last_message = preview(record); lead.last_direction = 'outbound'; lead.last_msg_at = new Date();
+      await lead.save();
+    } else if (lead && kind === 'chat' && result.ok) {
       const now = new Date();
       lead.last_message = preview(record); lead.last_direction = 'outbound';
       lead.unread = false; lead.last_msg_at = now;

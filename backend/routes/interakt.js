@@ -383,6 +383,35 @@ const DEFAULT_QUICK_REPLIES = [
   { shortcut: 'book', title: '✅ How to book', text: 'To confirm, we take a 30% advance and the balance is paid at check-in. Shall I send you the payment link?' },
 ];
 
+// ── auto-reply (admin only) ─────────────────────────────
+const autoReply = require('../services/waAutoReply');
+
+router.get('/autoreply', protect, adminOnly, async (req, res) => {
+  try { res.json({ ...(await autoReply.getConfig()), night_now: autoReply.isNight(await autoReply.getConfig()) }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+router.put('/autoreply', protect, adminOnly, async (req, res) => {
+  try { res.json(await autoReply.saveConfig(req.body || {})); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+// Sends the (possibly unsaved) message to a number the admin types in, so
+// they can see it on their own phone before switching it on for guests.
+router.post('/autoreply/test', protect, adminOnly, async (req, res) => {
+  const { phone, message } = req.body || {};
+  const to = require('../services/waProvider/phone').normalizePhone(phone);
+  if (!to) return res.status(400).json({ error: 'Enter a valid phone number' });
+  const cfg = await autoReply.getConfig();
+  const lead = await WhatsAppLead.findOne({ phone: to }).lean();
+  const text = autoReply.messageFor({ ...cfg, message: String(message || cfg.message), night_enabled: false }, lead || { name: req.user.name });
+  const r = await inbox.deliver({ to, kind: 'notification', sender: 'auto-reply-test' }, { type: 'text', text });
+  if (!r.ok) return res.status(502).json({ error: r.error?.code === 131047 || /24|re-engagement/i.test(r.error?.detail || r.error?.title || '')
+    ? 'WhatsApp blocks this message because that number has not messaged our business number in the last 24 hours. Send "hi" to the business number from that phone first, then test again.'
+    : (r.error?.detail || r.error?.title || 'Send failed') });
+  res.json({ ok: true });
+});
+
 router.get('/quick-replies', protect, canWa, async (req, res) => {
   if (!(await WAQuickReply.estimatedDocumentCount())) {
     await WAQuickReply.insertMany(DEFAULT_QUICK_REPLIES.map((q, i) => ({ ...q, sort: i }))).catch(() => {});
