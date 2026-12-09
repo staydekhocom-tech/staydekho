@@ -13,6 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261210d"/>
+  <link rel="stylesheet" href="css/crm.css?v=20261210"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -253,6 +254,7 @@
     <div class="sidebar-link" onclick="showPage('wa-inbox');closeSidebar()"><span class="icon">💬</span> Leads Inbox <span id="wa-unread-badge" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:6px"></span></div>
     <div class="sidebar-link" onclick="showPage('wa-guests');closeSidebar()"><span class="icon">🔔</span> Guest Messages <span id="wa-unread-badge-g" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:6px"></span></div>
     <div class="nav-sec-lbl">People</div>
+    <div class="sidebar-link" onclick="showPage('contacts');closeSidebar()"><span class="icon">📇</span> Contacts</div>
     <div class="sidebar-link" onclick="showPage('users');closeSidebar()"><span class="icon">👥</span> Users</div>
     <div class="sidebar-link" onclick="showPage('staff');closeSidebar()"><span class="icon">👷</span> Staff</div>
     <div class="sidebar-link" onclick="showPage('reviews');closeSidebar()"><span class="icon">⭐</span> Reviews</div>
@@ -669,6 +671,20 @@
     </div>
     <div id="reels-admin-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;padding:4px 0"></div>
     <p id="reels-empty-msg" style="display:none;color:var(--gray-400);text-align:center;padding:48px 0">No reels yet. Click "Add Reel" to add your first guest reel!</p>
+  </div>
+
+  <div class="page-view" id="page-contacts">
+    <div class="topbar">
+      <div><div class="page-title">📇 Contacts</div><div class="page-subtitle">Every guest and lead — one profile per phone number, built from bookings, WhatsApp and website sign-ups</div></div>
+    </div>
+    <div class="crm-wrap" id="crm-wrap">
+      <aside class="crm-list-pane">
+        <div class="crm-search"><input id="crm-q" placeholder="Search name, number, email or tag…" oninput="crmSearch(this.value)" autocomplete="off"/></div>
+        <div class="crm-count" id="crm-count"></div>
+        <div class="crm-list" id="crm-list"></div>
+      </aside>
+      <section class="crm-profile" id="crm-profile"><div class="crm-empty"><span style="font-size:42px">📇</span>Pick a contact to see their full history</div></section>
+    </div>
   </div>
 
   <div class="page-view" id="page-today">
@@ -1264,6 +1280,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-reels" style="width:16px;height:16px"/> Guest Reels</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-whatsapp" style="width:16px;height:16px"/> 💬 Leads Inbox (WhatsApp) — own + unassigned chats</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-wa_guests" style="width:16px;height:16px"/> 🔔 Guest Messages (WhatsApp) — booking guests' chats</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="ta-perm-contacts" style="width:16px;height:16px"/> 📇 Contacts — guest profiles &amp; history (no money)</label>
     </div>
     <div class="form-grp">
       <label class="form-lbl">Set/Reset Password <span style="color:var(--gray-400);font-weight:400">(optional)</span></label>
@@ -1305,6 +1322,7 @@
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-reels" style="width:16px;height:16px"/> Guest Reels</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-whatsapp" style="width:16px;height:16px"/> 💬 Leads Inbox (WhatsApp) — own + unassigned chats</label>
       <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-wa_guests" style="width:16px;height:16px"/> 🔔 Guest Messages (WhatsApp) — booking guests' chats</label>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13.5px"><input type="checkbox" id="atm-perm-contacts" style="width:16px;height:16px"/> 📇 Contacts — guest profiles &amp; history (no money)</label>
     </div>
     <button class="btn btn-primary" style="width:100%" onclick="submitAddTeamMember()">Create Account</button>
   </div>
@@ -1679,8 +1697,9 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261209s"></script>
-<script src="js/wa-inbox.js?v=20261210" defer></script>
+<script src="js/api.js?v=20261210"></script>
+<script src="js/wa-inbox.js?v=20261210e" defer></script>
+<script src="js/crm.js?v=20261210" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1707,6 +1726,7 @@ const SIDEBAR_PERM_PAGES = {
   reviews: 'reviews', reels: 'reviews',
   'wa-inbox': 'whatsapp',    // Leads Inbox — team sees only chats assigned to them + unassigned (enforced server-side)
   'wa-guests': 'wa_guests',  // Guest Messages (notification number) — same rule
+  contacts: 'contacts',      // CRM — spend and booking money stripped server-side for team
   users: null, staff: null, 'site-settings': null, guides: null, addons: null, blog: null,
 };
 
@@ -1746,6 +1766,7 @@ function showPage(name) {
   
   if(name === 'calendar') { loadDatePricesForProp().then(() => renderAdvCalendar()); }
   if(name === 'today') loadToday();
+  if(name === 'contacts') { if (typeof loadContacts === 'function') loadContacts(); else document.addEventListener('DOMContentLoaded', () => loadContacts(), { once: true }); }
   if(name === 'site-settings') loadSiteSettings();
   if(name === 'ical') loadIcalPage();
   if(name === 'guides') loadGuides();
@@ -1810,7 +1831,7 @@ async function initAdmin() {
     dh.textContent = `${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + first : ''}`;
   }
   if (isTeamOnly()) {
-    const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
+    const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('contacts') ? 'contacts' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
     if (landing) showPage(landing);
     else { alert('Koi permission assigned nahi hai. Admin se baat karo.'); }
   }
@@ -4028,7 +4049,7 @@ async function markBalancePaid(bookingId) {
     await initAdmin();
   } catch(e) { alert(e.message); }
 }
-const TEAM_PERM_LABELS = { bookings: 'Bookings', properties: 'Properties', operations: 'Operations (cleaning)', reviews: 'Reviews', reels: 'Guest Reels', whatsapp: 'Leads Inbox', wa_guests: 'Guest Messages' };
+const TEAM_PERM_LABELS = { bookings: 'Bookings', properties: 'Properties', operations: 'Operations (cleaning)', reviews: 'Reviews', reels: 'Guest Reels', whatsapp: 'Leads Inbox', wa_guests: 'Guest Messages', contacts: 'Contacts' };
 function renderUsers(list) {
   usersList = list;
   document.getElementById('users-tbody').innerHTML = list.map(u => `<tr><td style="color:var(--gray-400);font-size:11.5px">#${u.id}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.phone || '—')}</td><td>${u.bookings || 0} bookings</td><td style="color:var(--gray-400)">${u.joined}</td><td><a class="btn btn-outline btn-sm" href="mailto:${esc(u.email)}">Email</a></td></tr>`).join('');

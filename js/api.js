@@ -336,6 +336,10 @@ const api = {
   waStreamUrl:   async () => { const { ticket } = await request('POST', '/wa/stream-ticket'); return `${API}/wa/stream?ticket=${encodeURIComponent(ticket)}`; },
   waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),
   waLeadBookings:  (id) => request('GET', `/wa/leads/${id}/bookings`),
+  crmContacts:     (q) => request('GET', '/crm/contacts' + (q ? `?q=${encodeURIComponent(q)}` : '')),
+  crmContact:      (key) => request('GET', `/crm/contacts/${encodeURIComponent(key)}`),
+  crmSave:         (key, body) => request('PUT', `/crm/contacts/${encodeURIComponent(key)}`, body),
+  crmLookup:       (phone) => request('GET', `/crm/lookup?phone=${encodeURIComponent(phone)}`),
   // Raw file (not JSON) — the inbox fetches it with the auth header itself.
   waMediaFile:     (msgId) => fetch(`${API}/wa/media/${msgId}`, { headers: { Authorization: 'Bearer ' + (getToken() || '') } }),
 

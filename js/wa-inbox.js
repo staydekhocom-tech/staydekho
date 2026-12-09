@@ -729,6 +729,7 @@ function waRenderDetails() {
       <div style="font-weight:800;font-size:14px">Lead details</div>
       <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
     </div>
+    ${waCrmBox(l)}
     <div class="wa-sec">
       <div class="wa-score">
         <div class="wa-ring" style="background:conic-gradient(${t.color} ${score * 3.6}deg,#f1f1f1 0)"><b>${score}</b></div>
@@ -785,6 +786,36 @@ function waRenderDetails() {
 
 // ── guest chat details (notification number) ────────────
 const WA_BK_STATUS = { pending: ['Pending', '#d97706'], confirmed: ['Confirmed', '#16a34a'], checked_in: ['Checked in', '#2563eb'], checked_out: ['Checked out', '#6b7280'], cancelled: ['Cancelled', '#dc2626'] };
+// CRM summary for this number (Contacts page). Cached per phone; refetched on reload.
+function waCrmBox(l) {
+  WA.crm = WA.crm || {};
+  const k = String(l.phone || '').replace(/\D/g, '').slice(-10);
+  if (k.length < 10) return '';
+  const r = WA.crm[k];
+  if (r === undefined) {
+    WA.crm[k] = null;
+    api.crmLookup(l.phone).then(x => { WA.crm[k] = x; }).catch(() => { WA.crm[k] = { contact: null }; })
+      .finally(() => { if (WA.active === l.id) waRenderDetails(); });
+    return '';
+  }
+  const c = r?.contact;
+  if (!c || (!c.bookings && !c.tags.length && !(c.lines || []).includes(waLineOf(l) === 'guests' ? 'leads' : 'guests'))) {
+    return r?.can_open ? `<div class="wa-crm"><a onclick="crmOpenFromInbox('${k}')">📇 Open contact profile →</a></div>` : '';
+  }
+  const bits = [];
+  if (c.stays >= 2) bits.push(`🔁 Repeat guest · ${c.stays} stays`);
+  else if (c.stays === 1) bits.push('🏡 Stayed once');
+  else if (c.bookings) bits.push(`📋 ${c.bookings} booking${c.bookings > 1 ? 's' : ''}`);
+  if (c.spent) bits.push(waINR(c.spent));
+  const chips = [
+    c.next_stay ? `<span class="crm-chip up">📅 Next ${new Date(c.next_stay + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>` : '',
+    c.last_stay ? `<span class="crm-chip stay">Last ${new Date(c.last_stay + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</span>` : '',
+    ...c.tags.slice(0, 4).map(t => `<span class="crm-chip tag">${esc(t)}</span>`),
+    c.no_promo ? '<span class="crm-chip nopromo">🚫 No promos</span>' : '',
+  ].join('');
+  return `<div class="wa-crm">${bits.length ? `<b>${bits.join(' · ')}</b>` : ''}${c.fav_property ? `<span>❤️ ${esc(c.fav_property)}</span>` : ''}${chips ? `<div class="crm-chips">${chips}</div>` : ''}${r.can_open ? `<a onclick="crmOpenFromInbox('${k}')">📇 Full profile →</a>` : ''}</div>`;
+}
+
 function waRenderGuestDetails(box, l) {
   const bk = WA.bk[l.id];
   if (bk === undefined) {
@@ -810,6 +841,7 @@ function waRenderGuestDetails(box, l) {
       <div style="font-weight:800;font-size:14px">Guest details</div>
       <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
     </div>
+    ${waCrmBox(l)}
     <div class="wa-sec">
       <h4>Bookings</h4>
       ${bk == null ? '<div class="wa-empty" style="padding:10px">Loading…</div>'

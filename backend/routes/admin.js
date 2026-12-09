@@ -369,7 +369,7 @@ router.post('/team', adminOnly, async (req, res) => {
   if (typeof password !== 'string' || password.length < 8)
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
 
-  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
+  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests', 'contacts'];
   try {
     const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) return res.status(409).json({ error: 'A user with this email already exists — use Team Access on their row instead' });
@@ -402,7 +402,7 @@ router.put('/users/:id/role', adminOnly, async (req, res) => {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
   if (req.params.id === req.user.id)
     return res.status(400).json({ error: 'You cannot change your own role' });
-  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
+  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests', 'contacts'];
   try {
     const update = { role };
     if (role === 'team') {

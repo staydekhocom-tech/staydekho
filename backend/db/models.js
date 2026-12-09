@@ -383,6 +383,22 @@ const whatsappLeadSchema = new Schema({
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 whatsappLeadSchema.index({ phone: 1, line: 1 }, { unique: true });
 
+// ── CRM contact — only what the team types in by hand. Stays, spend, chats
+// etc. are derived live from Booking / WhatsAppLead / User (services/crm.js),
+// so this never goes stale. key = last 10 digits of the phone number.
+const crmContactSchema = new Schema({
+  key:         { type: String, required: true, unique: true },
+  name:        { type: String, default: '' },
+  email:       { type: String, default: '' },
+  city:        { type: String, default: '' },
+  birthday:    { type: String, default: '' },   // YYYY-MM-DD (year may be a placeholder)
+  anniversary: { type: String, default: '' },
+  tags:        { type: [String], default: [] },
+  notes:       { type: String, default: '' },
+  no_promo:    { type: Boolean, default: false }, // never include in broadcasts (Phase 3)
+  updated_by:  { type: String, default: '' },
+}, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, toJSON });
+
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
   'contacts', 'template', 'interactive', 'button', 'reaction', 'unknown'];
@@ -462,4 +478,5 @@ module.exports = {
   WhatsAppMessage: mongoose.model('WhatsAppMessage', whatsappMessageSchema),
   WAQuickReply:    mongoose.model('WAQuickReply',    waQuickReplySchema),
   WAPushSub:       mongoose.model('WAPushSub',       waPushSubSchema),
+  CrmContact:      mongoose.model('CrmContact',      crmContactSchema),
 };

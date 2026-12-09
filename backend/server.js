@@ -132,6 +132,7 @@ app.use('/api/checkin',       require('./routes/checkin'));
 app.use('/api/whatsapp/webhook', require('./routes/whatsappWebhook'));
 app.use('/api/interakt',      require('./routes/interakt'));
 app.use('/api/wa',            require('./routes/interakt'));
+app.use('/api/crm',           require('./routes/crm'));
 
 // ── Public invoice & payout pages (no auth needed) ───
 app.use('/',                  require('./routes/invoice'));
