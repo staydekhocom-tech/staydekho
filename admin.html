@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210c"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210d"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -287,6 +287,7 @@
   <div class="page-view active" id="page-dashboard">
     <div class="topbar">
       <div>
+        <div class="m-hello" id="dash-hello"></div>
         <div class="page-title">Dashboard</div>
         <div class="page-subtitle">Welcome back, Admin 👋 — Here's what's happening today</div>
       </div>
@@ -1802,6 +1803,12 @@ async function initAdmin() {
   applyTeamRestrictions();
   mTabPerms();
   mTabSync('dashboard');
+  const dh = document.getElementById('dash-hello');
+  if (dh) {
+    const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    const first = (currentUser().name || '').trim().split(/\s+/)[0];
+    dh.textContent = `${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}${first ? ', ' + first : ''}`;
+  }
   if (isTeamOnly()) {
     const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
     if (landing) showPage(landing);
@@ -1820,6 +1827,10 @@ async function initAdmin() {
     document.getElementById('stat-props').textContent = s.totalProperties || 0;
     document.getElementById('stat-books').textContent = s.totalBookings || 0;
     document.getElementById('stat-users-count').textContent = s.totalUsers || 0;
+    const setSub = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+    setSub('stat-props-sub', `${s.activeProperties ?? s.totalProperties ?? 0} active`);
+    setSub('stat-books-sub', `${s.confirmedBookings || 0} confirmed${s.pendingBookings ? ` · <span style="color:#b45309">${s.pendingBookings} pending</span>` : ''}`);
+    setSub('stat-users-sub', 'Website sign-ups');
     const fmtRev = v => v >= 100000 ? '₹' + (v/100000).toFixed(1) + 'L' : '₹' + v.toLocaleString('en-IN');
     const monthName = s.monthStr
       ? new Date(s.monthStr + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })
@@ -2007,7 +2018,7 @@ function renderRecentBookings(list) {
   if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray-400);padding:20px">No bookings yet</td></tr>'; return; }
   tbody.innerHTML = rows.map(b => {
     const st = b.status || 'pending'; const checkinFmt = b.checkin ? new Date(b.checkin).toLocaleDateString('en-IN', {day:'numeric', month:'short'}) : '—';
-    return `<tr><td><b>${esc(b.guest_name || b.user_name || b.guest || '—')}</b></td><td>${esc(b.property_name || b.property || '—')}</td><td>${checkinFmt}</td><td>₹${Number(b.amount || 0).toLocaleString('en-IN')}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase() + st.slice(1)}</span></td></tr>`;
+    return `<tr><td><b>${esc(b.guest_name || b.user_name || b.guest || '—')}</b></td><td>${esc(b.property_name || b.property || '—')}</td><td>${checkinFmt}</td><td>₹${Number(b.amount || 0).toLocaleString('en-IN')}</td><td><span class="badge b-${st}">${(st.charAt(0).toUpperCase() + st.slice(1)).replace(/_/g, ' ')}</span></td></tr>`;
   }).join('');
 }
 
