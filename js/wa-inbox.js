@@ -442,11 +442,35 @@ function waMediaHtml(m) {
   if (!['image', 'video', 'audio', 'document', 'sticker'].includes(t)) return '';
   if (!m.media_url) return `<div class="doc">${({ image: '📷 Photo', video: '🎥 Video', audio: '🎤 Voice note', document: '📄 Document', sticker: '🙂 Sticker' })[t]} <span style="font-weight:500;color:#667781">loading…</span></div>`;
   const u = esc(m.media_url);
-  if (t === 'document') return `<a class="doc" href="${u}" target="_blank" rel="noopener">📄 ${esc(m.media_filename || 'Document')}</a>`;
+  if (t === 'document') return m.id && !m._local
+    ? `<a class="doc" href="#" onclick="event.stopPropagation();return waOpenDoc(event,'${esc(m.id)}','${esc((m.media_filename || 'document').replace(/'/g, ''))}')">📄 ${esc(m.media_filename || 'Document')}</a>`
+    : `<a class="doc" href="${u}" target="_blank" rel="noopener">📄 ${esc(m.media_filename || 'Document')}</a>`;
   if (t === 'video') return `<video src="${u}" controls preload="metadata"></video>`;
   if (t === 'audio') return `<audio src="${u}" controls preload="metadata"></audio>`;
   const thumb = typeof cldUrl === 'function' ? cldUrl(m.media_url, 560) : m.media_url;
   return `<img class="media" src="${esc(thumb)}" loading="lazy" onclick="waLightbox('${u}')" style="${t === 'sticker' ? 'width:140px;background:none' : ''}"/>`;
+}
+
+// Documents come through our API with the login header, then open from a
+// blob URL — the raw Cloudinary link is blocked for PDFs.
+async function waOpenDoc(ev, id, filename) {
+  ev.preventDefault();
+  const mobile = waIsMobile();
+  // Open the tab now, inside the click, so popup blockers allow it.
+  const win = mobile ? null : window.open('', '_blank');
+  if (win) win.document.write('<p style="font-family:sans-serif;padding:20px">Opening document…</p>');
+  try {
+    const r = await api.waMediaFile(id);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    if (win) win.location.href = url;
+    else { const a = document.createElement('a'); a.href = url; a.download = filename || 'document'; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    if (win) win.close();
+    showAdminToast('Could not open document: ' + e.message, 'error');
+  }
+  return false;
 }
 
 function waTicks(m) {

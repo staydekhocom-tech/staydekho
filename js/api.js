@@ -335,6 +335,8 @@ const api = {
   waStreamUrl:   () => `${API}/wa/stream?token=${encodeURIComponent(getToken() || '')}`,
   waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),
   waLeadBookings:  (id) => request('GET', `/wa/leads/${id}/bookings`),
+  // Raw file (not JSON) — the inbox fetches it with the auth header itself.
+  waMediaFile:     (msgId) => fetch(`${API}/wa/media/${msgId}`, { headers: { Authorization: 'Bearer ' + (getToken() || '') } }),
 
   getSiteSettings:    () => request('GET', '/site-settings'),
   getPublicStats:     () => request('GET', '/site-settings/public-stats'),

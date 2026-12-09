@@ -321,6 +321,29 @@ router.post('/leads/:id/read', protect, canWa, async (req, res) => {
   res.json({ success: true });
 });
 
+// Inbox files (PDFs etc.) open through here, behind login: the public
+// Cloudinary link is blocked for PDFs and shouldn't be shareable anyway.
+router.get('/media/:msgId', protect, canWa, async (req, res) => {
+  const msg = await WhatsAppMessage.findById(req.params.msgId).catch(() => null);
+  if (!msg || !msg.media_url) return res.status(404).json({ error: 'File not found' });
+  const lead = msg.lead_id ? await WhatsAppLead.findById(msg.lead_id).select('assigned_to_id line').lean() : null;
+  if (lead ? !canSee(req, lead) : !isAdmin(req)) return res.status(404).json({ error: 'File not found' });
+  try {
+    const f = await require('../services/waMedia').openFile(msg.media_url);
+    const name = (msg.media_filename || `whatsapp-${msg._id}`).replace(/["\\\r\n]/g, '_');
+    res.set({
+      'Content-Type': msg.media_mime || f.contentType || 'application/octet-stream',
+      'Content-Disposition': `inline; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Cache-Control': 'private, no-store',
+    });
+    if (f.length) res.set('Content-Length', f.length);
+    f.stream.pipe(res);
+  } catch (e) {
+    console.error('WA media open failed:', msg._id.toString(), e.message);
+    res.status(502).json({ error: e.message });
+  }
+});
+
 // Bookings made with this chat's phone number — shown beside guest chats.
 router.get('/leads/:id/bookings', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;
