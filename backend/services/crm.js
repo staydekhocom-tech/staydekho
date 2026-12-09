@@ -115,6 +115,14 @@ function summarise(a, today) {
     lines: [...new Set(a.leads.map(l => l.line))],
     has_account: !!a.user,
   };
+  // Filter-only index, never sent to the browser.
+  const live = a.bookings.filter(b => b.status !== 'cancelled');
+  a.idx = {
+    stayMonths: new Set(stays.map(b => (b.checkin || '').slice(0, 7))),
+    props: new Set(live.map(b => b.property_id).filter(Boolean)),
+    platforms: new Set(live.map(b => b.platform || 'direct')),
+    occasions: [m.birthday, m.anniversary].filter(Boolean).map(d => d.slice(5, 7)),
+  };
 }
 
 const MONEY_SUMMARY = ['spent'];
@@ -123,20 +131,104 @@ function forRole(summary, role) {
   const c = { ...summary }; MONEY_SUMMARY.forEach(f => delete c[f]); return c;
 }
 
-async function list({ q = '', role }) {
-  const byKey = await load();
-  const needle = String(q).trim().toLowerCase();
-  const qDigits = needle.replace(/\D/g, '');
-  let rows = [...byKey.values()].map(a => a.summary);
-  if (needle) {
-    rows = rows.filter(s =>
-      (s.name || '').toLowerCase().includes(needle) ||
+const QUICK = ['repeat', 'upcoming', 'winback', 'occasions', 'leads'];
+const MONTH_RE = /^\d{4}-\d{2}$/;
+
+// Whitelists/clamps filter input so saved segments only ever hold known keys.
+function normFilters(f = {}, role) {
+  const out = {};
+  const str = (v, n = 60) => String(v ?? '').trim().slice(0, n);
+  if (str(f.q)) out.q = str(f.q);
+  if (QUICK.includes(f.quick)) out.quick = f.quick;
+  if (str(f.tag, 30)) out.tag = str(f.tag, 30);
+  if (/^[a-f0-9]{24}$/.test(f.property || '')) out.property = f.property;
+  if (PLATFORM_LBL[f.platform]) out.platform = f.platform;
+  if (MONTH_RE.test(f.month || '')) out.month = f.month;
+  const months = Number(f.winback_months);
+  if (out.quick === 'winback') out.winback_months = months >= 1 && months <= 36 ? Math.round(months) : 6;
+  if (role === 'admin' && Number(f.min_spent) > 0) out.min_spent = Math.round(Number(f.min_spent));
+  if (f.promo_ok === true || f.promo_ok === '1' || f.promo_ok === 'true') out.promo_ok = true;
+  return out;
+}
+
+function matches(a, f, today) {
+  const s = a.summary;
+  if (f.q) {
+    const needle = f.q.toLowerCase(), qDigits = needle.replace(/\D/g, '');
+    const hit = (s.name || '').toLowerCase().includes(needle) ||
       (s.email || '').toLowerCase().includes(needle) ||
       (qDigits.length >= 3 && s.phone.includes(qDigits)) ||
-      [...s.tags, ...s.auto_tags].some(t => t.toLowerCase().includes(needle)));
+      [...s.tags, ...s.auto_tags].some(t => t.toLowerCase().includes(needle));
+    if (!hit) return false;
   }
-  rows.sort((x, y) => y.last_activity.localeCompare(x.last_activity));
-  return rows.map(s => forRole(s, role));
+  switch (f.quick) {
+    case 'repeat': if (s.stays < 2) return false; break;
+    case 'upcoming': if (!s.next_stay) return false; break;
+    case 'leads': if (s.bookings || !a.leads.length) return false; break;
+    case 'occasions': if (!a.idx.occasions.includes(today.slice(5, 7))) return false; break;
+    case 'winback': {
+      const cut = new Date(today + 'T00:00:00Z'); cut.setUTCMonth(cut.getUTCMonth() - f.winback_months);
+      if (!s.last_stay || s.next_stay || s.last_stay > cut.toISOString().slice(0, 10)) return false;
+      break;
+    }
+  }
+  if (f.tag) {
+    const t = f.tag.toLowerCase();
+    if (![...s.tags, ...s.auto_tags].some(x => x.toLowerCase() === t)) return false;
+  }
+  if (f.property && !a.idx.props.has(f.property)) return false;
+  if (f.platform && !a.idx.platforms.has(f.platform)) return false;
+  if (f.month && !a.idx.stayMonths.has(f.month)) return false;
+  if (f.min_spent && s.spent < f.min_spent) return false;
+  if (f.promo_ok && s.no_promo) return false;
+  return true;
+}
+
+async function filtered(filters, role) {
+  const byKey = await load();
+  const f = normFilters(filters, role);
+  const today = istToday();
+  return [...byKey.values()].filter(a => matches(a, f, today))
+    .sort((x, y) => y.summary.last_activity.localeCompare(x.summary.last_activity));
+}
+
+// Options for the filter dropdowns, from whatever data exists.
+function facets(byKey) {
+  const props = new Map(), tags = new Map(), platforms = new Set();
+  for (const a of byKey.values()) {
+    a.bookings.forEach(b => { if (b.property_id && b.status !== 'cancelled') props.set(b.property_id, b.property); });
+    a.idx.platforms.forEach(p => platforms.add(p));
+    a.summary.tags.forEach(t => tags.set(t.toLowerCase(), t));
+  }
+  return {
+    properties: [...props].map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name)),
+    tags: [...tags.values()].sort(),
+    platforms: [...platforms].map(p => ({ id: p, name: PLATFORM_LBL[p] || p })),
+  };
+}
+
+async function list({ role, ...filters }) {
+  const rows = await filtered(filters, role);
+  return { contacts: rows.map(a => forRole(a.summary, role)), facets: facets(await load()) };
+}
+
+function csvCell(v) {
+  let x = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(x) && !/^\+\d+$/.test(x)) x = "'" + x; // stop Excel treating a name as a formula
+  return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+}
+
+async function exportCsv(filters, role) {
+  const rows = await filtered(filters, role);
+  const head = ['Name', 'Phone', 'Email', 'City', 'Tags', 'Stays', 'Bookings', ...(role === 'admin' ? ['Total spent'] : []),
+    'Last stay', 'Next stay', 'Favourite villa', 'Avg group', 'First came via', 'Birthday', 'Anniversary', 'No promos', 'First seen'];
+  const lines = rows.map(a => {
+    const s = a.summary, m = a.manual || {};
+    return [s.name, '+' + s.phone, s.email, s.city, [...s.auto_tags, ...s.tags].join('; '), s.stays, s.bookings,
+      ...(role === 'admin' ? [s.spent] : []), s.last_stay, s.next_stay, s.fav_property, s.avg_guests ?? '', s.source,
+      m.birthday || '', m.anniversary || '', s.no_promo ? 'Yes' : '', (s.first_seen || '').slice(0, 10)].map(csvCell).join(',');
+  });
+  return '\ufeff' + [head.join(','), ...lines].join('\r\n');
 }
 
 async function get(key, role) {
@@ -195,4 +287,4 @@ async function lookup(phone, role) {
   return a ? forRole(a.summary, role) : null;
 }
 
-module.exports = { keyOf, list, get, save, lookup, invalidate, EDITABLE };
+module.exports = { keyOf, list, get, save, lookup, invalidate, normFilters, filtered, exportCsv, EDITABLE };

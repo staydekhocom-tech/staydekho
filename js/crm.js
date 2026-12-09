@@ -1,5 +1,5 @@
 // ── Contacts CRM (admin.html → page-contacts). Backend: routes/crm.js ──
-const CRM = { list: [], q: '', active: null, detail: null, loading: false, timer: null };
+const CRM = { list: [], q: '', f: {}, segId: '', more: false, active: null, detail: null, timer: null };
 
 const CRM_STATUS = { pending: ['Pending', '#b45309'], confirmed: ['Confirmed', '#15803d'], checked_in: ['Checked in', '#1d4ed8'], checked_out: ['Checked out', '#6b7280'], cancelled: ['Cancelled', '#dc2626'] };
 const CRM_PLAT = { direct: 'Direct', airbnb: 'Airbnb', booking_com: 'Booking.com', agoda: 'Agoda', mmt_goibibo: 'MMT/Goibibo', walkin: 'Walk-in' };
@@ -34,17 +34,45 @@ function crmPhoneFmt(p) {
 function crmColor(key) { return CRM_COLORS[Number(String(key).slice(-2)) % CRM_COLORS.length]; }
 function crmInitial(c) { return esc(((c.name || '').trim()[0] || '#').toUpperCase()); }
 
+function crmIstMonth(offsetYears = 0) {
+  const d = new Date(Date.now() + 5.5 * 3600e3);
+  return `${d.getUTCFullYear() + offsetYears}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+const CRM_QUICK = [
+  ['', 'All'],
+  ['repeat', '🔁 Repeat'],
+  ['upcoming', '📅 Upcoming'],
+  ['winback', '💤 Win-back'],
+  ['lastyear', '🗓️ Last year this month'],
+  ['occasions', '🎂 Birthdays this month'],
+  ['leads', '💬 Leads not booked'],
+];
+
+function crmParams() {
+  const p = { ...CRM.f };
+  if (CRM.q.trim()) p.q = CRM.q.trim();
+  Object.keys(p).forEach(k => { if (p[k] === '' || p[k] == null || p[k] === false) delete p[k]; });
+  return p;
+}
+
 async function loadContacts() {
   const box = document.getElementById('crm-list');
   if (!box) return;
+  CRM.f = CRM.f || {};
+  crmRenderFilters();
+  if (!CRM.segments) crmLoadSegments();
   if (!CRM.list.length) box.innerHTML = '<div class="wa-sk"><i class="av"></i><div><i></i><i></i></div></div>'.repeat(6);
+  const seq = (CRM.seq = (CRM.seq || 0) + 1);
   try {
-    const { contacts } = await api.crmContacts(CRM.q);
+    const { contacts, facets } = await api.crmContacts(crmParams());
+    if (seq !== CRM.seq) return;
     CRM.list = contacts;
+    CRM.facets = facets || CRM.facets;
     crmRenderList();
+    crmRenderFilters();
     if (CRM.active && !document.getElementById('crm-profile').dataset.key) crmOpen(CRM.active);
   } catch (e) {
-    box.innerHTML = `<div class="wa-empty" style="color:#dc2626">Failed to load: ${esc(e.message)}</div>`;
+    if (seq === CRM.seq) box.innerHTML = `<div class="wa-empty" style="color:#dc2626">Failed to load: ${esc(e.message)}</div>`;
   }
 }
 
@@ -54,11 +82,118 @@ function crmSearch(v) {
   CRM.timer = setTimeout(loadContacts, 250);
 }
 
+function crmQuickKey() {
+  if (CRM.f.quick) return CRM.f.quick;
+  if (CRM.f.month && CRM.f.month === crmIstMonth(-1)) return 'lastyear';
+  return '';
+}
+function crmSetQuick(k) {
+  const cur = crmQuickKey();
+  delete CRM.f.quick; delete CRM.f.winback_months;
+  if (cur === 'lastyear') delete CRM.f.month;
+  if (k === 'lastyear') CRM.f.month = crmIstMonth(-1);
+  else if (k) CRM.f.quick = k;
+  if (k === 'winback') CRM.f.winback_months = 6;
+  CRM.segId = '';
+  loadContacts();
+}
+function crmSetF(k, v) {
+  if (v === '' || v == null || v === false) delete CRM.f[k]; else CRM.f[k] = v;
+  CRM.segId = '';
+  clearTimeout(CRM.timer);
+  CRM.timer = setTimeout(loadContacts, k === 'min_spent' || k === 'winback_months' ? 400 : 0);
+}
+function crmClearFilters() {
+  CRM.f = {}; CRM.segId = '';
+  loadContacts();
+}
+function crmToggleMore() {
+  CRM.more = !CRM.more;
+  crmRenderFilters();
+}
+function crmFilterCount() {
+  return Object.keys(CRM.f).filter(k => !['quick', 'winback_months'].includes(k) && !(k === 'month' && crmQuickKey() === 'lastyear')).length;
+}
+
+function crmRenderFilters() {
+  const box = document.getElementById('crm-filters');
+  if (!box) return;
+  const f = CRM.f, fc = CRM.facets || { properties: [], tags: [], platforms: [] }, qk = crmQuickKey();
+  const n = crmFilterCount();
+  const opt = (list, val) => list.map(o => `<option value="${esc(o.id ?? o)}"${String(val || '') === String(o.id ?? o) ? ' selected' : ''}>${esc(o.name ?? o)}</option>`).join('');
+  const segs = CRM.segments || [];
+  const active = document.activeElement?.id;
+  box.innerHTML = `
+    <div class="crm-qchips">${CRM_QUICK.map(([k, l]) => `<button class="${qk === k ? 'on' : ''}" onclick="crmSetQuick('${k}')">${l}</button>`).join('')}
+      <button class="more${CRM.more || n ? ' on' : ''}" onclick="crmToggleMore()">⚙️ Filters${n ? ` · ${n}` : ''}</button></div>
+    ${CRM.more ? `<div class="crm-more">
+      ${qk === 'winback' ? `<label>Not stayed for<span class="crm-inline"><input id="crm-x-wb" type="number" min="1" max="36" value="${f.winback_months || 6}" oninput="crmSetF('winback_months', this.value)"> months</span></label>` : ''}
+      <label>Villa<select onchange="crmSetF('property', this.value)"><option value="">Any villa</option>${opt(fc.properties, f.property)}</select></label>
+      <label>Booked via<select onchange="crmSetF('platform', this.value)"><option value="">Any source</option>${opt(fc.platforms, f.platform)}</select></label>
+      <label>Tag<select onchange="crmSetF('tag', this.value)"><option value="">Any tag</option>${opt(['Repeat', 'Upcoming', 'Lead', ...fc.tags.filter(t => !['repeat', 'upcoming', 'lead'].includes(t.toLowerCase()))], f.tag)}</select></label>
+      <label>Stayed in month<input id="crm-x-month" type="month" value="${esc(f.month || '')}" onchange="crmSetF('month', this.value)"></label>
+      ${crmIsAdmin() ? `<label>Spent at least (₹)<input id="crm-x-spent" type="number" min="0" step="5000" value="${f.min_spent || ''}" placeholder="e.g. 50000" oninput="crmSetF('min_spent', this.value)"></label>` : ''}
+      <label class="crm-check"><input type="checkbox" ${f.promo_ok ? 'checked' : ''} onchange="crmSetF('promo_ok', this.checked)"> Hide “no promos” contacts</label>
+      ${n || qk ? '<button class="crm-clear" onclick="crmClearFilters()">✕ Clear all</button>' : ''}
+    </div>` : ''}
+    <div class="crm-segbar">
+      <select onchange="crmApplySegment(this.value)"><option value="">📁 Saved groups${segs.length ? ` (${segs.length})` : ''}</option>${segs.map(g => `<option value="${g.id}"${CRM.segId === g.id ? ' selected' : ''}>${esc(g.name)} · ${g.count}</option>`).join('')}</select>
+      ${CRM.segId ? `<button title="Delete this group" onclick="crmDeleteSegment()">🗑</button>` : (n || qk ? `<button onclick="crmSaveSegment()">💾 Save group</button>` : '')}
+      ${crmIsAdmin() ? `<button onclick="crmExport()" title="Download as Excel/CSV">⬇ Export</button>` : ''}
+    </div>`;
+  if (active && active.startsWith('crm-x-')) { const el = document.getElementById(active); if (el) { el.focus(); try { const l = el.value.length; el.setSelectionRange?.(l, l); } catch (_) {} } }
+}
+
+async function crmLoadSegments() {
+  CRM.segments = CRM.segments || [];
+  try { CRM.segments = (await api.crmSegments()).segments; crmRenderFilters(); } catch (_) {}
+}
+function crmApplySegment(id) {
+  const g = (CRM.segments || []).find(x => x.id === id);
+  CRM.segId = g ? id : '';
+  CRM.f = g ? { ...g.filters } : {};
+  if (g && g.filters.q) { CRM.q = g.filters.q; delete CRM.f.q; const el = document.getElementById('crm-q'); if (el) el.value = CRM.q; }
+  CRM.more = !!(g && crmFilterCount());
+  loadContacts();
+}
+async function crmSaveSegment() {
+  const name = prompt('Name this group (e.g. "Dec 2025 guests"):');
+  if (!name || !name.trim()) return;
+  try {
+    const { segment } = await api.crmSaveSegment({ name: name.trim(), filters: crmParams() });
+    CRM.segments = [segment, ...(CRM.segments || [])];
+    CRM.segId = segment.id;
+    crmRenderFilters();
+    showAdminToast(`Saved “${segment.name}” · ${segment.count} contacts`, 'success');
+  } catch (e) { showAdminToast('⚠ ' + e.message, 'error'); }
+}
+async function crmDeleteSegment() {
+  const g = (CRM.segments || []).find(x => x.id === CRM.segId);
+  if (!g || !confirm(`Delete saved group “${g.name}”? Contacts are not affected.`)) return;
+  try {
+    await api.crmDeleteSegment(g.id);
+    CRM.segments = CRM.segments.filter(x => x.id !== g.id);
+    CRM.segId = '';
+    crmRenderFilters();
+  } catch (e) { showAdminToast('⚠ ' + e.message, 'error'); }
+}
+async function crmExport() {
+  try {
+    const res = await fetch(API + '/crm/export?' + new URLSearchParams(crmParams()), { headers: { Authorization: 'Bearer ' + getToken() } });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Export failed');
+    const name = (res.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'staydekho-contacts.csv';
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { showAdminToast('⚠ ' + e.message, 'error'); }
+}
+
 function crmRenderList() {
   const box = document.getElementById('crm-list');
   const count = document.getElementById('crm-count');
   if (count) count.textContent = `${CRM.list.length} contact${CRM.list.length === 1 ? '' : 's'}`;
-  if (!CRM.list.length) { box.innerHTML = `<div class="wa-empty">${CRM.q ? 'No contact matches' : 'No contacts yet'}</div>`; return; }
+  if (!CRM.list.length) { box.innerHTML = `<div class="wa-empty">${CRM.q || Object.keys(CRM.f || {}).length ? 'No contact matches these filters' : 'No contacts yet'}</div>`; return; }
   box.innerHTML = CRM.list.slice(0, 400).map(c => {
     const chips = [];
     if (c.stays) chips.push(`<span class="crm-chip stay">🏡 ${c.stays} stay${c.stays > 1 ? 's' : ''}</span>`);

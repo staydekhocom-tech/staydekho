@@ -399,6 +399,13 @@ const crmContactSchema = new Schema({
   updated_by:  { type: String, default: '' },
 }, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, toJSON });
 
+// Saved Contacts filter ("Dec 2025 guests") — reused by Phase 3 broadcasts.
+const crmSegmentSchema = new Schema({
+  name:       { type: String, required: true },
+  filters:    { type: Schema.Types.Mixed, default: {} },
+  created_by: { type: String, default: '' },
+}, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, toJSON });
+
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
   'contacts', 'template', 'interactive', 'button', 'reaction', 'unknown'];
@@ -479,4 +486,5 @@ module.exports = {
   WAQuickReply:    mongoose.model('WAQuickReply',    waQuickReplySchema),
   WAPushSub:       mongoose.model('WAPushSub',       waPushSubSchema),
   CrmContact:      mongoose.model('CrmContact',      crmContactSchema),
+  CrmSegment:      mongoose.model('CrmSegment',      crmSegmentSchema),
 };

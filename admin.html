@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261210d"/>
-  <link rel="stylesheet" href="css/crm.css?v=20261210"/>
+  <link rel="stylesheet" href="css/crm.css?v=20261210b"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -680,6 +680,7 @@
     <div class="crm-wrap" id="crm-wrap">
       <aside class="crm-list-pane">
         <div class="crm-search"><input id="crm-q" placeholder="Search name, number, email or tag…" oninput="crmSearch(this.value)" autocomplete="off"/></div>
+        <div class="crm-filters" id="crm-filters"></div>
         <div class="crm-count" id="crm-count"></div>
         <div class="crm-list" id="crm-list"></div>
       </aside>
@@ -1697,9 +1698,9 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261210"></script>
+<script src="js/api.js?v=20261210b"></script>
 <script src="js/wa-inbox.js?v=20261210e" defer></script>
-<script src="js/crm.js?v=20261210" defer></script>
+<script src="js/crm.js?v=20261210b" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
