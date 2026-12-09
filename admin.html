@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210b"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210c"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -233,7 +233,6 @@
   </style>
 </head>
 <body>
-<div class="m-splash" id="m-splash"><img src="images/icons/admin-192.png?v=3" alt=""/><b>StayDekho</b><span>Team app</span></div>
 
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <aside class="sidebar" id="sidebar">
@@ -1770,12 +1769,6 @@ function mTabSync(name) {
   document.body.className = document.body.className.replace(/\bpg-\S+/g, '').trim() + ' pg-' + name;
   document.querySelectorAll('#m-tabbar button[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === name));
 }
-function mHideSplash() {
-  const el = document.getElementById('m-splash');
-  if (!el || el.classList.contains('gone')) return;
-  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 400); }, 450);
-}
-setTimeout(mHideSplash, 2500);
 function mTabPerms() {
   if (!isTeamOnly()) return;
   document.querySelectorAll('#m-tabbar button[data-admin]').forEach(b => { b.style.display = 'none'; });
@@ -1808,7 +1801,6 @@ async function initAdmin() {
   if (!checkAdminAccess()) return;
   applyTeamRestrictions();
   mTabPerms();
-  mHideSplash();
   mTabSync('dashboard');
   if (isTeamOnly()) {
     const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;

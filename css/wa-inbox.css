@@ -421,14 +421,3 @@
   .m-today-tiles span{font-size:12px;font-weight:700}
   .m-today-tiles .in{background:#ecfdf5;color:#047857}.m-today-tiles .out{background:#eff6ff;color:#1d4ed8}
 }
-
-/* ═════ Launch splash (installed app only) ═════ */
-.m-splash{display:none}
-@media(display-mode:standalone){
-  .m-splash{display:flex;position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#8B1717,#5a0d0d);color:#fff;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s}
-  .m-splash img{width:92px;height:92px;border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:mPop .5s ease}
-  .m-splash b{font-size:22px;font-weight:800;letter-spacing:-.3px}
-  .m-splash span{font-size:12px;opacity:.75;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
-  .m-splash.gone{opacity:0;pointer-events:none}
-}
-@keyframes mPop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
