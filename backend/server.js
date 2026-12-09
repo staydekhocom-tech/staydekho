@@ -299,14 +299,21 @@ const PORT = process.env.PORT || 5000;
 
 const { startScheduler } = require('./services/scheduler');
 
+// Listen first so Railway's healthcheck (/api/health, 30s) passes even when
+// the DB connect or the WhatsApp migration is slow. Mongoose buffers queries
+// until the connection is up; if the DB never connects we still exit.
+app.listen(PORT, () => {
+  console.log(`
+🚀 StayDekho Backend running on http://localhost:${PORT}`);
+  console.log(`📋 Routes: /api/auth, /api/properties, /api/bookings, /api/payments, /api/admin
+`);
+});
+
 connectDB().then(async () => {
-  await require('./services/waMigrate').run();
-  app.listen(PORT, () => {
-    console.log(`\n🚀 StayDekho Backend running on http://localhost:${PORT}`);
-    console.log(`🍃 Database: MongoDB Atlas`);
-    console.log(`📋 Routes: /api/auth, /api/properties, /api/bookings, /api/payments, /api/admin\n`);
-    startScheduler();
-  });
+  console.log('🍃 Database: MongoDB Atlas connected');
+  try { await require('./services/waMigrate').run(); }
+  catch (e) { console.error('WA migrate error (continuing):', e.message); }
+  startScheduler();
 }).catch(err => {
   console.error('Startup failed:', err);
   process.exit(1);
