@@ -7,8 +7,8 @@
 // ╚══════════════════════════════════════════════════════╝
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
-const { WhatsAppLead, WhatsAppMessage, WAQuickReply, User } = require('../db/models');
-const { protect, adminOnly, teamOrAdmin } = require('../middleware/auth');
+const { WhatsAppLead, WhatsAppMessage, WAQuickReply, User, Booking } = require('../db/models');
+const { protect, adminOnly, stripBookingMoney } = require('../middleware/auth');
 const leadScore = require('../services/waLeadScore');
 const waPush = require('../services/waPush');
 const wa = require('../services/waProvider');
@@ -102,15 +102,28 @@ router.post('/webhook', async (req, res) => {
 // .lean() skips the schema's toJSON transform — add the string id back.
 const withId = doc => ({ ...doc, id: doc._id.toString() });
 const isAdmin = req => req.user?.role === 'admin';
-const canWa = teamOrAdmin('whatsapp');
 
-// Team members see chats assigned to them plus unassigned ones; admins see all.
+// Team permission per inbox: 'whatsapp' = Leads Inbox, 'wa_guests' = Guest Messages.
+const LINE_PERM = { leads: 'whatsapp', guests: 'wa_guests' };
+function userLines(user) {
+  if (user?.role === 'admin') return ['leads', 'guests'];
+  if (user?.role !== 'team') return [];
+  return Object.keys(LINE_PERM).filter(l => user.permissions?.includes(LINE_PERM[l]));
+}
+const canWa = (req, res, next) => (userLines(req.user).length ? next() : res.status(403).json({ error: 'Access required: whatsapp' }));
+
+// Team members see chats assigned to them plus unassigned ones, only in the
+// inboxes they have access to; admins see all.
 function visibleFilter(req) {
-  return isAdmin(req) ? {} : { $or: [{ assigned_to_id: req.user._id }, { assigned_to_id: null }] };
+  if (isAdmin(req)) return {};
+  return { line: { $in: userLines(req.user) }, $or: [{ assigned_to_id: req.user._id }, { assigned_to_id: null }] };
 }
-function canSee(req, lead) {
-  return isAdmin(req) || !lead.assigned_to_id || String(lead.assigned_to_id) === String(req.user._id);
+function canSeeAs(user, lead) {
+  if (user?.role === 'admin') return true;
+  return userLines(user).includes(lead.line || 'leads')
+    && (!lead.assigned_to_id || String(lead.assigned_to_id) === String(user._id));
 }
+const canSee = (req, lead) => canSeeAs(req.user, lead);
 
 // Score is recomputed on every read so it decays as a lead goes quiet.
 function present(req, lead) {
@@ -176,17 +189,15 @@ router.get('/stream', async (req, res) => {
     const decoded = jwt.verify(String(req.query.token || ''), process.env.JWT_SECRET);
     user = await User.findById(decoded.id).select('role permissions').lean();
   } catch { /* fallthrough */ }
-  if (!user || !(user.role === 'admin' || (user.role === 'team' && user.permissions?.includes('whatsapp')))) return res.sendStatus(401);
+  if (!user || !userLines(user).length) return res.sendStatus(401);
 
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   res.write('retry: 4000\n\n');
-  const admin = user.role === 'admin';
-  const me = String(user._id);
   const visible = async (leadId, lead) => {
-    if (admin) return true;
-    const l = lead || (leadId ? await WhatsAppLead.findById(leadId).select('assigned_to_id').lean() : null);
-    return !!l && (!l.assigned_to_id || String(l.assigned_to_id) === me);
+    if (user.role === 'admin') return true;
+    const l = lead || (leadId ? await WhatsAppLead.findById(leadId).select('assigned_to_id line').lean() : null);
+    return !!l && canSeeAs(user, l);
   };
   const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   const onMessage = async d => {
@@ -240,18 +251,20 @@ router.get('/templates', protect, canWa, async (req, res) => {
 
 // People a chat can be assigned to.
 router.get('/agents', protect, canWa, async (req, res) => {
-  const users = await User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: 'whatsapp' }] }).select('name email role').lean();
-  res.json(users.map(u => ({ id: String(u._id), name: u.name || u.email, role: u.role })));
+  const users = await User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: { $in: Object.values(LINE_PERM) } }] }).select('name email role permissions').lean();
+  res.json(users.map(u => ({ id: String(u._id), name: u.name || u.email, role: u.role, lines: userLines(u) })));
 });
 
 router.get('/me', protect, canWa, (req, res) => {
-  res.json({ id: String(req.user._id), name: req.user.name, role: req.user.role });
+  res.json({ id: String(req.user._id), name: req.user.name, role: req.user.role, lines: userLines(req.user) });
 });
 
 // ── Leads + threads ──────────────────────────────────────
 router.get('/leads', protect, canWa, async (req, res) => {
   await backfillOnce().catch(e => console.error('WA backfill error:', e.message));
-  const leads = await WhatsAppLead.find(visibleFilter(req)).sort({ last_msg_at: -1 }).limit(3000).lean();
+  const filter = visibleFilter(req);
+  if (['leads', 'guests'].includes(req.query.line)) filter.line = req.query.line;
+  const leads = await WhatsAppLead.find(filter).sort({ last_msg_at: -1 }).limit(3000).lean();
   res.json(leads.map(l => present(req, l)));
 });
 
@@ -308,6 +321,20 @@ router.post('/leads/:id/read', protect, canWa, async (req, res) => {
   res.json({ success: true });
 });
 
+// Bookings made with this chat's phone number — shown beside guest chats.
+router.get('/leads/:id/bookings', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (!isAdmin(req) && !req.user.permissions?.includes('bookings') && lead.line !== 'guests') return res.json([]);
+  const last10 = String(lead.phone).slice(-10);
+  if (last10.length < 10) return res.json([]);
+  const rows = await Booking.find({ guest_phone: new RegExp(last10.split('').join('\\D*') + '\\D*$') })
+    .sort({ checkin: -1 }).limit(10)
+    .select('booking_no guest_name checkin checkout guests nights status total_amount amount balance_amount balance_paid platform property_id')
+    .populate('property_id', 'name').lean();
+  const out = rows.map(b => ({ ...withId(b), property: b.property_id?.name || '', property_id: b.property_id?._id || null }));
+  res.json(stripBookingMoney(out, req.user.role));
+});
+
 const VALID_STATUSES = ['new', 'contacted', 'quoted', 'converted', 'lost'];
 
 // One endpoint for every editable lead field the side panel exposes.
@@ -361,7 +388,7 @@ router.put('/leads/:id/assign', protect, canWa, async (req, res) => {
   if (!isAdmin(req) && target && target !== String(req.user._id)) return res.status(403).json({ error: 'Team members can only assign chats to themselves' });
   if (target) {
     const u = await User.findById(target).select('name email role permissions').lean().catch(() => null);
-    if (!u || !(u.role === 'admin' || (u.role === 'team' && u.permissions?.includes('whatsapp')))) return res.status(400).json({ error: 'That user has no WhatsApp access' });
+    if (!u || !userLines(u).includes(lead.line || 'leads')) return res.status(400).json({ error: 'That user has no access to this inbox' });
     lead.assigned_to_id = u._id; lead.assigned_to = u.name || u.email;
   } else if (req.body.assigned_to !== undefined && isAdmin(req) && !('user_id' in req.body)) {
     lead.assigned_to = String(req.body.assigned_to || ''); lead.assigned_to_id = null;

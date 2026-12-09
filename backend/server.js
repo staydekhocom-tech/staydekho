@@ -238,7 +238,8 @@ const PORT = process.env.PORT || 5000;
 
 const { startScheduler } = require('./services/scheduler');
 
-connectDB().then(() => {
+connectDB().then(async () => {
+  await require('./services/waMigrate').run();
   app.listen(PORT, () => {
     console.log(`\n🚀 StayDekho Backend running on http://localhost:${PORT}`);
     console.log(`🍃 Database: MongoDB Atlas`);

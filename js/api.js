@@ -304,7 +304,7 @@ const api = {
   opsPayoutSummary: (property_id) => request('GET', `/operations/payout-summary${property_id ? '?property_id=' + property_id : ''}`),
 
   // ── WhatsApp Inbox (Interakt) ─────────────────────────
-  waLeads:     () => request('GET',  '/interakt/leads'),
+  waLeads:     () => request('GET',  '/wa/leads'),
   waMessages:  (leadId) => request('GET',  `/interakt/leads/${leadId}/messages`),
   waReply:     (leadId, text) => request('POST', `/interakt/leads/${leadId}/reply`, { text }),
   waMarkRead:  (leadId) => request('POST', `/interakt/leads/${leadId}/read`),
@@ -334,6 +334,7 @@ const api = {
   // EventSource can't set an Authorization header, so the token rides in the URL.
   waStreamUrl:   () => `${API}/wa/stream?token=${encodeURIComponent(getToken() || '')}`,
   waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),
+  waLeadBookings:  (id) => request('GET', `/wa/leads/${id}/bookings`),
 
   getSiteSettings:    () => request('GET', '/site-settings'),
   getPublicStats:     () => request('GET', '/site-settings/public-stats'),

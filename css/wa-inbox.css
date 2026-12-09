@@ -237,3 +237,18 @@
 .wa-ar-test{display:flex;gap:8px}
 .wa-ar-test .form-ctrl{flex:1;min-width:0}
 @media (max-width:900px){#wa-ar-modal .modal{max-height:92vh;overflow-y:auto}}
+
+/* guest messages: booking cards + sent log */
+.wa-bk{border:1px solid #e5e7eb;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;background:#fff}
+.wa-bk.live{border-color:#86efac;background:#f0fdf4}
+.wa-bk .bk-top{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin-bottom:3px}
+.wa-bk .bk-top span{font-size:11px;font-weight:700}
+.wa-bk .bk-prop{font-weight:600;color:var(--gray-700)}
+.wa-bk .bk-dates,.wa-bk .bk-money{color:var(--gray-500);margin-top:2px}
+.wa-log-row{display:flex;gap:10px;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #f1f1f1;font-size:12.5px}
+.wa-log-row .c{min-width:0;flex:1}
+.wa-log-row .c div{color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wa-log-row .c .err{color:#dc2626;white-space:normal}
+.wa-log-row .s{text-align:right;flex:none;display:flex;flex-direction:column;gap:2px;font-weight:700}
+.wa-log-row .s small{font-weight:400;color:var(--gray-400)}
+.wa-log-row.failed{background:#fef2f2}

@@ -104,6 +104,7 @@ async function run(now = new Date()) {
   const due = await WhatsAppLead.find({
     awaiting_since: { $lte: new Date(t - cfg.delay_min * 60e3), $gte: new Date(t - MAX_AGE_MIN * 60e3) },
     status: { $nin: ['converted', 'lost'] },
+    line: 'leads',  // never send the sales intro to booked guests on the notification number
     ...cooldown,
   }).limit(20);
 

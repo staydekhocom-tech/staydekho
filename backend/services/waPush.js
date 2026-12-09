@@ -48,9 +48,10 @@ async function subscribe(userId, sub, ua) {
 async function unsubscribe(endpoint) { await WAPushSub.deleteOne({ endpoint }); }
 
 // Who should hear about this lead: every admin, plus team members with
-// WhatsApp access who own the chat (or anyone on the team if unassigned).
+// access to that inbox who own the chat (or anyone on it if unassigned).
 async function recipientIds(lead) {
-  const users = await User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: 'whatsapp' }] }).select('_id role').lean();
+  const perm = (lead.line || 'leads') === 'guests' ? 'wa_guests' : 'whatsapp';
+  const users = await User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: perm }] }).select('_id role').lean();
   const owner = lead.assigned_to_id ? String(lead.assigned_to_id) : null;
   return users.filter(u => u.role === 'admin' || !owner || String(u._id) === owner).map(u => u._id);
 }
@@ -76,7 +77,7 @@ async function notifyNewMessage(lead, msg) {
   const ids = await recipientIds(lead);
   const { preview } = require('./waInbox');
   return sendTo(ids, {
-    title: `💬 ${lead.name || '+' + lead.phone}`,
+    title: `${lead.line === 'guests' ? '🔔 Guest' : '💬 Lead'} · ${lead.name || '+' + lead.phone}`,
     body: preview(msg),
     tag: `wa-${lead._id}`,
     url: `/admin.html#wa=${lead._id}`,

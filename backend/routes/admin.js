@@ -367,7 +367,7 @@ router.post('/team', adminOnly, async (req, res) => {
   if (password.length < 6)
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
 
-  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp'];
+  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
   try {
     const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) return res.status(409).json({ error: 'A user with this email already exists — use Team Access on their row instead' });
@@ -398,7 +398,7 @@ router.put('/users/:id/role', adminOnly, async (req, res) => {
     return res.status(400).json({ error: 'Role must be user, admin or team' });
   if (password && password.length < 6)
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
-  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp'];
+  const VALID_PERMS = ['bookings', 'properties', 'operations', 'reviews', 'reels', 'whatsapp', 'wa_guests'];
   try {
     const update = { role };
     if (role === 'team') {

@@ -16,6 +16,15 @@ events.setMaxListeners(100);
 
 const STATUS_RANK = { pending: 0, sent: 1, delivered: 2, read: 3 };
 
+// Which inbox a message belongs to. The guest line is the Meta number that
+// sends booking notifications (WHATSAPP_PHONE_NUMBER_ID); everything else —
+// Interakt today, and the sales number once it moves to Meta — is 'leads'.
+function lineFor(provider, businessPhoneId) {
+  if (provider !== 'meta') return 'leads';
+  const guestId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  return !businessPhoneId || !guestId || businessPhoneId === guestId ? 'guests' : 'leads';
+}
+
 function preview(m) {
   if (m.text) return m.text.slice(0, 300);
   switch (m.type) {
@@ -44,11 +53,18 @@ async function recordInbound(n) {
   };
   if (n.provider) set.channel = n.provider;
   if (n.business_phone_id) set.business_phone_id = n.business_phone_id;
+  const line = lineFor(n.provider, n.business_phone_id);
   const lead = await WhatsAppLead.findOneAndUpdate(
-    { phone },
-    { $set: set, $setOnInsert: { phone }, $inc: { msgs_in: 1 } },
+    { phone, line },
+    { $set: set, $setOnInsert: { phone, line }, $inc: { msgs_in: 1 } },
     { upsert: true, new: true }
   );
+  // First message on this line: pull in the booking notifications we'd
+  // already sent them, so the chat shows the full story.
+  if (lead.msgs_in === 1) {
+    await WhatsAppMessage.updateMany({ lead_id: null, to_phone: phone, kind: 'notification', provider: n.provider || '' }, { $set: { lead_id: lead._id } })
+      .catch(e => console.error('WA attach notifications failed:', e.message));
+  }
   // Don't let a blank profile name wipe a name the admin already has.
   if (n.name && !lead.name) lead.name = n.name;
   if (!lead.first_inbound_at) lead.first_inbound_at = at;
@@ -77,7 +93,7 @@ async function recordInbound(n) {
 // learn about it from their echo webhook.
 async function recordEcho({ to, text, type, media_url, wa_message_id, provider }) {
   const phone = normalizePhone(to);
-  const lead = await WhatsAppLead.findOne({ phone });
+  const lead = await WhatsAppLead.findOne({ phone, line: lineFor(provider) });
   if (!lead) return null;
   if (wa_message_id && await WhatsAppMessage.exists({ wa_message_id })) return null;
   const m = { type: type || 'text', text: text || '', media_url: media_url || '' };
@@ -135,7 +151,7 @@ async function deliver(opts, msg) {
   else result = await provider.sendMedia(to, msg, { replyTo: opts.replyTo });
 
   const kind = opts.kind || 'chat';
-  const lead = opts.lead || (kind === 'notification' ? await WhatsAppLead.findOne({ phone: to }) : null);
+  const lead = opts.lead || (kind === 'notification' ? await WhatsAppLead.findOne({ phone: to, line: lineFor(provider.name) }) : null);
   const record = {
     lead_id: lead?._id || null, to_phone: to, direction: 'outbound', kind,
     type: msg.type, text: msg.text || msg.caption || msg.interactive?.body || '',
@@ -182,4 +198,4 @@ async function deliver(opts, msg) {
   return { ...result, provider: provider.name, message: saved };
 }
 
-module.exports = { events, preview, recordInbound, recordEcho, applyStatus, deliver };
+module.exports = { events, preview, lineFor, recordInbound, recordEcho, applyStatus, deliver };

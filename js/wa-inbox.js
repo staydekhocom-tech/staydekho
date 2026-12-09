@@ -8,6 +8,7 @@
 ═══════════════════════════════════════════════════════ */
 const WA = {
   leads: [], byId: {}, active: null, msgs: [], view: 'all', stage: 'all', sort: 'smart',
+  line: 'leads', bk: {}, logFilter: '',
   me: null, agents: [], qr: [], qrSel: 0, replyTo: null, es: null, live: false,
   booted: false, pollTimer: null, tick: null, templates: null, lostOpen: false, deferredInstall: null,
 };
@@ -32,7 +33,12 @@ const WA_WINDOW_MS = 24 * 3600e3;
 
 // ── helpers ─────────────────────────────────────────────
 const waIsAdmin = () => currentUser().role === 'admin';
-const waCanUse = () => waIsAdmin() || (isTeamOnly() && teamHas('whatsapp'));
+const waCanUse = () => waIsAdmin() || (isTeamOnly() && (teamHas('whatsapp') || teamHas('wa_guests')));
+// Two inboxes share this page: 'leads' (sales number) and 'guests' (booking
+// notification number). WA.leads holds both; every view filters by WA.line.
+const waLineOf = l => l.line || 'leads';
+const waL = () => WA.leads.filter(l => waLineOf(l) === WA.line);
+const waIsGuests = () => WA.line === 'guests';
 const waT = d => (d ? new Date(d).getTime() : 0);
 function waDur(ms) {
   ms = Math.max(0, ms);
@@ -64,7 +70,7 @@ const waName = l => l.name || ('+' + l.phone);
 const waFirst = l => (l.name || '').trim().split(/\s+/)[0] || '';
 function waAvColor(l) { let h = 0; for (const c of String(l.phone || l.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return WA_AV_COLORS[h % WA_AV_COLORS.length]; }
 function waAvatar(l, sm) {
-  const t = WA_TEMP[l.temp] || null;
+  const t = waLineOf(l) === 'leads' ? WA_TEMP[l.temp] || null : null;
   return `<div class="wa-av${sm ? ' sm' : ''}" style="background:${waAvColor(l)}">${esc(waName(l).replace('+', '').trim().charAt(0).toUpperCase() || '?')}${t && !sm ? `<span class="t">${t.icon}</span>` : ''}</div>`;
 }
 function waLinkify(html) {
@@ -88,6 +94,7 @@ async function waBoot() {
   api.waAgents().then(a => { WA.agents = a; if (WA.active) waRenderHeader(); }).catch(() => {});
   api.waQuickReplies().then(q => { WA.qr = q; }).catch(() => {});
   await waRefreshLeads(true);
+  waLoadFailed7();
   waConnect();
   WA.tick = setInterval(() => { waRenderList(); waRenderInsights(); if (WA.active) { waRenderWindow(); } }, 60000);
   window.addEventListener('hashchange', waHandleHash);
@@ -95,11 +102,42 @@ async function waBoot() {
   waRegisterSW(false);
 }
 
-function loadWaLeads() {  // called by showPage('wa-inbox')
+function loadWaLeads(line) {  // called by showPage('wa-inbox' | 'wa-guests')
+  line = line === 'guests' ? 'guests' : 'leads';
+  if (line !== WA.line) {
+    WA.line = line; WA.view = 'all'; WA.stage = 'all';
+    const open = WA.byId[WA.active];
+    if (open && waLineOf(open) !== line) waResetThread();
+  }
+  waApplyLine();
   if (!WA.booted) { waBoot(); }
   else waRefreshLeads();
-  if (waIsAdmin()) { waLoadConn(); waLoadAutoReplyBtn(); }
+  if (waIsAdmin()) { waLoadConn(); if (!waIsGuests()) waLoadAutoReplyBtn(); }
   waRenderPushBtn();
+}
+
+function waApplyLine() {
+  const g = waIsGuests();
+  const title = document.getElementById('wa-title');
+  if (title) title.textContent = g ? '🔔 Guest Messages' : '💬 Leads Inbox';
+  document.querySelectorAll('.wa-leads-only').forEach(el => { el.style.display = g ? 'none' : ''; });
+  const ar = document.getElementById('wa-ar-btn'); if (ar) ar.style.display = g || !waIsAdmin() ? 'none' : '';
+  const log = document.getElementById('wa-log-btn'); if (log) log.style.display = g && waIsAdmin() ? '' : 'none';
+  const funnel = document.getElementById('wa-funnel'); if (funnel) funnel.style.display = g ? 'none' : '';
+  const search = document.getElementById('wa-search');
+  if (search) search.placeholder = g ? 'Search guest name, number, message…' : 'Search name, number, message, notes…';
+  if (WA.sort === 'hot' && g) WA.sort = 'smart';
+}
+
+function waResetThread() {
+  const was = WA.active;
+  WA.active = null; WA.msgs = [];
+  waCloseThread(true);
+  const hdr = document.getElementById('wa-thread-hdr');
+  if (hdr) hdr.innerHTML = '<span style="color:#667781;font-weight:600;font-size:14px">Select a conversation</span>';
+  const body = document.getElementById('wa-thread-body'); if (body) body.innerHTML = '';
+  const win = document.getElementById('wa-window'); if (win) win.style.display = 'none';
+  if (location.hash === '#wa=' + was) history.replaceState(null, '', location.pathname + location.search);
 }
 
 async function waRefreshLeads(quiet) {
@@ -132,7 +170,7 @@ function waRenderSoon() {
 
 // ── insights + funnel ───────────────────────────────────
 function waMetrics() {
-  const L = WA.leads, now = Date.now();
+  const L = waL(), now = Date.now();
   const open = L.filter(l => !['converted', 'lost'].includes(l.status));
   const needs = L.filter(waNeeds);
   const oldest = needs.reduce((m, l) => Math.max(m, now - waT(l.awaiting_since)), 0);
@@ -157,6 +195,7 @@ function waRenderInsights() {
   const box = document.getElementById('wa-insights');
   if (!box) return;
   const m = waMetrics();
+  if (waIsGuests()) return waRenderGuestInsights(box, m);
   const tile = (view, icon, label, val, sub, alert) => `
     <div class="wa-kpi${alert ? ' alert' : ''}${view && WA.view === view ? ' sel' : ''}" ${view ? `onclick="waSetView('${view}')"` : ''}>
       <div class="k-top">${icon} ${label}</div><div class="k-val">${val}</div><div class="k-sub">${sub}</div>
@@ -165,16 +204,31 @@ function waRenderInsights() {
     tile('needs', '⏳', 'Needs reply', m.needs, m.needs ? `Oldest waiting ${waDur(m.oldest)}` : 'All caught up 🎉', m.needs > 0) +
     tile('hot', '🔥', 'Hot leads', m.hot, 'Most likely to book') +
     tile('followup', '⏰', 'Follow-ups due', m.fu, m.fu ? 'Ping them now' : 'Nothing due', m.fu > 0) +
-    tile(null, '🆕', 'New today', m.newToday, `${WA.leads.length} total chats`) +
+    tile(null, '🆕', 'New today', m.newToday, `${waL().length} total chats`) +
     tile('converted', '✅', 'Conversion 30d', m.conv + '%', `${m.conv30} of ${m.d30} leads`) +
     tile(null, '⚡', 'First reply', m.medReply === null ? '—' : waDur(m.medReply), 'Median, last 7 days') +
     (waIsAdmin() ? tile(null, '💰', 'Quoted pipeline', m.pipeline ? waINR(m.pipeline) : '—', 'Sum of open quotes') : '');
 }
 
+function waRenderGuestInsights(box, m) {
+  const tile = (view, icon, label, val, sub, alert) => `
+    <div class="wa-kpi${alert ? ' alert' : ''}${view && WA.view === view ? ' sel' : ''}" ${view ? `onclick="waSetView('${view}')"` : ''}>
+      <div class="k-top">${icon} ${label}</div><div class="k-val">${val}</div><div class="k-sub">${sub}</div>
+    </div>`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const active = waL().filter(l => waT(l.last_msg_at) >= today.getTime()).length;
+  box.innerHTML =
+    tile('needs', '⏳', 'Needs reply', m.needs, m.needs ? `Oldest waiting ${waDur(m.oldest)}` : 'All caught up 🎉', m.needs > 0) +
+    tile('unread', '✉️', 'Unread', m.unread, 'Guest messages not opened', m.unread > 0) +
+    tile(null, '💬', 'Active today', active, `${waL().length} guest chats`) +
+    (waIsAdmin() ? `<div class="wa-kpi${WA.failed7 ? ' alert' : ''}" onclick="waOpenSentLog('failed')">
+      <div class="k-top">📤 Failed sends</div><div class="k-val">${WA.failed7 ?? '—'}</div><div class="k-sub">Booking messages not delivered (7d)</div></div>` : '');
+}
+
 function waRenderFunnel() {
   const box = document.getElementById('wa-funnel');
-  if (!box) return;
-  const L = WA.leads, total = L.length || 1;
+  if (!box || waIsGuests()) return;
+  const L = waL(), total = L.length || 1;
   // Funnel counts are cumulative: a converted lead also passed contacted + quoted.
   const reached = { new: L.length,
     contacted: L.filter(l => ['contacted', 'quoted', 'converted'].includes(l.status)).length,
@@ -210,8 +264,9 @@ const WA_VIEWS = [
 function waRenderChips() {
   const box = document.getElementById('wa-chips');
   if (!box) return;
-  box.innerHTML = WA_VIEWS.map(([k, label, fn]) => {
-    const n = k === 'all' ? WA.leads.length : WA.leads.filter(fn).length;
+  const L = waL();
+  box.innerHTML = WA_VIEWS.filter(([k]) => !(waIsGuests() && k === 'hot')).map(([k, label, fn]) => {
+    const n = k === 'all' ? L.length : L.filter(fn).length;
     return `<button class="wa-chip${WA.view === k ? ' sel' : ''}" onclick="WA.view='${k}';waRenderAll()">${label}<span class="n">${n}</span></button>`;
   }).join('');
   const st = document.getElementById('wa-stage-sel');
@@ -221,8 +276,8 @@ function waRenderChips() {
 function waFiltered() {
   const q = (document.getElementById('wa-search')?.value || '').trim().toLowerCase();
   const fn = (WA_VIEWS.find(v => v[0] === WA.view) || WA_VIEWS[0])[2];
-  let L = WA.leads.filter(l => fn(l)
-    && (WA.stage === 'all' || (l.status || 'new') === WA.stage)
+  let L = waL().filter(l => fn(l)
+    && (waIsGuests() || WA.stage === 'all' || (l.status || 'new') === WA.stage)
     && (!q || (l.name || '').toLowerCase().includes(q) || (l.phone || '').includes(q.replace(/\D/g, '') || '§') || (l.last_message || '').toLowerCase().includes(q) || (l.notes || '').toLowerCase().includes(q)));
   const recent = (a, b) => waT(b.last_msg_at) - waT(a.last_msg_at);
   if (WA.sort === 'recent') L.sort(recent);
@@ -243,7 +298,12 @@ function waRenderList() {
   const L = waFiltered();
   const cnt = document.getElementById('wa-count');
   if (cnt) cnt.textContent = `${L.length} chat${L.length === 1 ? '' : 's'}`;
-  if (!WA.leads.length) { list.innerHTML = '<div class="wa-empty">💬<br>No WhatsApp chats yet.<br>New messages will appear here instantly.</div>'; return; }
+  if (!waL().length) {
+    list.innerHTML = waIsGuests()
+      ? '<div class="wa-empty">🔔<br>No guest chats yet.<br>When a guest replies to a booking message, it shows up here.</div>'
+      : '<div class="wa-empty">💬<br>No lead chats yet.<br>New messages will appear here instantly.</div>';
+    return;
+  }
   if (!L.length) { list.innerHTML = '<div class="wa-empty">No chats match this filter</div>'; return; }
   const now = Date.now();
   list.innerHTML = L.map(l => {
@@ -252,9 +312,10 @@ function waRenderList() {
     const t = WA_TEMP[l.temp];
     const st = WA_STAGES[l.status || 'new'];
     const prevTick = l.last_direction === 'outbound' ? '<span style="color:#8696a0">✓ </span>' : '';
+    const lead = waLineOf(l) === 'leads';
     const tags = [
-      t && l.temp !== 'won' && l.temp !== 'lost' ? `<span class="wa-tag ${l.temp}">${t.icon} ${l.score}</span>` : '',
-      `<span class="wa-tag ${l.status === 'converted' ? 'won' : l.status === 'lost' ? 'lost' : ''}" style="${['converted', 'lost'].includes(l.status) ? '' : `color:${st.color}`}">${st.label}</span>`,
+      lead && t && l.temp !== 'won' && l.temp !== 'lost' ? `<span class="wa-tag ${l.temp}">${t.icon} ${l.score}</span>` : '',
+      lead ? `<span class="wa-tag ${l.status === 'converted' ? 'won' : l.status === 'lost' ? 'lost' : ''}" style="${['converted', 'lost'].includes(l.status) ? '' : `color:${st.color}`}">${st.label}</span>` : '',
       needs ? `<span class="wa-tag wait${wait < 30 * 60000 ? ' ok' : ''}">⏳ ${waDur(wait)}</span>` : '',
       l.follow_up_at ? `<span class="wa-tag fu">⏰ ${waFuDue(l) ? 'Due' : waListTime(l.follow_up_at)}</span>` : '',
       l.guests ? `<span class="wa-tag">👥 ${l.guests}</span>` : '',
@@ -272,8 +333,11 @@ function waRenderList() {
 
 function waRenderBadge() {
   const n = WA.leads.filter(l => l.unread).length;
-  const badge = document.getElementById('wa-unread-badge');
-  if (badge) { badge.textContent = n; badge.style.display = n ? 'inline-block' : 'none'; }
+  [['wa-unread-badge', 'leads'], ['wa-unread-badge-g', 'guests']].forEach(([id, line]) => {
+    const c = WA.leads.filter(l => l.unread && waLineOf(l) === line).length;
+    const badge = document.getElementById(id);
+    if (badge) { badge.textContent = c; badge.style.display = c ? 'inline-block' : 'none'; }
+  });
   const base = document.title.replace(/^\(\d+\)\s*/, '');
   document.title = n ? `(${n}) ${base}` : base;
 }
@@ -283,7 +347,8 @@ async function waOpen(id, fromHash) {
   if (!WA.byId[id]) {
     try { waUpsertLead(await api.waLead(id)); } catch { showAdminToast('Chat not found or not assigned to you', 'error'); return; }
   }
-  if (document.getElementById('page-wa-inbox') && !document.getElementById('page-wa-inbox').classList.contains('active')) showPage('wa-inbox');
+  const want = waLineOf(WA.byId[id]);
+  if (want !== WA.line || !document.getElementById('page-wa-inbox')?.classList.contains('active')) showPage(want === 'guests' ? 'wa-guests' : 'wa-inbox');
   const changed = WA.active !== id;
   WA.active = id; WA.replyTo = null; WA.lostOpen = false;
   if (!fromHash && location.hash !== '#wa=' + id) location.hash = 'wa=' + id;
@@ -333,15 +398,16 @@ function waRenderHeader() {
   } else if (!l.assigned_to_id) {
     assign = `<button class="btn btn-primary btn-sm" onclick="waAssign(WA.me.id)">Take chat</button>`;
   }
-  const t = WA_TEMP[l.temp];
+  const isLead = waLineOf(l) === 'leads';
+  const t = isLead ? WA_TEMP[l.temp] : null;
   hdr.innerHTML = `<button class="wa-back" onclick="waCloseThread()">←</button>
     ${waAvatar(l, true)}
     <div class="wa-hdr-info" onclick="waOpenDetails()" style="cursor:pointer">
       <div class="wa-hdr-name">${esc(waName(l))} ${t ? `<span class="wa-tag ${l.temp}" style="vertical-align:2px">${t.icon} ${l.score}</span>` : ''}</div>
-      <div class="wa-hdr-sub">${waPhoneFmt(l.phone)}${l.assigned_to ? ' · 👤 ' + esc(l.assigned_to) : ''}${l.channel ? ' · via ' + esc(l.channel) : ''}</div>
+      <div class="wa-hdr-sub">${waPhoneFmt(l.phone)}${l.assigned_to ? ' · 👤 ' + esc(l.assigned_to) : ''}</div>
     </div>
     <div class="wa-hdr-actions">
-      <select onchange="waUpdate({status:this.value})" title="Pipeline stage">${stageOpts}</select>
+      ${isLead ? `<select onchange="waUpdate({status:this.value})" title="Pipeline stage">${stageOpts}</select>` : ''}
       ${assign}
       <a class="wa-ibtn" href="tel:+${esc(l.phone)}" title="Call">📞</a>
       <button class="wa-ibtn wa-info-btn" onclick="waOpenDetails()" title="Lead details">ℹ️</button>
@@ -585,7 +651,8 @@ function waRenderDetails() {
   const box = document.getElementById('wa-detail');
   const l = WA.byId[WA.active];
   if (!box) return;
-  if (!l) { box.innerHTML = '<div class="wa-empty">Select a chat to see lead details</div>'; return; }
+  if (!l) { box.innerHTML = `<div class="wa-empty">Select a chat to see ${waIsGuests() ? 'guest' : 'lead'} details</div>`; return; }
+  if (waLineOf(l) === 'guests') return waRenderGuestDetails(box, l);
   const t = WA_TEMP[l.temp] || WA_TEMP.cold;
   const score = l.temp === 'won' ? 100 : l.temp === 'lost' ? 0 : (l.score || 0);
   const steps = ['new', 'contacted', 'quoted', 'converted'];
@@ -652,6 +719,89 @@ function waRenderDetails() {
       <div class="wa-field" style="margin-top:10px"><label>Name</label><input value="${esc(l.name || '')}" placeholder="Guest name" onchange="waUpdate({name:this.value})"></div>
     </div>
   </div>`;
+}
+
+// ── guest chat details (notification number) ────────────
+const WA_BK_STATUS = { pending: ['Pending', '#d97706'], confirmed: ['Confirmed', '#16a34a'], checked_in: ['Checked in', '#2563eb'], checked_out: ['Checked out', '#6b7280'], cancelled: ['Cancelled', '#dc2626'] };
+function waRenderGuestDetails(box, l) {
+  const bk = WA.bk[l.id];
+  if (bk === undefined) {
+    WA.bk[l.id] = null;
+    api.waLeadBookings(l.id).then(r => { WA.bk[l.id] = r; }).catch(() => { WA.bk[l.id] = []; })
+      .finally(() => { if (WA.active === l.id) waRenderDetails(); });
+  }
+  const fmt = d => (d ? new Date(d + (String(d).length === 10 ? 'T00:00:00' : '')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
+  const today = new Date().toISOString().slice(0, 10);
+  const card = b => {
+    const [lbl, col] = WA_BK_STATUS[b.status] || [b.status, '#6b7280'];
+    const live = b.status !== 'cancelled' && b.checkout >= today;
+    const money = b.total_amount != null
+      ? `<div class="bk-money">Total ${waINR(b.total_amount)}${b.balance_amount ? ` · ${b.balance_paid ? '✅ Balance paid' : `<b style="color:#dc2626">Balance due ${waINR(b.balance_amount)}</b>`}` : ''}</div>` : '';
+    return `<div class="wa-bk${live ? ' live' : ''}">
+      <div class="bk-top"><b>${b.booking_no ? 'SD-' + String(b.booking_no).padStart(4, '0') : 'Booking'}</b><span style="color:${col}">● ${esc(lbl)}</span></div>
+      <div class="bk-prop">🏡 ${esc(b.property || 'Property')}</div>
+      <div class="bk-dates">📅 ${fmt(b.checkin)} → ${fmt(b.checkout)} · ${b.nights || '?'}N · 👥 ${b.guests || '?'}${b.platform && b.platform !== 'direct' ? ' · ' + esc(b.platform.replace('_', '.')) : ''}</div>
+      ${money}</div>`;
+  };
+  box.innerHTML = `<div class="wa-dp">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:800;font-size:14px">Guest details</div>
+      <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
+    </div>
+    <div class="wa-sec">
+      <h4>Bookings</h4>
+      ${bk == null ? '<div class="wa-empty" style="padding:10px">Loading…</div>'
+        : bk.length ? bk.map(card).join('')
+        : '<div style="font-size:12px;color:var(--gray-400)">No booking found for this number. They may have booked with a different phone.</div>'}
+    </div>
+    <div class="wa-sec">
+      <h4>Follow-up</h4>
+      ${l.follow_up_at ? `<div class="wa-fu-state ${waFuDue(l) ? 'due' : 'later'}"><span>⏰ ${waFuDue(l) ? 'Due now' : new Date(l.follow_up_at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span><a onclick="waUpdate({follow_up_at:null,follow_up_note:''})">${waFuDue(l) ? 'Done ✓' : 'Clear'}</a></div>` : ''}
+      <div class="wa-fu-btns"><button onclick="waFollowUp(1)">+1 hour</button><button onclick="waFollowUp('tom')">Tomorrow 10 AM</button></div>
+      <div class="wa-field"><input placeholder="What to follow up on…" value="${esc(l.follow_up_note || '')}" onchange="waUpdate({follow_up_note:this.value})"></div>
+    </div>
+    <div class="wa-sec">
+      <h4>Private notes <span class="wa-saved" id="wa-saved-notes">Saved ✓</span></h4>
+      <div class="wa-field"><textarea rows="4" placeholder="Only your team sees this…" onchange="waUpdate({notes:this.value},'notes')">${esc(l.notes || '')}</textarea></div>
+    </div>
+    <div class="wa-sec">
+      <div class="wa-stats">
+        <div><b>${l.msgs_in || 0}</b><span>Messages from guest</span></div>
+        <div><b>${l.msgs_out || 0}</b><span>Our replies</span></div>
+      </div>
+      <div class="wa-field" style="margin-top:10px"><label>Name</label><input value="${esc(l.name || '')}" placeholder="Guest name" onchange="waUpdate({name:this.value})"></div>
+    </div>
+  </div>`;
+}
+
+// ── sent log (admin): every notification the system sent ─
+const WA_ST_ICON = { pending: '🕓', sent: '✓', delivered: '✓✓', read: '🔵✓✓', failed: '❌' };
+async function waLoadFailed7() {
+  if (!waIsAdmin()) return;
+  try {
+    const rows = await api.waNotifications('failed');
+    WA.failed7 = rows.filter(r => Date.now() - waT(r.created_at) < 7 * 864e5).length;
+    if (waIsGuests()) waRenderInsights();
+  } catch { /* leave as — */ }
+}
+async function waOpenSentLog(filter) {
+  WA.logFilter = filter || '';
+  showModal('wa-log-modal');
+  const chips = document.getElementById('wa-log-chips');
+  chips.innerHTML = [['', 'All'], ['failed', '❌ Failed'], ['delivered', '✓✓ Delivered'], ['read', '🔵 Read']]
+    .map(([k, lbl]) => `<button class="wa-chip${WA.logFilter === k ? ' sel' : ''}" onclick="waOpenSentLog('${k}')">${lbl}</button>`).join('');
+  const list = document.getElementById('wa-log-list');
+  list.innerHTML = '<div class="wa-empty">Loading…</div>';
+  try {
+    const rows = await api.waNotifications(WA.logFilter);
+    const name = r => { const l = r.lead_id && WA.byId[r.lead_id]; return l ? esc(waName(l)) + ' · ' : ''; };
+    list.innerHTML = rows.length ? rows.map(r => `<div class="wa-log-row${r.status === 'failed' ? ' failed' : ''}">
+      <div class="c"><b>${name(r)}${waPhoneFmt(r.to_phone)}</b>
+        <div>${esc(r.template_name ? '📋 ' + r.template_name : (r.text || '').slice(0, 120))}</div>
+        ${r.status === 'failed' && r.error ? `<div class="err">⚠ ${esc(r.error.detail || r.error.title || r.error.code || 'Failed')}</div>` : ''}</div>
+      <div class="s"><span>${WA_ST_ICON[r.status] || ''} ${esc(r.status)}</span><small>${new Date(r.created_at).toDateString() === new Date().toDateString() ? waClock(r.created_at) : waListTime(r.created_at) + ' ' + waClock(r.created_at)}</small></div>
+    </div>`).join('') : '<div class="wa-empty">Nothing here 🎉</div>';
+  } catch (e) { list.innerHTML = `<div class="wa-empty" style="color:#dc2626">${esc(e.message)}</div>`; }
 }
 
 async function waUpdate(body, savedKey) {
@@ -911,7 +1061,7 @@ function waOnMessage({ lead, message }) {
     if (viewing) { l.unread = false; api.waMarkRead(l.id).catch(() => {}); }
     else {
       waDing();
-      if (l) showAdminToast(`💬 ${waName(l)}: ${(message.text || 'sent a ' + (message.media_type || 'message')).slice(0, 60)}`, 'success');
+      if (l) showAdminToast(`${waLineOf(l) === 'guests' ? '🔔 Guest' : '💬'} ${waName(l)}: ${(message.text || 'sent a ' + (message.media_type || 'message')).slice(0, 60)}`, 'success');
     }
   }
   waRenderSoon();

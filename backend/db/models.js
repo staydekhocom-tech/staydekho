@@ -328,9 +328,13 @@ const staffIssueSchema = new Schema({
   status:      { type: String, default: 'open', enum: ['open', 'resolved'] },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
-// ── 25. WhatsAppLead — har unique WhatsApp contact (Interakt ya Meta, dono) ──
+// ── 25. WhatsAppLead — one chat per (contact, business number) ──
+// 'leads' = sales number (Interakt today), 'guests' = booking/notification
+// number (Meta). The 24h window is per business number, so a guest writing to
+// both gets two separate chats.
 const whatsappLeadSchema = new Schema({
-  phone:          { type: String, required: true, unique: true },  // digits only, jaise 919876543210
+  phone:          { type: String, required: true },  // digits only, jaise 919876543210
+  line:           { type: String, default: 'leads', enum: ['leads', 'guests'] },
   name:           { type: String, default: '' },
   last_message:   { type: String, default: '' },
   last_direction: { type: String, default: 'inbound', enum: ['inbound', 'outbound'] },
@@ -372,6 +376,7 @@ const whatsappLeadSchema = new Schema({
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
   business_phone_id: { type: String, default: '' },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+whatsappLeadSchema.index({ phone: 1, line: 1 }, { unique: true });
 
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
