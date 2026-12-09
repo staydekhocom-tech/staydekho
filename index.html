@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <!-- Meta Pixel Code -->
-  <script>
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+<script>
   !function(f,b,e,v,n,t,s)
   {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
   n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -2054,7 +2055,7 @@
 
 <!-- ── SCRIPTS ────────────────────────────────────────────── -->
 <script src="js/config.js?v=20260922"></script>
-<script src="js/api.js?v=20260922" onerror="void(0)"></script>
+<script src="js/api.js?v=20261209s" onerror="void(0)"></script>
 <script src="js/components.js?v=20261131" onerror="void(0)"></script><script>
   /* ── Footer social links from config ── */
   (function wireFooterSocial() {
@@ -2374,20 +2375,20 @@
     if (fromDb.length) {
       html += `<div class="suggest-section">Our Properties</div>`;
       html += fromDb.map(item => `
-        <div class="suggest-item" data-val="${item.name.replace(/"/g,'&quot;')}" onmousedown="selectHeroSugg(this.dataset.val)">
+        <div class="suggest-item" data-val="${esc(item.name)}" onmousedown="selectHeroSugg(this.dataset.val)">
           <span class="si-icon">${item.icon}</span>
           <div style="flex:1;min-width:0">
-            <div class="si-name">${item.name}${item.badge ? `<span class="si-badge">${item.badge}</span>` : ''}</div>
-            <div class="si-sub">${item.sub}</div>
+            <div class="si-name">${esc(item.name)}${item.badge ? `<span class="si-badge">${esc(item.badge)}</span>` : ''}</div>
+            <div class="si-sub">${esc(item.sub)}</div>
           </div>
         </div>`).join('');
     }
     if (fromPop.length) {
       html += `<div class="suggest-section" style="margin-top:${fromDb.length ? '4px' : '0'}">Popular Destinations</div>`;
       html += fromPop.map(item => `
-        <div class="suggest-item" data-val="${item.name}" onmousedown="selectHeroSugg(this.dataset.val)">
+        <div class="suggest-item" data-val="${esc(item.name)}" onmousedown="selectHeroSugg(this.dataset.val)">
           <span class="si-icon">${item.icon}</span>
-          <div><div class="si-name">${item.name}</div><div class="si-sub">${item.sub}</div></div>
+          <div><div class="si-name">${esc(item.name)}</div><div class="si-sub">${esc(item.sub)}</div></div>
         </div>`).join('');
     }
     drop.innerHTML = html;
@@ -2468,12 +2469,12 @@
     const renderCards = (props) => props.map(p => `
       <a href="property.html?id=${p.id}" class="property-card">
         <div class="card-img-wrap">
-          <img src="${cldUrl(p.main_image, 800)}" alt="${p.title}" loading="lazy"/>
+          <img src="${cldUrl(p.main_image, 800)}" alt="${esc(p.title)}" loading="lazy"/>
           ${p.badge ? `<span class="card-badge">${p.badge}</span>` : ''}
         </div>
         <div class="card-body">
-          <div class="card-location">${PIN} ${p.location}</div>
-          <div class="card-title">${p.title}</div>
+          <div class="card-location">${PIN} ${esc(p.location)}</div>
+          <div class="card-title">${esc(p.title)}</div>
           <div class="card-meta">
             <span>${BED} ${p.beds} Beds</span>
             <span>${BATH} ${p.baths} Baths</span>
@@ -2584,7 +2585,7 @@
             </div>
             <div class="rev-content">
               <div class="rev-stars">${STAR.repeat(r.rating || 5)}</div>
-              <div class="rev-quote">"${r.text || r.review || ''}"</div>
+              <div class="rev-quote">"${esc(r.text || r.review || '')}"</div>
               <div class="rev-author">
                 <div class="rev-author-dp">${initial}</div>
                 <div class="rev-author-info">
@@ -2620,7 +2621,7 @@
         <div class="reel-card" data-idx="${i}" onclick="reelClick(this)">
           ${vid
             ? `<video src="${vid}" poster="${cldUrl(post, 800)}" playsinline loop preload="none" style="width:100%;height:100%;object-fit:cover;display:block"></video>`
-            : `<img class="reel-poster" src="${cldUrl(post, 800)}" alt="${r.name}" loading="lazy">`}
+            : `<img class="reel-poster" src="${cldUrl(post, 800)}" alt="${esc(r.name)}" loading="lazy">`}
           <div class="reel-gradient"></div>
           <div class="reel-stay-tag">${r.stay}</div>
           <div class="reel-play-btn">${PLAY}</div>
@@ -2628,8 +2629,8 @@
           <div class="reel-bottom">
             <div class="reel-stars-row">${GOLD.repeat(r.stars || 5)}</div>
             ${r.quote ? `<div class="reel-review-quote">${r.quote}</div>` : ''}
-            <div class="reel-guest-name">${r.name}</div>
-            <div class="reel-guest-loc">${r.location}</div>
+            <div class="reel-guest-name">${esc(r.name)}</div>
+            <div class="reel-guest-loc">${esc(r.location)}</div>
           </div>
         </div>`;
       }).join('');

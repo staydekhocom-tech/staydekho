@@ -1659,8 +1659,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261209c"></script>
-<script src="js/wa-inbox.js?v=20261209c" defer></script>
+<script src="js/api.js?v=20261209s"></script>
+<script src="js/wa-inbox.js?v=20261209s" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1874,12 +1874,12 @@ async function initAdmin() {
     
     const propSelect = document.getElementById('adv-cal-property');
     if(propSelect) {
-      propSelect.innerHTML = properties.map(p => `<option value="${p.name}">🏡 ${p.name}</option>`).join('');
+      propSelect.innerHTML = properties.map(p => `<option value="${esc(p.name)}">🏡 ${esc(p.name)}</option>`).join('');
       if(properties.length > 0) selectedProp = properties[0].name;
     }
 
     const miniCalFilter = document.getElementById('mini-cal-filter');
-    if(miniCalFilter) miniCalFilter.innerHTML = '<option value="all">All Properties</option>' + properties.map(p => `<option value="${p.name}">${p.name}</option>`).join('');
+    if(miniCalFilter) miniCalFilter.innerHTML = '<option value="all">All Properties</option>' + properties.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
     renderMiniCal();
 
   } catch (err) { console.error("Admin init error:", err); }
@@ -1909,9 +1909,9 @@ function renderDashArrivals() {
   const detailHtml = rows => {
     if (!rows.length) return '<span style="color:var(--gray-400)">No arrivals</span>';
     return rows.slice(0, 4).map(b => {
-      const tip = `${b.guest}${b.guest_phone ? ' · 📞 ' + b.guest_phone : ''} · ${b.nights || 1} night${(b.nights||1)>1?'s':''} · Check-out ${fmtD(b.checkout)}`;
+      const tip = `${esc(b.guest)}${b.guest_phone ? ' · 📞 ' + esc(b.guest_phone) : ''} · ${b.nights || 1} night${(b.nights||1)>1?'s':''} · Check-out ${fmtD(b.checkout)}`;
       return `<div title="${tip.replace(/"/g,'&quot;')}" style="line-height:1.5;margin-top:2px">
-        <span style="color:#15803d;font-weight:600">${b.guest}</span>
+        <span style="color:#15803d;font-weight:600">${esc(b.guest)}</span>
         <span style="color:var(--gray-400)"> · ${b.property || '—'}</span>
       </div>`;
     }).join('') + (rows.length > 4 ? `<div style="color:var(--gray-400);font-size:.8em">+${rows.length - 4} more</div>` : '');
@@ -1941,7 +1941,7 @@ function openArrivalsModal(which) {
       const bal = b.balance_paid ? '<span style="color:#15803d;font-weight:600">✓ Fully Paid</span>'
         : `<span style="color:#dc2626;font-weight:600">Balance ₹${Number(b.balance_amount||0).toLocaleString('en-IN')}</span>`;
       const wa = b.guest_phone ? `<a href="https://wa.me/91${String(b.guest_phone).replace(/\D/g,'').slice(-10)}" target="_blank" style="color:#16a34a;text-decoration:none;font-weight:600">💬 WhatsApp</a>` : '';
-      const call = b.guest_phone ? `<a href="tel:+91${String(b.guest_phone).replace(/\D/g,'').slice(-10)}" style="color:#1d4ed8;text-decoration:none;font-weight:600">📞 ${b.guest_phone}</a>` : '<span style="color:var(--gray-400)">No phone</span>';
+      const call = b.guest_phone ? `<a href="tel:+91${String(b.guest_phone).replace(/\D/g,'').slice(-10)}" style="color:#1d4ed8;text-decoration:none;font-weight:600">📞 ${esc(b.guest_phone)}</a>` : '<span style="color:var(--gray-400)">No phone</span>';
       return `<div style="border:1px solid #eee;border-radius:10px;padding:14px 16px;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
           <div style="font-weight:700;font-size:15px">${b.guest || '—'}</div>
@@ -1967,7 +1967,7 @@ function renderRecentBookings(list) {
   if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray-400);padding:20px">No bookings yet</td></tr>'; return; }
   tbody.innerHTML = rows.map(b => {
     const st = b.status || 'pending'; const checkinFmt = b.checkin ? new Date(b.checkin).toLocaleDateString('en-IN', {day:'numeric', month:'short'}) : '—';
-    return `<tr><td><b>${b.guest_name || b.user_name || b.guest || '—'}</b></td><td>${b.property_name || b.property || '—'}</td><td>${checkinFmt}</td><td>₹${Number(b.amount || 0).toLocaleString('en-IN')}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase() + st.slice(1)}</span></td></tr>`;
+    return `<tr><td><b>${esc(b.guest_name || b.user_name || b.guest || '—')}</b></td><td>${esc(b.property_name || b.property || '—')}</td><td>${checkinFmt}</td><td>₹${Number(b.amount || 0).toLocaleString('en-IN')}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase() + st.slice(1)}</span></td></tr>`;
   }).join('');
 }
 
@@ -2173,7 +2173,7 @@ function openCalBookingPopup(dateStr) {
   document.getElementById('cal-booking-body').innerHTML = bks.map(b => `
     <div style="border:1px solid var(--gray-100);border-radius:10px;padding:14px;margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <strong style="font-size:15px">${b.guest}</strong>
+        <strong style="font-size:15px">${esc(b.guest)}</strong>
         <span class="badge b-${b.status}">${(b.status||'').replace('_',' ')}</span>
       </div>
       <div style="font-size:13px;color:var(--gray-600);line-height:1.9">
@@ -2275,9 +2275,9 @@ function renderReviews() {
   const tbody = document.getElementById('reviews-tbody');
   if (!reviews.length) { tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--gray-400);padding:32px">No reviews yet</td></tr>`; return; }
   tbody.innerHTML = reviews.map(r => {
-    const _init = `<div style="width:32px;height:32px;border-radius:50%;background:var(--red-light);color:var(--red);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;flex-shrink:0;">${r.guest.charAt(0).toUpperCase()}</div>`;
-    let avatar = r.image_url ? `<img src="${r.image_url}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','${_init.replace(/'/g,'"')}')">` : _init;
-    return `<tr><td><div style="display:flex;align-items:center;gap:10px">${avatar}<b>${r.guest}</b></div></td><td>${r.property}</td><td><span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</span></td><td style="max-width:250px;color:var(--gray-600);font-size:13px">${r.text}</td><td style="color:var(--gray-400);white-space:nowrap">${r.date}</td><td><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="openEditReviewModal('${r.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteReview('${r.id}')">🗑</button></div></td></tr>`;
+    const _init = `<div style="width:32px;height:32px;border-radius:50%;background:var(--red-light);color:var(--red);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;flex-shrink:0;">${esc(r.guest.charAt(0).toUpperCase())}</div>`;
+    let avatar = r.image_url ? `<img src="${esc(r.image_url)}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','${_init.replace(/'/g,'"')}')">` : _init;
+    return `<tr><td><div style="display:flex;align-items:center;gap:10px">${avatar}<b>${esc(r.guest)}</b></div></td><td>${esc(r.property)}</td><td><span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</span></td><td style="max-width:250px;color:var(--gray-600);font-size:13px">${esc(r.text)}</td><td style="color:var(--gray-400);white-space:nowrap">${r.date}</td><td><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="openEditReviewModal('${r.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteReview('${r.id}')">🗑</button></div></td></tr>`;
   }).join('');
 }
 
@@ -2309,7 +2309,7 @@ async function openAddReviewModal() {
   } catch(e) { /* ignore */ }
 
   propSelect.innerHTML = properties.length
-    ? '<option value="">Select Property...</option>' + properties.map(p => `<option value="${p.id}">${p.name}</option>`).join('')
+    ? '<option value="">Select Property...</option>' + properties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
     : '<option value="">No properties found — add one first</option>';
 }
 
@@ -2341,7 +2341,7 @@ async function openEditReviewModal(id) {
   } catch(e) { /* ignore */ }
 
   propSelect.innerHTML = properties.length
-    ? properties.map(p => `<option value="${p.id}" ${p.name === r.property ? 'selected' : ''}>${p.name}</option>`).join('')
+    ? properties.map(p => `<option value="${p.id}" ${p.name === r.property ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
     : '<option value="">No properties</option>';
 }
 
@@ -2520,7 +2520,7 @@ async function handleMultiUpload(input, modalKey) {
   } catch (err) {
     modalImages[modalKey].splice(start, toUpload.length);
     renderThumbGrid(modalKey);
-    setStatus(modalKey, `❌ Upload failed: ${err.message}`);
+    setStatus(modalKey, `❌ Upload failed: ${esc(err.message)}`);
   }
 }
 
@@ -2632,9 +2632,9 @@ async function loadOpsProps() {
   try {
     if (!properties.length) { const d = await api.listProperties().catch(()=>({properties:[]})); properties = d.properties || []; }
     opsProperties = properties;
-    const opts = '<option value="">All Properties</option>' + opsProperties.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    const opts = '<option value="">All Properties</option>' + opsProperties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
     document.getElementById('ops-prop-filter').innerHTML = opts;
-    const modalOpts = opsProperties.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    const modalOpts = opsProperties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
     document.getElementById('ob-property').innerHTML = modalOpts;
     document.getElementById('ct-property').innerHTML = modalOpts;
     document.getElementById('ex-property').innerHTML = '<option value="">— General —</option>' + modalOpts;
@@ -2990,7 +2990,7 @@ function renderBookingsLog() {
     const ownerBtn = `<button class="btn btn-outline btn-sm" style="color:#1d4ed8;border-color:#bfdbfe" onclick="openInvoiceBlank('${bid}','owner')">🏠 Owner</button>`;
     return `
     <tr>
-      <td><strong>${b.guest_name}</strong></td>
+      <td><strong>${esc(b.guest_name)}</strong></td>
       <td>${b.property_name || '—'}</td>
       <td>${fmtDate(b.checkin)}</td>
       <td>${fmtDate(b.checkout)}</td>
@@ -3302,7 +3302,7 @@ function renderCleaningTasks() {
       <td>${t.checkout_today ? 'Yes' : 'No'}</td>
       <td><span class="badge">${t.status}</span></td>
       <td>${t.cleaned_by || '—'}</td>
-      <td>${t.notes || '—'}</td>
+      <td>${esc(t.notes || '—')}</td>
       <td><button class="btn btn-outline btn-sm" onclick="deleteCleaningTaskRow('${t._id || t.id}')">Delete</button></td>
     </tr>`;
   }).join('');
@@ -3449,7 +3449,7 @@ async function loadToday() {
     const { date, checkins, checkouts } = await api.adminToday();
     document.getElementById('today-date').textContent = date;
     document.getElementById('today-checkins-count').textContent = checkins.length; document.getElementById('today-checkouts-count').textContent = checkouts.length;
-    const row = (b) => `<tr><td><strong>${b.guest_name || '—'}</strong></td><td>${b.guest_phone || '—'}</td><td>${b.property_name} <span style="color:var(--gray-400)">· ${b.property_location || ''}</span></td><td>${b.guests}</td><td><span class="badge b-${b.status}">${b.status}</span></td></tr>`;
+    const row = (b) => `<tr><td><strong>${esc(b.guest_name || '—')}</strong></td><td>${esc(b.guest_phone || '—')}</td><td>${esc(b.property_name)} <span style="color:var(--gray-400)">· ${esc(b.property_location || '')}</span></td><td>${b.guests}</td><td><span class="badge b-${b.status}">${b.status}</span></td></tr>`;
     document.getElementById('today-checkins-tbody').innerHTML  = checkins.length ? checkins.map(row).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No check-ins today</td></tr>`;
     document.getElementById('today-checkouts-tbody').innerHTML = checkouts.length ? checkouts.map(row).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No check-outs today</td></tr>`;
   } catch (e) { console.log(e); }
@@ -3580,7 +3580,7 @@ async function loadIcalPage() {
         html.push(`
           <div style="border-bottom:1px solid var(--gray-100);padding-bottom:14px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <strong>${p.name}</strong>
+              <strong>${esc(p.name)}</strong>
               <a class="btn btn-outline btn-sm" href="${data.export_url}" target="_blank">Copy export URL</a>
             </div>
             <code style="display:block;background:var(--gray-50);padding:8px;border-radius:6px;font-size:11px;word-break:break-all;margin-bottom:8px">${data.export_url}</code>
@@ -3595,7 +3595,7 @@ async function loadIcalPage() {
               <input class="form-ctrl" placeholder="https://www.airbnb.com/calendar/ical/…ics" id="ical-url-${p.id}"/>
               <input class="form-ctrl" placeholder="Label e.g. Airbnb" style="max-width:140px" id="ical-label-${p.id}"/>
               <button class="btn btn-primary btn-sm" onclick="addIcalSource('${p.id}')">+ Add</button>
-              <button class="btn btn-sm" style="background:#fff3cd;color:#856404;border:1px solid #ffc107" onclick="clearIcalBlocks('${p.id}', '${p.name}')">🧹 Clear blocks</button>
+              <button class="btn btn-sm" style="background:#fff3cd;color:#856404;border:1px solid #ffc107" onclick="clearIcalBlocks('${p.id}', '${esc(p.name)}')">🧹 Clear blocks</button>
             </div>
           </div>`);
       } catch (e) { /* skip property on error */ }
@@ -3632,7 +3632,7 @@ async function loadGuides() {
   try {
     const { guides } = await api.listGuides();
     const tbody = document.getElementById('guides-tbody');
-    tbody.innerHTML = guides.length ? guides.map(g => `<tr><td>${g.city}</td><td>${g.title}</td><td><code>${g.slug}</code></td><td><span class="badge b-active">published</span></td><td><button class="btn-icon" onclick="editGuide(${g.id})">✏️</button><button class="btn-icon" onclick="deleteGuide(${g.id})">🗑️</button></td></tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No guides yet — add the first one</td></tr>`;
+    tbody.innerHTML = guides.length ? guides.map(g => `<tr><td>${g.city}</td><td>${esc(g.title)}</td><td><code>${g.slug}</code></td><td><span class="badge b-active">published</span></td><td><button class="btn-icon" onclick="editGuide(${g.id})">✏️</button><button class="btn-icon" onclick="deleteGuide(${g.id})">🗑️</button></td></tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No guides yet — add the first one</td></tr>`;
   } catch (e) { console.log(e); }
 }
 async function newGuide() { const city = prompt('City'); if(!city) return; const title = prompt('Title'); if(!title) return; const summary = prompt('Summary')||''; const body = prompt('Body')||''; try { await api.createGuide({city, title, summary, body}); loadGuides(); } catch(e) { alert(e.message); } }
@@ -3644,7 +3644,7 @@ async function loadAddons() {
   try {
     const { requests } = await api.listAddonRequests();
     const tbody = document.getElementById('addons-tbody');
-    tbody.innerHTML = requests.length ? requests.map(r => `<tr><td>${r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short' }) : '—'}</td><td>${r.user_name || '—'}</td><td>${r.user_phone || '—'}</td><td>${r.property_name || '—'}</td><td><strong>${r.addon}</strong></td><td style="max-width:240px">${r.note || ''}</td><td><span class="badge b-${r.status}">${r.status}</span></td><td><button class="btn-icon" title="Approve" onclick="setAddonStatus('${r.id}','approved')">✓</button><button class="btn-icon" title="Fulfilled" onclick="setAddonStatus('${r.id}','fulfilled')">✔️</button><button class="btn-icon" title="Reject" onclick="setAddonStatus('${r.id}','rejected')">✕</button></td></tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--gray-400)">No requests yet</td></tr>`;
+    tbody.innerHTML = requests.length ? requests.map(r => `<tr><td>${r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short' }) : '—'}</td><td>${esc(r.user_name || '—')}</td><td>${esc(r.user_phone || '—')}</td><td>${r.property_name || '—'}</td><td><strong>${esc(r.addon)}</strong></td><td style="max-width:240px">${esc(r.note || '')}</td><td><span class="badge b-${r.status}">${r.status}</span></td><td><button class="btn-icon" title="Approve" onclick="setAddonStatus('${r.id}','approved')">✓</button><button class="btn-icon" title="Fulfilled" onclick="setAddonStatus('${r.id}','fulfilled')">✔️</button><button class="btn-icon" title="Reject" onclick="setAddonStatus('${r.id}','rejected')">✕</button></td></tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--gray-400)">No requests yet</td></tr>`;
   } catch (e) { console.log(e); }
 }
 async function setAddonStatus(id, status) { try { await api.setAddonStatus(id, status); loadAddons(); } catch (e) { alert(e.message); } }
@@ -3788,7 +3788,7 @@ async function openPropDash(id) {
         acts.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice (Advance)">📋 Proforma</button>`);
         if (b.balance_paid || b.status === 'checked_out') acts.push(`<button class="btn btn-sm" style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','final')" title="Final Tax Invoice">🧾 Final Invoice</button>`);
         return `<tr>
-          <td><b>${b.guest}</b></td>
+          <td><b>${esc(b.guest)}</b></td>
           <td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td>
           <td>${b.guests}</td>
           <td><b>₹${Number(b.amount||0).toLocaleString('en-IN')}</b></td>
@@ -3804,10 +3804,10 @@ async function openPropDash(id) {
     ? propReviews.map(r => `
         <div style="border-bottom:1px solid var(--gray-100);padding:10px 0;font-size:13px">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong>${r.guest}</strong>
+            <strong>${esc(r.guest)}</strong>
             <span style="color:#f59e0b;font-size:13px">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)}</span>
           </div>
-          <div style="color:var(--gray-500);margin-top:3px;font-size:12.5px">${r.text || ''}</div>
+          <div style="color:var(--gray-500);margin-top:3px;font-size:12.5px">${esc(r.text || '')}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
             <span style="font-size:11px;color:var(--gray-400)">${r.date}</span>
             <button class="btn-icon" onclick="deleteReview('${r.id}')">🗑</button>
@@ -3862,7 +3862,7 @@ function filterBookings(q) { bookingSearchQ = (q || '').trim(); applyBookingFilt
 function filterByStatus(s) { bookingStatusQ = s || ''; applyBookingFilters(); }
 function filterUsers(q) { renderUsers(users.filter(u => (u.name || '').toLowerCase().includes(q.toLowerCase()) || (u.email || '').toLowerCase().includes(q.toLowerCase()))); }
 
-function renderProps(list) { document.getElementById('prop-grid').innerHTML = list.map(p => { const imgs = p.images && p.images.length ? p.images : (p.img ? [p.img] : []); const cover = imgs[0] || 'https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'; const count = imgs.length; const thumbs = imgs.slice(1, 4).map(src => `<img src="${src}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:2px solid #fff" onerror="this.style.display='none'"/>`).join(''); return `<div class="prop-card"><div style="position:relative"><img class="prop-img" src="${cover}" alt="${p.name}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'"/>${count > 1 ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:100px">📷 ${count} photos</span>` : ''}</div><div class="prop-body"><div class="prop-name">${p.name}</div><div class="prop-loc">📍 ${p.location}</div>${count > 1 ? `<div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">${thumbs}${count>4?`<span style="font-size:11px;color:var(--gray-400);margin-left:2px">+${count-4} more</span>`:''}` + `</div>` : ''}<div class="prop-meta"><div><div class="prop-price">₹${p.price.toLocaleString('en-IN')}<span style="font-weight:400;color:var(--gray-400);font-size:12px">/night</span></div><div class="prop-info">👤 ${p.guests} guests · 🛏 ${p.beds} beds</div></div><span class="badge ${p.status==='Active'?'b-active':'b-inactive'}">${p.status}</span></div><div class="prop-actions"><button class="btn btn-primary btn-sm" style="flex:1" onclick="openPropDash('${p.id}')">📊 Details</button><button class="btn btn-outline btn-sm" style="flex:1" onclick="editProp('${p.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteProp('${p.id}')">🗑</button></div></div></div>`; }).join(''); }
+function renderProps(list) { document.getElementById('prop-grid').innerHTML = list.map(p => { const imgs = p.images && p.images.length ? p.images : (p.img ? [p.img] : []); const cover = imgs[0] || 'https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'; const count = imgs.length; const thumbs = imgs.slice(1, 4).map(src => `<img src="${src}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:2px solid #fff" onerror="this.style.display='none'"/>`).join(''); return `<div class="prop-card"><div style="position:relative"><img class="prop-img" src="${cover}" alt="${esc(p.name)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'"/>${count > 1 ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:100px">📷 ${count} photos</span>` : ''}</div><div class="prop-body"><div class="prop-name">${esc(p.name)}</div><div class="prop-loc">📍 ${esc(p.location)}</div>${count > 1 ? `<div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">${thumbs}${count>4?`<span style="font-size:11px;color:var(--gray-400);margin-left:2px">+${count-4} more</span>`:''}` + `</div>` : ''}<div class="prop-meta"><div><div class="prop-price">₹${p.price.toLocaleString('en-IN')}<span style="font-weight:400;color:var(--gray-400);font-size:12px">/night</span></div><div class="prop-info">👤 ${p.guests} guests · 🛏 ${p.beds} beds</div></div><span class="badge ${p.status==='Active'?'b-active':'b-inactive'}">${p.status}</span></div><div class="prop-actions"><button class="btn btn-primary btn-sm" style="flex:1" onclick="openPropDash('${p.id}')">📊 Details</button><button class="btn btn-outline btn-sm" style="flex:1" onclick="editProp('${p.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteProp('${p.id}')">🗑</button></div></div></div>`; }).join(''); }
 function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); document.getElementById('bookings-tbody').innerHTML = rows.map(b => { const st = b.status || 'pending'; const actions = []; if (st === 'pending') actions.push(`<button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:none;padding:4px 8px" onclick="confirmBookingWithCheck('${b.id}',${!!b.razorpay_payment_id})">✓ Confirm</button>`); if (st !== 'cancelled') actions.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled')">✕</button>`); actions.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice">📋 Proforma</button>`);
   actions.push(`<button class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','owner')" title="Owner Payout Statement">🏠 Owner</button>`);
   actions.push(b.guest_id_count
@@ -3884,7 +3884,7 @@ function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); docu
   const payBadge = b.razorpay_payment_id
     ? `<div style="font-size:10px;color:#16a34a;font-weight:600;margin-top:3px">✓ Online Paid</div>`
     : (st === 'pending' ? `<div style="font-size:10px;color:#854d0e;font-weight:600;margin-top:3px">⚠ Unpaid</div>` : '');
-  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${b.guest}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join(''); }
+  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${esc(b.guest)}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join(''); }
 
 async function openGuestIds(id) {
   const body = document.getElementById('gids-body');
@@ -3904,7 +3904,7 @@ async function openGuestIds(id) {
       </a>`;
     }).join('');
   } catch (e) {
-    body.innerHTML = `<div style="color:#b91c1c;font-size:13px">Could not load IDs: ${e.message}</div>`;
+    body.innerHTML = `<div style="color:#b91c1c;font-size:13px">Could not load IDs: ${esc(e.message)}</div>`;
   }
 }
 
@@ -3930,7 +3930,7 @@ async function markBalancePaid(bookingId) {
 const TEAM_PERM_LABELS = { bookings: 'Bookings', properties: 'Properties', operations: 'Operations (cleaning)', reviews: 'Reviews', reels: 'Guest Reels', whatsapp: 'Leads Inbox', wa_guests: 'Guest Messages' };
 function renderUsers(list) {
   usersList = list;
-  document.getElementById('users-tbody').innerHTML = list.map(u => `<tr><td style="color:var(--gray-400);font-size:11.5px">#${u.id}</td><td><b>${u.name}</b></td><td>${u.email}</td><td>${u.phone || '—'}</td><td>${u.bookings || 0} bookings</td><td style="color:var(--gray-400)">${u.joined}</td><td><a class="btn btn-outline btn-sm" href="mailto:${u.email}">Email</a></td></tr>`).join('');
+  document.getElementById('users-tbody').innerHTML = list.map(u => `<tr><td style="color:var(--gray-400);font-size:11.5px">#${u.id}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td>${esc(u.phone || '—')}</td><td>${u.bookings || 0} bookings</td><td style="color:var(--gray-400)">${u.joined}</td><td><a class="btn btn-outline btn-sm" href="mailto:${esc(u.email)}">Email</a></td></tr>`).join('');
 }
 
 let usersList = [];
@@ -3942,15 +3942,15 @@ async function loadTeamAccessTab() {
     usersList = users; // keep in sync so openTeamAccessModal (called from here) can look users up
     renderTeamAccessTable(users.filter(u => u.role === 'team' || u.role === 'admin'));
   } catch (e) {
-    document.getElementById('team-access-tbody').innerHTML = `<tr><td colspan="4" style="text-align:center;color:#dc2626">Load nahi hua: ${e.message}</td></tr>`;
+    document.getElementById('team-access-tbody').innerHTML = `<tr><td colspan="4" style="text-align:center;color:#dc2626">Load nahi hua: ${esc(e.message)}</td></tr>`;
   }
 }
 function renderTeamAccessTable(list) {
   const tbody = document.getElementById('team-access-tbody');
   if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--gray-400)">Koi team member nahi hai abhi</td></tr>'; return; }
   tbody.innerHTML = list.map(u => `<tr>
-      <td><b>${u.name}</b></td>
-      <td>${u.email}</td>
+      <td><b>${esc(u.name)}</b></td>
+      <td>${esc(u.email)}</td>
       <td>${
         u.role === 'admin' ? '<span class="badge b-confirmed" style="font-size:10px">Full Admin</span>'
         : (u.permissions || []).length ? (u.permissions||[]).map(p=>TEAM_PERM_LABELS[p]||p).join(', ')
@@ -4012,7 +4012,7 @@ async function submitAddTeamMember() {
     await loadTeamAccessTab();
   } catch (e) { alert(e.message); }
 }
-function renderReels() { const STAR = `<svg width="11" height="11" viewBox="0 0 24 24" fill="#FFD700"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`; const grid = document.getElementById('reels-admin-grid'); const empty = document.getElementById('reels-empty-msg'); if (!grid) return; if (!reels.length) { grid.innerHTML = ''; if (empty) empty.style.display = 'block'; return; } if (empty) empty.style.display = 'none'; grid.innerHTML = reels.map(r => `<div style="border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.1);position:relative"><div style="position:relative;aspect-ratio:9/16;background:#1a0a0a;overflow:hidden">${r.poster_url ? `<img src="${r.poster_url}" alt="${r.name}" style="width:100%;height:100%;object-fit:cover;display:block"/>` : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,.3);font-size:2rem">🎬</div>`}<span style="position:absolute;top:8px;right:8px;padding:3px 8px;border-radius:20px;font-size:.6rem;font-weight:700; background:${r.active ? 'rgba(34,197,94,.9)' : 'rgba(239,68,68,.9)'};color:#fff">${r.active ? 'Active' : 'Hidden'}</span>${r.video_url ? `<span style="position:absolute;top:8px;left:8px;background:rgba(139,23,23,.85);color:#fff;font-size:.58rem;font-weight:700;padding:3px 8px;border-radius:20px">🎬 Video</span>` : ''}</div><div style="padding:12px"><div style="font-size:.7rem;color:var(--gray-400);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">${r.stay}</div><div style="font-weight:700;font-size:.85rem;margin-bottom:2px">${r.name}</div><div style="font-size:.72rem;color:var(--gray-400);margin-bottom:6px">${r.location || '—'}</div><div style="display:flex;gap:2px;margin-bottom:6px">${STAR.repeat(r.stars || 5)}</div>${r.quote ? `<div style="font-size:.68rem;color:var(--gray-500);line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">"${r.quote}"</div>` : ''}<div style="display:flex;gap:6px"><button onclick="openEditReel('${r.id}')" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;font-size:.72rem;font-weight:600;cursor:pointer">✏️ Edit</button><button onclick="toggleReelActive('${r.id}', ${r.active ? 0 : 1})" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;font-size:.72rem;font-weight:600;cursor:pointer">${r.active ? '🙈 Hide' : '👁 Show'}</button><button onclick="deleteReel('${r.id}')" style="padding:5px 8px;border-radius:6px;border:1px solid #fee2e2;background:#fff;color:#dc2626;font-size:.72rem;cursor:pointer">🗑</button></div></div></div>`).join(''); }
+function renderReels() { const STAR = `<svg width="11" height="11" viewBox="0 0 24 24" fill="#FFD700"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`; const grid = document.getElementById('reels-admin-grid'); const empty = document.getElementById('reels-empty-msg'); if (!grid) return; if (!reels.length) { grid.innerHTML = ''; if (empty) empty.style.display = 'block'; return; } if (empty) empty.style.display = 'none'; grid.innerHTML = reels.map(r => `<div style="border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.1);position:relative"><div style="position:relative;aspect-ratio:9/16;background:#1a0a0a;overflow:hidden">${r.poster_url ? `<img src="${r.poster_url}" alt="${esc(r.name)}" style="width:100%;height:100%;object-fit:cover;display:block"/>` : `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,.3);font-size:2rem">🎬</div>`}<span style="position:absolute;top:8px;right:8px;padding:3px 8px;border-radius:20px;font-size:.6rem;font-weight:700; background:${r.active ? 'rgba(34,197,94,.9)' : 'rgba(239,68,68,.9)'};color:#fff">${r.active ? 'Active' : 'Hidden'}</span>${r.video_url ? `<span style="position:absolute;top:8px;left:8px;background:rgba(139,23,23,.85);color:#fff;font-size:.58rem;font-weight:700;padding:3px 8px;border-radius:20px">🎬 Video</span>` : ''}</div><div style="padding:12px"><div style="font-size:.7rem;color:var(--gray-400);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">${r.stay}</div><div style="font-weight:700;font-size:.85rem;margin-bottom:2px">${esc(r.name)}</div><div style="font-size:.72rem;color:var(--gray-400);margin-bottom:6px">${esc(r.location || '—')}</div><div style="display:flex;gap:2px;margin-bottom:6px">${STAR.repeat(r.stars || 5)}</div>${r.quote ? `<div style="font-size:.68rem;color:var(--gray-500);line-height:1.4;margin-bottom:8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">"${r.quote}"</div>` : ''}<div style="display:flex;gap:6px"><button onclick="openEditReel('${r.id}')" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;font-size:.72rem;font-weight:600;cursor:pointer">✏️ Edit</button><button onclick="toggleReelActive('${r.id}', ${r.active ? 0 : 1})" style="flex:1;padding:5px;border-radius:6px;border:1px solid var(--gray-200);background:#fff;font-size:.72rem;font-weight:600;cursor:pointer">${r.active ? '🙈 Hide' : '👁 Show'}</button><button onclick="deleteReel('${r.id}')" style="padding:5px 8px;border-radius:6px;border:1px solid #fee2e2;background:#fff;color:#dc2626;font-size:.72rem;cursor:pointer">🗑</button></div></div></div>`).join(''); }
 function renderChartFromData(monthlyRevenue) { const data = [...(monthlyRevenue||[])].reverse().slice(0, 6).map(m => ({ l: m.month ? new Date(m.month + '-01').toLocaleDateString('en-IN', { month:'short' }) : '?', v: Math.round((m.revenue || 0) / 100000 * 10) / 10, })); const max = Math.max(...data.map(d => d.v), 1); document.getElementById('rev-chart').innerHTML = data.map(d => `<div class="bar-col"><div style="font-size:10px;color:var(--gray-600);font-weight:600;margin-bottom:4px">${d.v > 0 ? '₹'+d.v+'L' : ''}</div><div class="bar" style="height:${Math.round((d.v/max)*85)||4}px" title="₹${d.v}L"></div><div class="bar-lbl">${d.l}</div></div>`).join(''); }
 
 function renderPropertyRevenue(rows) {
@@ -4060,7 +4060,7 @@ async function openInvoiceBlank(bookingId, type) {
 
 function openAddBookingModal() {
   const sel = document.getElementById('ab-property');
-  sel.innerHTML = properties.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  sel.innerHTML = properties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   document.getElementById('ab-form').reset();
   // restore defaults after reset
   document.getElementById('ab-guests').value = 2;
@@ -4217,8 +4217,8 @@ async function loadStaffList() {
     const roleLabel = { caretaker: 'Caretaker', manager: 'Manager', cleaner: 'Cleaner' };
     tbody.innerHTML = staffList.map(s => `
       <tr>
-        <td><strong>${s.name}</strong></td>
-        <td>${s.phone}</td>
+        <td><strong>${esc(s.name)}</strong></td>
+        <td>${esc(s.phone)}</td>
         <td><span class="badge" style="background:#dbeafe;color:#1d4ed8">${roleLabel[s.role] || s.role}</span></td>
         <td>${
           (s.property_names && s.property_names.length)
@@ -4234,10 +4234,10 @@ async function loadStaffList() {
           <button class="btn btn-outline btn-sm" onclick="openEditStaffModal('${s.id}')">Edit</button>
           <button class="btn btn-outline btn-sm" onclick="openAddTeamModal('${s.name.replace(/'/g,"\\'")}','${s.phone || ''}')">🔑 Dashboard Access</button>
           ${s.status === 'active'
-            ? `<button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c" onclick="deactivateStaff('${s.id}','${s.name}')">Deactivate</button>`
+            ? `<button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c" onclick="deactivateStaff('${s.id}',${esc(JSON.stringify(String(s.name||'')))})">Deactivate</button>`
             : `<button class="btn btn-sm" style="background:#dcfce7;color:#15803d" onclick="activateStaff('${s.id}')">Activate</button>`
           }
-          <button class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca" onclick="deleteStaff('${s.id}','${s.name}')">Delete</button>
+          <button class="btn btn-sm" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca" onclick="deleteStaff('${s.id}','${esc(s.name)}')">Delete</button>
         </td>
       </tr>`).join('');
   } catch(e) {
@@ -4261,7 +4261,7 @@ async function loadStaffTasks() {
     const typeText  = { cleaning: '#a16207', maintenance: '#1d4ed8', inspection: '#15803d', other: '#4b5563' };
     tbody.innerHTML = tasks.map(t => `
       <tr>
-        <td><strong>${t.title}</strong>${t.guest_name ? `<br/><span style="font-size:11px;color:var(--gray-400)">Guest: ${t.guest_name}</span>` : ''}</td>
+        <td><strong>${esc(t.title)}</strong>${t.guest_name ? `<br/><span style="font-size:11px;color:var(--gray-400)">Guest: ${esc(t.guest_name)}</span>` : ''}</td>
         <td><span class="badge" style="background:${typeColor[t.task_type]||'#f3f4f6'};color:${typeText[t.task_type]||'#4b5563'}">${t.task_type}</span></td>
         <td>${t.property_name || '—'}</td>
         <td>${t.staff_name || '<span style="color:var(--gray-400)">Unassigned</span>'}</td>
@@ -4288,8 +4288,8 @@ async function loadStaffIssues() {
     tbody.innerHTML = issues.map(i => `
       <tr>
         <td>
-          <strong>${i.title}</strong>
-          ${i.description ? `<br/><span style="font-size:11.5px;color:var(--gray-500)">${i.description}</span>` : ''}
+          <strong>${esc(i.title)}</strong>
+          ${i.description ? `<br/><span style="font-size:11.5px;color:var(--gray-500)">${esc(i.description)}</span>` : ''}
         </td>
         <td>${i.property_name || '—'}</td>
         <td>${i.staff_name || '—'}</td>
@@ -4316,7 +4316,7 @@ function onStaffRoleChange(prefix) {
 function populateStaffPropertyDropdowns() {
   // Task modal still uses a regular single-select
   const tkProp = document.getElementById('tk-property');
-  if (tkProp) tkProp.innerHTML = '<option value="">Select property…</option>' + properties.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  if (tkProp) tkProp.innerHTML = '<option value="">Select property…</option>' + properties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
 }
 
 function populateStaffPropertyCheckboxes(containerId, selectedIds = []) {
@@ -4333,7 +4333,7 @@ function populateStaffPropertyCheckboxes(containerId, selectedIds = []) {
         <label style="display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)">
           <input type="checkbox" name="${containerId}-prop" value="${p.id}" ${selSet.has(p.id) ? 'checked' : ''}
             onchange="updateSelectAllState('${containerId}')" style="width:15px;height:15px;cursor:pointer"/>
-          <span>${p.name}</span>
+          <span>${esc(p.name)}</span>
         </label>`).join('')}
   `;
   updateSelectAllState(containerId);
@@ -4360,7 +4360,7 @@ function getSelectedStaffProperties(containerId) {
 function populateTaskStaffDropdown() {
   const el = document.getElementById('tk-staff');
   if (!el) return;
-  el.innerHTML = '<option value="">Unassigned</option>' + staffList.filter(s => s.status === 'active').map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  el.innerHTML = '<option value="">Unassigned</option>' + staffList.filter(s => s.status === 'active').map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
 }
 
 function openAddStaffModal() {
@@ -4518,12 +4518,12 @@ async function loadSalesStats() {
       const total     = active.reduce((sum, b) => sum + (b.total_amount || b.amount || 0), 0);
       const dot       = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.status==='active'?'#16a34a':'#9ca3af'};margin-right:5px"></span>`;
       return `<tr>
-        <td>${dot}<strong>${s.name}</strong></td>
-        <td>${s.phone}</td>
+        <td>${dot}<strong>${esc(s.name)}</strong></td>
+        <td>${esc(s.phone)}</td>
         <td style="font-weight:700;color:#1d4ed8">${active.length}</td>
         <td>${thisMonth.length}</td>
         <td style="font-weight:700">₹${total.toLocaleString('en-IN')}</td>
-        <td><button class="btn btn-outline btn-sm" onclick="showSalesDetail('${s.id}','${s.name}')">View Bookings</button></td>
+        <td><button class="btn btn-outline btn-sm" onclick="showSalesDetail('${s.id}','${esc(s.name)}')">View Bookings</button></td>
       </tr>`;
     }).join('');
   } catch(e) {
@@ -4553,7 +4553,7 @@ async function showSalesDetail(staffId, staffName) {
       const st = b.status || 'pending';
       return `<tr>
         <td style="font-weight:600;color:#6b7280">SD-${String(b.booking_no||0).padStart(4,'0')}</td>
-        <td><strong>${b.guest_name}</strong>${b.guest_phone ? `<br><span style="font-size:11px;color:var(--gray-400)">${b.guest_phone}</span>` : ''}</td>
+        <td><strong>${esc(b.guest_name)}</strong>${b.guest_phone ? `<br><span style="font-size:11px;color:var(--gray-400)">${esc(b.guest_phone)}</span>` : ''}</td>
         <td>${b.property_name || '—'}</td>
         <td>${fmtDate(b.checkin)}</td>
         <td>${fmtDate(b.checkout)}</td>

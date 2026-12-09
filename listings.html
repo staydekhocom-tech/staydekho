@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <!-- Meta Pixel Code -->
-  <script>
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+<script>
   !function(f,b,e,v,n,t,s)
   {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
   n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -510,7 +511,7 @@
 
 
 <script src="js/config.js?v=20260922"></script>
-<script src="js/api.js?v=20260922"></script>
+<script src="js/api.js?v=20261209s"></script>
 <script src="js/components.js?v=20261131"></script>
 <script>
   let currentSort   = 'recommended';
@@ -551,7 +552,7 @@
     return `
       <a href="${bookUrl}" class="property-card">
         <div class="card-img-wrap">
-          <img src="${cldUrl(p.main_image, 800) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}" alt="${p.title}" loading="lazy"
+          <img src="${cldUrl(p.main_image, 800) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}" alt="${esc(p.title)}" loading="lazy"
             onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'"/>
           <button class="card-wishlist ${wished?'active':''}" data-id="${p.id}"
             onclick="event.preventDefault();toggleWish(this,${p.id})">
@@ -560,8 +561,8 @@
           ${p.badge ? `<span class="card-badge">${p.badge}</span>` : ''}
         </div>
         <div class="card-body">
-          <div class="card-location">${PIN_S} ${p.location}</div>
-          <div class="card-title">${p.title}</div>
+          <div class="card-location">${PIN_S} ${esc(p.location)}</div>
+          <div class="card-title">${esc(p.title)}</div>
           <div class="card-meta">
             <span>${BED} ${p.beds} Beds</span>
             <span>${BATH} ${p.baths} Baths</span>
@@ -890,20 +891,20 @@ const sorted = sortProps(list);
     if (from_db.length) {
       html += `<div class="suggest-section">Our Properties</div>`;
       html += from_db.map(item => `
-        <div class="suggest-item" data-val="${item.name.replace(/"/g,'&quot;')}" onmousedown="selectDestSuggestion(this.dataset.val)">
+        <div class="suggest-item" data-val="${esc(item.name)}" onmousedown="selectDestSuggestion(this.dataset.val)">
           <span class="si-icon">${item.icon}</span>
           <div style="flex:1;min-width:0">
-            <div class="si-name">${item.name}${item.badge?`<span class="si-badge">${item.badge}</span>`:''}</div>
-            <div class="si-sub">${item.sub}</div>
+            <div class="si-name">${esc(item.name)}${item.badge?`<span class="si-badge">${esc(item.badge)}</span>`:''}</div>
+            <div class="si-sub">${esc(item.sub)}</div>
           </div>
         </div>`).join('');
     }
     if (popular.length) {
       html += `<div class="suggest-section" style="margin-top:${from_db.length?'4px':'0'}">Popular Destinations</div>`;
       html += popular.map(item => `
-        <div class="suggest-item" data-val="${item.name}" onmousedown="selectDestSuggestion(this.dataset.val)">
+        <div class="suggest-item" data-val="${esc(item.name)}" onmousedown="selectDestSuggestion(this.dataset.val)">
           <span class="si-icon">${item.icon}</span>
-          <div><div class="si-name">${item.name}</div><div class="si-sub">${item.sub}</div></div>
+          <div><div class="si-name">${esc(item.name)}</div><div class="si-sub">${esc(item.sub)}</div></div>
         </div>`).join('');
     }
     drop.innerHTML = html;

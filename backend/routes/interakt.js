@@ -8,7 +8,7 @@
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const { WhatsAppLead, WhatsAppMessage, WAQuickReply, User, Booking } = require('../db/models');
-const { protect, adminOnly, stripBookingMoney } = require('../middleware/auth');
+const { protect, adminOnly, stripBookingMoney, verifyJwt } = require('../middleware/auth');
 const leadScore = require('../services/waLeadScore');
 const waPush = require('../services/waPush');
 const wa = require('../services/waProvider');
@@ -182,12 +182,24 @@ async function backfillOnce() {
 }
 
 // ── Live updates (Server-Sent Events) ────────────────────
-// EventSource can't send headers, so the JWT comes as ?token=.
+// EventSource can't send headers, so the client first swaps its login for a
+// 2-minute, stream-only ticket (POST /stream-ticket) and puts THAT in the URL.
+// The real login token never appears in a URL, log or browser history.
+router.post('/stream-ticket', protect, (req, res) => {
+  const ticket = jwt.sign(
+    { id: req.user.id, tv: req.user.token_version || 0, purpose: 'wa-stream' },
+    process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '2m' }
+  );
+  res.json({ ticket });
+});
+
 router.get('/stream', async (req, res) => {
   let user;
   try {
-    const decoded = jwt.verify(String(req.query.token || ''), process.env.JWT_SECRET);
-    user = await User.findById(decoded.id).select('role permissions').lean();
+    const decoded = verifyJwt(String(req.query.ticket || ''));
+    if (decoded.purpose !== 'wa-stream') throw new Error('not a stream ticket');
+    const u = await User.findById(decoded.id).select('role permissions token_version').lean();
+    if (u && (decoded.tv || 0) === (u.token_version || 0)) user = u;
   } catch { /* fallthrough */ }
   if (!user || !userLines(user).length) return res.sendStatus(401);
 

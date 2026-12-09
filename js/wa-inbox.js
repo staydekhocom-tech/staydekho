@@ -1028,10 +1028,18 @@ function waSetLive(on) {
   if (el) { el.classList.toggle('on', on); el.textContent = on ? 'Live' : '○ Reconnecting…'; }
 }
 
-function waConnect() {
+async function waConnect() {
   if (!window.EventSource) return waStartPolling();
   try { WA.es && WA.es.close(); } catch { /* ignore */ }
-  const es = new EventSource(api.waStreamUrl());
+  let url;
+  try { url = await api.waStreamUrl(); }
+  catch {
+    waSetLive(false); waStartPolling();
+    WA.retryMs = Math.min(120000, (WA.retryMs || 5000) * 2);
+    setTimeout(() => { if (api.isLoggedIn()) waConnect(); }, WA.retryMs);
+    return;
+  }
+  const es = new EventSource(url);
   WA.es = es;
   let fails = 0;
   es.onopen = () => { fails = 0; WA.retryMs = 0; waSetLive(true); waStopPolling(); };
@@ -1042,7 +1050,9 @@ function waConnect() {
     // instead of hammering the server; polling keeps the inbox fresh meanwhile.
     if (es.readyState === EventSource.CLOSED) {
       waStartPolling();
-      WA.retryMs = Math.min(120000, (WA.retryMs || 5000) * 2);
+      // First retry is quick (the stream ticket may simply have expired),
+      // then back off.
+      WA.retryMs = WA.retryMs ? Math.min(120000, WA.retryMs * 2) : 1500;
       setTimeout(() => { if (api.isLoggedIn()) waConnect(); }, WA.retryMs);
     }
   };

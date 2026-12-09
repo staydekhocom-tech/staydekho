@@ -332,7 +332,8 @@ const api = {
   waSaveAutoReply: (body) => request('PUT', '/wa/autoreply', body),
   waTestAutoReply: (phone, message) => request('POST', '/wa/autoreply/test', { phone, message }),
   // EventSource can't set an Authorization header, so the token rides in the URL.
-  waStreamUrl:   () => `${API}/wa/stream?token=${encodeURIComponent(getToken() || '')}`,
+  // Short-lived stream-only ticket — the login token never goes in a URL.
+  waStreamUrl:   async () => { const { ticket } = await request('POST', '/wa/stream-ticket'); return `${API}/wa/stream?ticket=${encodeURIComponent(ticket)}`; },
   waNotifications: (status) => request('GET', '/wa/notifications' + (status ? `?status=${status}` : '')),
   waLeadBookings:  (id) => request('GET', `/wa/leads/${id}/bookings`),
   // Raw file (not JSON) — the inbox fetches it with the auth header itself.

@@ -103,6 +103,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
   <img id="lightbox-img" src="" alt="Full view">
 </div>
 
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 <script>
 const API = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://localhost:5000'
@@ -126,9 +127,9 @@ async function load() {
     document.getElementById('main').style.display = 'block';
 
     document.getElementById('booking-info').innerHTML = `
-      <div class="info-row"><span class="info-label">Property</span><span class="info-value">${data.property_name}</span></div>
-      <div class="info-row"><span class="info-label">Location</span><span class="info-value">${data.property_location}</span></div>
-      <div class="info-row"><span class="info-label">Guest</span><span class="info-value">${data.guest_name}</span></div>
+      <div class="info-row"><span class="info-label">Property</span><span class="info-value">${esc(data.property_name)}</span></div>
+      <div class="info-row"><span class="info-label">Location</span><span class="info-value">${esc(data.property_location)}</span></div>
+      <div class="info-row"><span class="info-label">Guest</span><span class="info-value">${esc(data.guest_name)}</span></div>
       <div class="info-row"><span class="info-label">Check-in</span><span class="info-value">${fmt(data.checkin)}</span></div>
       <div class="info-row"><span class="info-label">Check-out</span><span class="info-value">${fmt(data.checkout)}</span></div>
       <div class="info-row"><span class="info-label">Guests</span><span class="info-value">${data.num_guests}</span></div>

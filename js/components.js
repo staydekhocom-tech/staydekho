@@ -1,3 +1,4 @@
+const _cEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ── StayDekho shared components ────────────────────── */
 
 const LOGO_SVG = `
@@ -42,7 +43,7 @@ function buildNav() {
     authHTML = `
       <div style="display:flex;align-items:center;gap:8px">
         <a href="${isAdminUser ? 'admin.html' : 'guest-dashboard.html'}" class="nav-login">
-          ${isAdminUser ? 'Admin' : (user.name || 'Account').split(' ')[0]}
+          ${isAdminUser ? 'Admin' : _cEsc((user.name || 'Account').split(' ')[0])}
         </a>
         <button onclick="(window.api||{logout:()=>{localStorage.removeItem('sd_token');localStorage.removeItem('sd_user');location.href='login.html'}}).logout()"
           class="nav-login" style="cursor:pointer">Logout</button>
@@ -56,7 +57,7 @@ function buildNav() {
     `<a href="${l.href}" class="${page === l.href ? 'active' : ''}">${l.label}</a>`
   ).join('');
   const drawerAuthHTML = loggedIn && user
-    ? `<a href="${(user && user.role === 'admin') ? 'admin.html' : 'guest-dashboard.html'}" style="color:#f08080">${(user.name||'Account').split(' ')[0]}</a>
+    ? `<a href="${(user && user.role === 'admin') ? 'admin.html' : 'guest-dashboard.html'}" style="color:#f08080">${_cEsc((user.name||'Account').split(' ')[0])}</a>
        <a href="#" onclick="doLogout();return false" style="color:rgba(255,255,255,.5);font-size:1rem">Logout</a>`
     : `<a href="login.html">Login</a>`;
 

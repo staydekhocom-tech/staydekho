@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { escDeep } = require('../utils/security');
 
 function getTransporter() {
   const user = process.env.EMAIL_USER;
@@ -23,6 +24,7 @@ async function sendEmail(to, subject, html) {
 }
 
 function bookingConfirmedHtml(b) {
+  b = escDeep(b);   // guest-typed names etc. must not become live HTML in the email
   return `
   <div style="font-family:Inter,sans-serif;max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #f0e8e8">
     <div style="background:linear-gradient(135deg,#8B1717,#6b1010);padding:32px 28px;text-align:center">
@@ -51,6 +53,7 @@ function bookingConfirmedHtml(b) {
 }
 
 function bookingCancelledHtml(b) {
+  b = escDeep(b);   // guest-typed names etc. must not become live HTML in the email
   return `
   <div style="font-family:Inter,sans-serif;max-width:560px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #f0e8e8">
     <div style="background:#444;padding:32px 28px;text-align:center">

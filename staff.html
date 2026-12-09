@@ -999,11 +999,12 @@ async function loadDashboard() {
   } catch { toast('Could not load dashboard'); }
 }
 
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function sdNo(b) {
   return b.booking_no ? ` <span style="color:#9ca3af;font-weight:400;font-size:11px">SD-${String(b.booking_no).padStart(4,'0')}</span>` : '';
 }
 function propTag(b) {
-  return b.property_name ? `<span style="font-size:11px;background:#f0f4ff;color:#3730a3;padding:1px 7px;border-radius:10px;margin-left:4px">${b.property_name}</span>` : '';
+  return b.property_name ? `<span style="font-size:11px;background:#f0f4ff;color:#3730a3;padding:1px 7px;border-radius:10px;margin-left:4px">${esc(b.property_name)}</span>` : '';
 }
 function balBadge(b) {
   const bal = parseFloat(b.balance_amount) || 0;
@@ -1011,7 +1012,7 @@ function balBadge(b) {
   return `<span style="background:#fef9c3;color:#854d0e;font-weight:600;font-size:11.5px;padding:2px 8px;border-radius:20px">Collect ₹${bal.toLocaleString('en-IN')}</span>`;
 }
 function phoneLink(b) {
-  return b.guest_phone ? `<a href="tel:${b.guest_phone}" style="font-size:12px;color:#2563eb;text-decoration:none;display:inline-block;margin-top:3px">📞 ${b.guest_phone}</a>` : '';
+  return b.guest_phone ? `<a href="tel:${esc(String(b.guest_phone).replace(/[^\d+]/g,''))}" style="font-size:12px;color:#2563eb;text-decoration:none;display:inline-block;margin-top:3px">📞 ${esc(b.guest_phone)}</a>` : '';
 }
 function nightsLabel(b) {
   const parts = [];
@@ -1041,10 +1042,10 @@ function renderDashboard() {
         return `<div class="list-item" style="align-items:flex-start" id="ci-item-${b.id}">
           <div class="item-icon checkin" style="margin-top:2px;background:#dbeafe">🛎</div>
           <div class="item-body" style="flex:1;min-width:0">
-            <div class="item-title" style="font-size:15px;font-weight:700">${b.guest_name}${sdNo(b)}${propTag(b)}</div>
+            <div class="item-title" style="font-size:15px;font-weight:700">${esc(b.guest_name)}${sdNo(b)}${propTag(b)}</div>
             <div class="item-sub" style="margin-top:3px">${nightsLabel(b)} · Check-out: <b>${fmt(b.checkout)}</b></div>
             ${phoneLink(b)}
-            ${b.notes ? `<div style="font-size:11.5px;color:#6b7280;margin-top:3px;font-style:italic">📝 ${b.notes}</div>` : ''}
+            ${b.notes ? `<div style="font-size:11.5px;color:#6b7280;margin-top:3px;font-style:italic">📝 ${esc(b.notes)}</div>` : ''}
             <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">
               ${balBadge(b)}
               ${isCI
@@ -1065,7 +1066,7 @@ function renderDashboard() {
         return `<div class="list-item" id="co-item-${b.id}">
           <div class="item-icon checkout" style="background:#fee2e2">🚪</div>
           <div class="item-body" style="flex:1;min-width:0">
-            <div class="item-title" style="font-size:15px;font-weight:700">${b.guest_name}${sdNo(b)}${propTag(b)}</div>
+            <div class="item-title" style="font-size:15px;font-weight:700">${esc(b.guest_name)}${sdNo(b)}${propTag(b)}</div>
             <div class="item-sub" style="margin-top:3px">${nightsLabel(b)} · Checked in: ${fmt(b.checkin)}</div>
             ${phoneLink(b)}
             <div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">
@@ -1086,7 +1087,7 @@ function renderDashboard() {
         return `<div class="list-item">
           <div class="item-icon" style="background:#ede9fe;font-size:18px">🏡</div>
           <div class="item-body">
-            <div class="item-title" style="font-size:15px;font-weight:700">${b.guest_name}${sdNo(b)}${propTag(b)}</div>
+            <div class="item-title" style="font-size:15px;font-weight:700">${esc(b.guest_name)}${sdNo(b)}${propTag(b)}</div>
             <div class="item-sub" style="margin-top:3px">${nightsLabel(b)} · Check-out: <b>${co}</b></div>
             ${phoneLink(b)}
           </div>
@@ -1101,10 +1102,10 @@ function renderDashboard() {
         return `<div class="list-item">
           <div class="item-icon" style="background:#fef3c7;font-size:18px">⏰</div>
           <div class="item-body">
-            <div class="item-title" style="font-size:15px;font-weight:700">${b.guest_name}${sdNo(b)}${propTag(b)}</div>
+            <div class="item-title" style="font-size:15px;font-weight:700">${esc(b.guest_name)}${sdNo(b)}${propTag(b)}</div>
             <div class="item-sub" style="margin-top:3px">${nightsLabel(b)} · Check-out: ${fmt(b.checkout)}</div>
             ${phoneLink(b)}
-            ${b.notes ? `<div style="font-size:11.5px;color:#6b7280;margin-top:3px;font-style:italic">📝 ${b.notes}</div>` : ''}
+            ${b.notes ? `<div style="font-size:11.5px;color:#6b7280;margin-top:3px;font-style:italic">📝 ${esc(b.notes)}</div>` : ''}
             <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
               ${balBadge(b)}
               <span style="background:#fef3c7;color:#92400e;font-size:11.5px;padding:2px 8px;border-radius:20px">Prepare room today</span>
@@ -1122,7 +1123,7 @@ function renderDashboard() {
         return `<div class="list-item">
           <div class="item-icon" style="background:#f3f4f6;font-size:18px">📅</div>
           <div class="item-body">
-            <div class="item-title" style="font-size:14px;font-weight:700">${b.guest_name}${sdNo(b)}${propTag(b)}</div>
+            <div class="item-title" style="font-size:14px;font-weight:700">${esc(b.guest_name)}${sdNo(b)}${propTag(b)}</div>
             <div class="item-sub" style="margin-top:3px">${fmt(b.checkin)} → ${fmt(b.checkout)} · ${nightsLabel(b)}</div>
             <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap">
               <span style="background:#f0f4ff;color:#3730a3;font-size:11px;padding:2px 7px;border-radius:20px">in ${daysAway} day${daysAway!==1?'s':''}</span>
@@ -1146,8 +1147,8 @@ async function loadTasks() {
           <div class="list-item" id="task-${t.id}">
             <div class="item-icon cleaning">🧹</div>
             <div class="item-body">
-              <div class="item-title">${t.title}</div>
-              <div class="item-sub">Due: ${fmt(t.due_date)}${t.guest_name ? ' · ' + t.guest_name : ''}</div>
+              <div class="item-title">${esc(t.title)}</div>
+              <div class="item-sub">Due: ${fmt(t.due_date)}${t.guest_name ? ' · ' + esc(t.guest_name) : ''}</div>
             </div>
             <button class="btn-sm btn-green" onclick="markTaskDone('${t.id}')">Done</button>
           </div>`)
@@ -1177,7 +1178,7 @@ async function loadReadyBookings() {
   const sel = document.getElementById('ready-booking-select');
   const bookings = [...(dashData?.checkins || []), ...(dashData?.upcoming || [])];
   sel.innerHTML = '<option value="">— Select a booking —</option>' +
-    bookings.map(b => `<option value="${b.id}">${b.guest_name} — ${fmt(b.checkin)}</option>`).join('');
+    bookings.map(b => `<option value="${b.id}">${esc(b.guest_name)} — ${fmt(b.checkin)}</option>`).join('');
 }
 
 function handlePhotos(e) {
@@ -1238,7 +1239,7 @@ async function loadGuestIdBookings() {
   const seen = new Set();
   const unique = bookings.filter(b => !seen.has(b.id) && seen.add(b.id));
   sel.innerHTML = '<option value="">— Select a booking —</option>' +
-    unique.map(b => `<option value="${b.id}">${b.guest_name} — ${fmt(b.checkin)}</option>`).join('');
+    unique.map(b => `<option value="${b.id}">${esc(b.guest_name)} — ${fmt(b.checkin)}</option>`).join('');
 }
 
 // Phone photos are 3–5MB each; shrink to ~1600px JPEG (~200–400KB) so a whole
@@ -1420,7 +1421,7 @@ async function loadSalesProperties() {
 
 function populateSalesPropertyDropdowns() {
   const opts = '<option value="">Select property…</option>' +
-    salesProperties.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+    salesProperties.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   ['nb-property', 'cal-property'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = opts;
@@ -1463,8 +1464,8 @@ function renderBookingItem(b) {
   return `<div class="bk-item">
     <div class="bk-top">
       <div style="flex:1;min-width:0">
-        <div class="bk-name">${b.guest_name}${bookingLabel}</div>
-        <div class="bk-prop">${b.property_name}</div>
+        <div class="bk-name">${esc(b.guest_name)}${bookingLabel}</div>
+        <div class="bk-prop">${esc(b.property_name)}</div>
         <div class="bk-dates">${fmt(b.checkin)} → ${fmt(b.checkout)} · ${b.guests} guest${b.guests > 1 ? 's' : ''}${b.nights ? ' · ' + b.nights + 'N' : ''}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;margin-left:8px">
@@ -1841,7 +1842,7 @@ function renderPropSwitcher() {
     }
     sw.innerHTML = `<label style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:6px">Select Property</label>
       <select onchange="loadListing(this.value)" style="width:100%;padding:10px 12px;border:1.5px solid #e5e7eb;border-radius:8px;font-size:14px;background:#fff;color:#1a1a1a;outline:none">
-        ${lmAllProps.map(p => `<option value="${p.id}" ${p.id===currentLmPropId?'selected':''}>${p.name}</option>`).join('')}
+        ${lmAllProps.map(p => `<option value="${p.id}" ${p.id===currentLmPropId?'selected':''}>${esc(p.name)}</option>`).join('')}
       </select>`;
   });
 }
@@ -1854,8 +1855,8 @@ function renderListingPreview() {
 
   const preview = document.getElementById('lm-prop-preview');
   preview.innerHTML = `
-    <div style="font-size:13px;color:#6b7280;margin-bottom:6px">📍 ${p.location || '—'}</div>
-    <div style="font-size:13px;color:#374151;margin-bottom:8px">${p.description ? p.description.slice(0, 120) + (p.description.length > 120 ? '…' : '') : '—'}</div>
+    <div style="font-size:13px;color:#6b7280;margin-bottom:6px">📍 ${esc(p.location || '—')}</div>
+    <div style="font-size:13px;color:#374151;margin-bottom:8px">${p.description ? esc(p.description.slice(0, 120)) + (p.description.length > 120 ? '…' : '') : '—'}</div>
     <div style="display:flex;gap:16px;font-size:13px;font-weight:600;color:#8B1717">
       <span>₹${(p.price || 0).toLocaleString('en-IN')}/night</span>
       <span>👥 ${p.guests || 0} guests</span>
