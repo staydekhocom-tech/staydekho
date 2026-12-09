@@ -2,7 +2,7 @@
   "name": "StayDekho Admin",
   "short_name": "StayDekho",
   "description": "StayDekho admin — WhatsApp inbox, bookings and operations",
-  "start_url": "/admin.html#wa",
+  "start_url": "/admin.html",
   "scope": "/admin",
   "display": "standalone",
   "background_color": "#9c1420",

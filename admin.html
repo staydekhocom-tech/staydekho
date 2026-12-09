@@ -1144,10 +1144,10 @@
 
 <!-- Phone: app-style bottom navigation (≤768px). Desktop keeps the sidebar. -->
 <nav class="m-tabbar" id="m-tabbar" aria-label="Main">
+  <button data-pg="dashboard" data-admin="1" onclick="mTab('dashboard')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></button>
   <button data-pg="wa-inbox" data-perm="whatsapp" onclick="mTab('wa-inbox')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8l-4 3.5z"/><path d="M8 9h8M8 12.5h5"/></svg><span>Leads</span><b class="m-badge" id="m-badge-leads"></b></button>
   <button data-pg="wa-guests" data-perm="wa_guests" onclick="mTab('wa-guests')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Guests</span><b class="m-badge" id="m-badge-guests"></b></button>
   <button data-pg="bookings" data-perm="bookings" onclick="mTab('bookings')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Bookings</span></button>
-  <button data-pg="today" data-perm="bookings" onclick="mTab('today')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Today</span></button>
   <button data-pg="more" onclick="mHaptic();openSidebar()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>More</span></button>
 </nav>
 
@@ -1778,9 +1778,9 @@ function mHideSplash() {
 setTimeout(mHideSplash, 2500);
 function mTabPerms() {
   if (!isTeamOnly()) return;
+  document.querySelectorAll('#m-tabbar button[data-admin]').forEach(b => { b.style.display = 'none'; });
   document.querySelectorAll('#m-tabbar button[data-perm]').forEach(b => { if (!teamHas(b.dataset.perm)) b.style.display = 'none'; });
 }
-const mIsPhoneApp = () => window.matchMedia('(max-width:768px)').matches || window.matchMedia('(display-mode: standalone)').matches;
 
 function showModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
@@ -1809,12 +1809,9 @@ async function initAdmin() {
   applyTeamRestrictions();
   mTabPerms();
   mHideSplash();
-  // On the phone the admin "app" opens straight into the inbox, not the money dashboard.
-  if (!isTeamOnly() && mIsPhoneApp()) {
-    if (!/^#wa/.test(location.hash)) showPage('wa-inbox');
-  } else mTabSync('dashboard');
+  mTabSync('dashboard');
   if (isTeamOnly()) {
-    const landing = mIsPhoneApp() && teamHas('whatsapp') ? 'wa-inbox' : mIsPhoneApp() && teamHas('wa_guests') ? 'wa-guests' : teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
+    const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
     if (landing) showPage(landing);
     else { alert('Koi permission assigned nahi hai. Admin se baat karo.'); }
   }
