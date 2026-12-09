@@ -6,11 +6,13 @@
   <title>Admin Panel — StayDekho</title>
   <meta name="robots" content="noindex, nofollow"/>
   <link rel="icon" type="image/png" href="images/favicon.png"/>
-  <link rel="manifest" href="admin.webmanifest"/>
+  <link rel="manifest" href="admin.webmanifest?v=2"/>
   <meta name="theme-color" content="#6b1010"/>
-  <link rel="apple-touch-icon" href="images/icons/admin-192.png"/>
+  <link rel="apple-touch-icon" href="images/icons/admin-180.png?v=2"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="StayDekho"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210b"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -231,6 +233,7 @@
   </style>
 </head>
 <body>
+<div class="m-splash" id="m-splash"><img src="images/icons/admin-192.png?v=2" alt=""/><b>StayDekho</b><span>Team app</span></div>
 
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <aside class="sidebar" id="sidebar">
@@ -454,6 +457,7 @@
           <tbody id="bookings-tbody"></tbody>
         </table>
       </div>
+      <div class="m-cards" id="bookings-cards"></div>
     </div>
   </div>
 
@@ -675,14 +679,17 @@
       </div>
       <button class="btn btn-outline btn-sm" onclick="loadToday()">↻ Refresh</button>
     </div>
+    <div class="m-today-tiles"><div class="in"><b id="m-today-in">0</b><span>Check-ins</span></div><div class="out"><b id="m-today-out">0</b><span>Check-outs</span></div></div>
     <div class="dash-grid" style="grid-template-columns:1fr 1fr">
       <div class="card">
         <div class="sec-hdr"><div class="sec-title">⬇️ Check-ins today (<span id="today-checkins-count">0</span>)</div></div>
         <div class="table-wrap"><table><thead><tr><th>Guest</th><th>Phone</th><th>Property</th><th>Guests</th><th>Status</th></tr></thead><tbody id="today-checkins-tbody"><tr><td colspan="5" style="text-align:center;color:var(--gray-400)">Loading…</td></tr></tbody></table></div>
+        <div class="m-cards" id="today-checkins-cards"></div>
       </div>
       <div class="card">
         <div class="sec-hdr"><div class="sec-title">⬆️ Check-outs today (<span id="today-checkouts-count">0</span>)</div></div>
         <div class="table-wrap"><table><thead><tr><th>Guest</th><th>Phone</th><th>Property</th><th>Guests</th><th>Status</th></tr></thead><tbody id="today-checkouts-tbody"><tr><td colspan="5" style="text-align:center;color:var(--gray-400)">Loading…</td></tr></tbody></table></div>
+        <div class="m-cards" id="today-checkouts-cards"></div>
       </div>
     </div>
   </div>
@@ -1763,6 +1770,12 @@ function mTabSync(name) {
   document.body.className = document.body.className.replace(/\bpg-\S+/g, '').trim() + ' pg-' + name;
   document.querySelectorAll('#m-tabbar button[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === name));
 }
+function mHideSplash() {
+  const el = document.getElementById('m-splash');
+  if (!el || el.classList.contains('gone')) return;
+  setTimeout(() => { el.classList.add('gone'); setTimeout(() => el.remove(), 400); }, 450);
+}
+setTimeout(mHideSplash, 2500);
 function mTabPerms() {
   if (!isTeamOnly()) return;
   document.querySelectorAll('#m-tabbar button[data-perm]').forEach(b => { if (!teamHas(b.dataset.perm)) b.style.display = 'none'; });
@@ -1795,6 +1808,7 @@ async function initAdmin() {
   if (!checkAdminAccess()) return;
   applyTeamRestrictions();
   mTabPerms();
+  mHideSplash();
   // On the phone the admin "app" opens straight into the inbox, not the money dashboard.
   if (!isTeamOnly() && mIsPhoneApp()) {
     if (!/^#wa/.test(location.hash)) showPage('wa-inbox');
@@ -3489,6 +3503,9 @@ async function loadToday() {
     const row = (b) => `<tr><td><strong>${esc(b.guest_name || '—')}</strong></td><td>${esc(b.guest_phone || '—')}</td><td>${esc(b.property_name)} <span style="color:var(--gray-400)">· ${esc(b.property_location || '')}</span></td><td>${b.guests}</td><td><span class="badge b-${b.status}">${b.status}</span></td></tr>`;
     document.getElementById('today-checkins-tbody').innerHTML  = checkins.length ? checkins.map(row).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No check-ins today</td></tr>`;
     document.getElementById('today-checkouts-tbody').innerHTML = checkouts.length ? checkouts.map(row).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--gray-400)">No check-outs today</td></tr>`;
+    document.getElementById('m-today-in').textContent = checkins.length; document.getElementById('m-today-out').textContent = checkouts.length;
+    document.getElementById('today-checkins-cards').innerHTML = checkins.map(b => mTodayCard(b, 'in')).join('') || '<div class="m-empty">No check-ins today 🌤</div>';
+    document.getElementById('today-checkouts-cards').innerHTML = checkouts.map(b => mTodayCard(b, 'out')).join('') || '<div class="m-empty">No check-outs today</div>';
   } catch (e) { console.log(e); }
 }
 
@@ -3900,7 +3917,7 @@ function filterByStatus(s) { bookingStatusQ = s || ''; applyBookingFilters(); }
 function filterUsers(q) { renderUsers(users.filter(u => (u.name || '').toLowerCase().includes(q.toLowerCase()) || (u.email || '').toLowerCase().includes(q.toLowerCase()))); }
 
 function renderProps(list) { document.getElementById('prop-grid').innerHTML = list.map(p => { const imgs = p.images && p.images.length ? p.images : (p.img ? [p.img] : []); const cover = imgs[0] || 'https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'; const count = imgs.length; const thumbs = imgs.slice(1, 4).map(src => `<img src="${src}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:2px solid #fff" onerror="this.style.display='none'"/>`).join(''); return `<div class="prop-card"><div style="position:relative"><img class="prop-img" src="${cover}" alt="${esc(p.name)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1613977257365-aaae5a9817ff?w=600&q=80'"/>${count > 1 ? `<span style="position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:100px">📷 ${count} photos</span>` : ''}</div><div class="prop-body"><div class="prop-name">${esc(p.name)}</div><div class="prop-loc">📍 ${esc(p.location)}</div>${count > 1 ? `<div style="display:flex;gap:4px;margin-bottom:8px;align-items:center">${thumbs}${count>4?`<span style="font-size:11px;color:var(--gray-400);margin-left:2px">+${count-4} more</span>`:''}` + `</div>` : ''}<div class="prop-meta"><div><div class="prop-price">₹${p.price.toLocaleString('en-IN')}<span style="font-weight:400;color:var(--gray-400);font-size:12px">/night</span></div><div class="prop-info">👤 ${p.guests} guests · 🛏 ${p.beds} beds</div></div><span class="badge ${p.status==='Active'?'b-active':'b-inactive'}">${p.status}</span></div><div class="prop-actions"><button class="btn btn-primary btn-sm" style="flex:1" onclick="openPropDash('${p.id}')">📊 Details</button><button class="btn btn-outline btn-sm" style="flex:1" onclick="editProp('${p.id}')">✏️ Edit</button><button class="btn btn-outline btn-sm" style="color:#b91c1c" onclick="deleteProp('${p.id}')">🗑</button></div></div></div>`; }).join(''); }
-function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); document.getElementById('bookings-tbody').innerHTML = rows.map(b => { const st = b.status || 'pending'; const actions = []; if (st === 'pending') actions.push(`<button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:none;padding:4px 8px" onclick="confirmBookingWithCheck('${b.id}',${!!b.razorpay_payment_id})">✓ Confirm</button>`); if (st !== 'cancelled') actions.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled')">✕</button>`); actions.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice">📋 Proforma</button>`);
+function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); const cards = []; document.getElementById('bookings-tbody').innerHTML = rows.map(b => { const st = b.status || 'pending'; const actions = []; if (st === 'pending') actions.push(`<button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:none;padding:4px 8px" onclick="confirmBookingWithCheck('${b.id}',${!!b.razorpay_payment_id})">✓ Confirm</button>`); if (st !== 'cancelled') actions.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled')">✕</button>`); actions.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice">📋 Proforma</button>`);
   actions.push(`<button class="btn btn-sm" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','owner')" title="Owner Payout Statement">🏠 Owner</button>`);
   actions.push(b.guest_id_count
     ? `<button class="btn btn-sm" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:4px 8px" onclick="openGuestIds('${b.id}')" title="Guest ID photos captured at check-in">🪪 IDs (${b.guest_id_count})</button>`
@@ -3921,7 +3938,54 @@ function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); docu
   const payBadge = b.razorpay_payment_id
     ? `<div style="font-size:10px;color:#16a34a;font-weight:600;margin-top:3px">✓ Online Paid</div>`
     : (st === 'pending' ? `<div style="font-size:10px;color:#854d0e;font-weight:600;margin-top:3px">⚠ Unpaid</div>` : '');
-  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${esc(b.guest)}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join(''); }
+  cards.push(mBookingCard(b, st, platLbl, actions.join(''), totalAmt, remainingAmt));
+  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${esc(b.guest)}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join('');
+  const cardBox = document.getElementById('bookings-cards');
+  if (cardBox) cardBox.innerHTML = cards.join('') || '<div class="m-empty">No bookings match</div>';
+}
+
+// ── Phone cards (Bookings + Today) ──
+const M_ST = { pending: ['Pending', 'pend'], confirmed: ['Confirmed', 'ok'], checked_in: ['Checked in', 'in'], checked_out: ['Checked out', 'out'], cancelled: ['Cancelled', 'cx'] };
+function mIstDay(offset) { return new Date(Date.now() + 5.5 * 3600e3 + (offset || 0) * 864e5).toISOString().slice(0, 10); }
+function mDayTag(d) {
+  const day = String(d || '').slice(0, 10);
+  if (day === mIstDay(0)) return '<span class="m-when now">Today</span>';
+  if (day === mIstDay(1)) return '<span class="m-when soon">Tomorrow</span>';
+  return '';
+}
+function mShortDate(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00'); return isNaN(x) ? '—' : x.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
+function mContactBtns(phone, name) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return '';
+  const intl = digits.length === 10 ? '91' + digits : digits;
+  const hi = encodeURIComponent(`Hi ${String(name || '').split(' ')[0] || ''}, this is StayDekho.`.replace('Hi ,', 'Hi,'));
+  return `<a class="m-act call" href="tel:+${intl}" onclick="event.stopPropagation()">📞 Call</a><a class="m-act wa" href="https://wa.me/${intl}?text=${hi}" target="_blank" rel="noopener" onclick="event.stopPropagation()">💬 WhatsApp</a>`;
+}
+function mBookingCard(b, st, platLbl, actionsHtml, totalAmt, remainingAmt) {
+  const [stLbl, stCls] = M_ST[st] || [st, 'pend'];
+  const team = isTeamOnly();
+  const money = team ? '' : (totalAmt
+    ? `<div class="m-money"><span>Total <b>₹${Number(totalAmt).toLocaleString('en-IN')}</b></span>${remainingAmt > 0 ? `<span class="due">Due ₹${Number(remainingAmt).toLocaleString('en-IN')}</span>` : '<span class="paid">✓ Paid</span>'}</div>`
+    : `<div class="m-money"><span>Amount <b>₹${Number(b.amount || 0).toLocaleString('en-IN')}</b></span></div>`);
+  return `<div class="m-card st-${stCls}">
+    <div class="m-card-top"><div class="m-card-name">${esc(b.guest)}</div><span class="m-st ${stCls}">${stLbl}</span></div>
+    <div class="m-card-sub">#${bookingSeqNo(b.id)} · ${esc(platLbl)}</div>
+    <div class="m-card-prop">🏡 ${esc(b.property)}</div>
+    <div class="m-card-dates">${mDayTag(b.checkin)}<b>${mShortDate(b.checkin)}</b> → <b>${mShortDate(b.checkout)}</b><span>· ${b.nights || 1}N · 👥 ${b.guests}</span></div>
+    ${money}
+    <div class="m-card-acts">${mContactBtns(b.guest_phone, b.guest)}</div>
+    <div class="m-card-more">${actionsHtml}</div>
+  </div>`;
+}
+function mTodayCard(b, kind) {
+  const [stLbl, stCls] = M_ST[b.status] || [b.status, 'pend'];
+  return `<div class="m-card st-${stCls}">
+    <div class="m-card-top"><div class="m-card-name">${esc(b.guest_name || '—')}</div><span class="m-st ${stCls}">${stLbl}</span></div>
+    <div class="m-card-prop">🏡 ${esc(b.property_name || '—')}${b.property_location ? ` <span class="m-muted">· ${esc(b.property_location)}</span>` : ''}</div>
+    <div class="m-card-dates">${kind === 'in' ? '⬇️ Arriving' : '⬆️ Leaving'} today<span>· 👥 ${b.guests}</span></div>
+    <div class="m-card-acts">${mContactBtns(b.guest_phone, b.guest_name)}</div>
+  </div>`;
+}
 
 async function openGuestIds(id) {
   const body = document.getElementById('gids-body');

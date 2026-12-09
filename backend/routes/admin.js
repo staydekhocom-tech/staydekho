@@ -209,7 +209,8 @@ router.get('/stats', adminOnly, async (req, res) => {
 // GET /api/admin/today  — today's check-ins and check-outs
 router.get('/today', teamOrAdmin('bookings'), async (_req, res) => {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    // IST, not UTC — otherwise 12:00–5:30 AM shows yesterday's arrivals.
+    const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().split('T')[0];
 
     const [checkinDocs, checkoutDocs] = await Promise.all([
       Booking.find({
