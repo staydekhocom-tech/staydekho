@@ -349,6 +349,10 @@ router.post('/webhook', async (req, res) => {
   try { event = JSON.parse(req.body.toString()); }
   catch { return res.status(400).json({ error: 'Invalid JSON' }); }
 
+  if (String(event.event || '').startsWith('payment_link.')) {
+    await require('../services/waPayLink').onWebhook(event).catch(e => console.error('Pay-link webhook:', e.message));
+  }
+
   if (event.event === 'payment.captured') {
     const payment = event.payload?.payment?.entity;
     if (payment?.order_id) {

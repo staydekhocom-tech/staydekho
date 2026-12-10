@@ -473,6 +473,22 @@ waAutoLogSchema.index({ automation: 1, ref: 1 }, { unique: true });
 waAutoLogSchema.index({ phone: 1, at: -1 });
 waAutoLogSchema.index({ at: -1 });
 
+// Razorpay payment links sent from the WhatsApp inbox.
+const waPayLinkSchema = new Schema({
+  lead_id:     { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', index: true },
+  booking_id:  { type: Schema.Types.ObjectId, ref: 'Booking', default: null },
+  rzp_id:      { type: String, unique: true },
+  short_url:   String,
+  amount:      Number,              // rupees
+  amount_paid: { type: Number, default: 0 },
+  description: String,
+  status:      { type: String, default: 'created' },  // created|partially_paid|paid|expired|cancelled
+  payment_id:  String,
+  expire_at:   Date,
+  paid_at:     Date,
+  created_by:  String,
+}, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
+
 // One row per Claude API call, for the monthly spend limit and the AI log.
 const waAiUsageSchema = new Schema({
   kind:     { type: String, required: true },  // suggest | extract | summary | auto | auto_test | compare | teach
@@ -576,5 +592,6 @@ module.exports = {
   WACampaign:      mongoose.model('WACampaign',      waCampaignSchema),
   WAAutoLog:       mongoose.model('WAAutoLog',       waAutoLogSchema),
   WAAIUsage:       mongoose.model('WAAIUsage',       waAiUsageSchema),
+  WAPayLink:       mongoose.model('WAPayLink',       waPayLinkSchema),
   WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };

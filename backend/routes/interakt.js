@@ -400,6 +400,28 @@ router.get('/media/:msgId', protect, canWa, async (req, res) => {
   }
 });
 
+// ── Razorpay payment links (admin only: money) ─────────────
+const payLink = require('../services/waPayLink');
+router.get('/leads/:id/pay-links', protect, adminOnly, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  try { res.json({ links: await payLink.list(lead._id), default_message: payLink.DEFAULT_MSG }); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+router.post('/leads/:id/pay-link', protect, adminOnly, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — the guest has to message first.', code: 'window_closed' });
+  try {
+    const { amount, description, booking_id, hours, message } = req.body || {};
+    const r = await payLink.create({ lead, amount, description, booking_id: booking_id || null, hours, message, user: req.user });
+    if (r.sent.ok) emitLead(lead);
+    res.json({ link: r.link, message: r.sent.message, sent: !!r.sent.ok, error: r.sent.ok ? undefined : (r.sent.error?.detail || 'Link created but the WhatsApp message failed — copy the link and send it') });
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+router.post('/pay-links/:linkId/cancel', protect, adminOnly, async (req, res) => {
+  try { res.json(await payLink.cancel(req.params.linkId)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
 // Bookings made with this chat's phone number — shown beside guest chats.
 router.get('/leads/:id/bookings', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;

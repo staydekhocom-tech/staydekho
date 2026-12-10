@@ -677,6 +677,7 @@ const WA_ACCEPT = {
 };
 function waAttToggle() {
   if (document.getElementById('wa-input').disabled) { showAdminToast('24h window is closed — use a 📋 template', 'error'); return; }
+  document.getElementById('wa-att-pay').style.display = waIsAdmin() ? '' : 'none';
   document.getElementById('wa-qr-pop')?.classList.remove('on');
   document.getElementById('wa-att-pop').classList.toggle('on');
 }
@@ -763,6 +764,7 @@ function waRenderDetails() {
     </div>
     ${waCrmBox(l)}
     ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
+    ${typeof waPayBox === 'function' ? waPayBox(l) : ''}
     <div class="wa-sec">
       <div class="wa-score">
         <div class="wa-ring" style="background:conic-gradient(${t.color} ${score * 3.6}deg,#f1f1f1 0)"><b>${score}</b></div>
@@ -876,6 +878,7 @@ function waRenderGuestDetails(box, l) {
     </div>
     ${waCrmBox(l)}
     ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
+    ${typeof waPayBox === 'function' ? waPayBox(l) : ''}
     <div class="wa-sec">
       <h4>Bookings</h4>
       ${bk == null ? '<div class="wa-empty" style="padding:10px">Loading…</div>'
