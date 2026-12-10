@@ -381,6 +381,14 @@ const whatsappLeadSchema = new Schema({
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
   business_phone_id: { type: String, default: '' },
   last_campaign:     { id: { type: Schema.Types.ObjectId, default: null }, name: String, at: Date },
+  // AI auto-reply state. seen_at = the guest message the worker already handled.
+  ai: {
+    seen_at:    { type: Date, default: null },
+    handoff_at: { type: Date, default: null },
+    handoff_reason: { type: String, default: '' },
+    draft:      { type: String, default: '' },   // test mode: what the AI would have sent
+    draft_at:   { type: Date, default: null },
+  },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 whatsappLeadSchema.index({ phone: 1, line: 1 }, { unique: true });
 
@@ -464,6 +472,23 @@ const waAutoLogSchema = new Schema({
 waAutoLogSchema.index({ automation: 1, ref: 1 }, { unique: true });
 waAutoLogSchema.index({ phone: 1, at: -1 });
 waAutoLogSchema.index({ at: -1 });
+
+// One row per Claude API call, for the monthly spend limit and the AI log.
+const waAiUsageSchema = new Schema({
+  kind:     { type: String, required: true },  // suggest | extract | summary | auto | auto_test | compare | teach
+  model:    { type: String, default: '' },
+  lead_id:  { type: Schema.Types.ObjectId, default: null },
+  by:       { type: String, default: '' },
+  input_tokens:  { type: Number, default: 0 },
+  output_tokens: { type: Number, default: 0 },
+  cache_read:    { type: Number, default: 0 },
+  cache_write:   { type: Number, default: 0 },
+  cost_usd:      { type: Number, default: 0 },
+  action:   { type: String, default: '' },
+  text:     { type: String, default: '' },
+  at:       { type: Date, default: Date.now },
+}, { toJSON });
+waAiUsageSchema.index({ at: -1 });
 
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
@@ -550,5 +575,6 @@ module.exports = {
   CrmSegment:      mongoose.model('CrmSegment',      crmSegmentSchema),
   WACampaign:      mongoose.model('WACampaign',      waCampaignSchema),
   WAAutoLog:       mongoose.model('WAAutoLog',       waAutoLogSchema),
+  WAAIUsage:       mongoose.model('WAAIUsage',       waAiUsageSchema),
   WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };

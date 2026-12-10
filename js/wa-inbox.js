@@ -467,6 +467,7 @@ function waRenderWindow() {
   }
   waRenderQChips(closed);
   waRenderNextBar();
+  if (typeof waAiRender === 'function') waAiRender();
   if (input) { input.disabled = closed; input.placeholder = closed ? (waIsMobile() ? 'Window closed — use 📋' : 'Window closed — use 📋 template') : (waIsMobile() ? 'Message' : 'Type a message  ·  / for quick replies'); }
   if (send) send.disabled = closed;
 }
@@ -734,6 +735,7 @@ function waRenderDetails() {
       <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
     </div>
     ${waCrmBox(l)}
+    ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
     <div class="wa-sec">
       <div class="wa-score">
         <div class="wa-ring" style="background:conic-gradient(${t.color} ${score * 3.6}deg,#f1f1f1 0)"><b>${score}</b></div>
@@ -846,6 +848,7 @@ function waRenderGuestDetails(box, l) {
       <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
     </div>
     ${waCrmBox(l)}
+    ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
     <div class="wa-sec">
       <h4>Bookings</h4>
       ${bk == null ? '<div class="wa-empty" style="padding:10px">Loading…</div>'

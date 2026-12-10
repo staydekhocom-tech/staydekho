@@ -94,4 +94,13 @@ async function notifyFollowUp(lead) {
   });
 }
 
-module.exports = { publicKey, subscribe, unsubscribe, notifyNewMessage, notifyFollowUp, sendTo };
+async function notifyAiHandoff(lead) {
+  return sendTo(await recipientIds(lead), {
+    title: `🔥 Needs you · ${lead.name || '+' + lead.phone}`,
+    body: `AI handed this chat over: ${lead.ai?.handoff_reason || 'needs the team'}`,
+    tag: `wa-ai-${lead._id}`,
+    url: `/admin.html#wa=${lead._id}`,
+  });
+}
+
+module.exports = { publicKey, subscribe, unsubscribe, notifyNewMessage, notifyFollowUp, notifyAiHandoff, sendTo };

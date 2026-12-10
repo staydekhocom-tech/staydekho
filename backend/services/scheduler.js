@@ -124,6 +124,7 @@ function startScheduler() {
   cron.schedule('*/10 * * * *', runWaFollowUps);
   cron.schedule('* * * * *', runWaAutoReply);
   require('./waBroadcast').startWorker();
+  cron.schedule('* * * * *', () => require('./waAI').autoTick().catch(e => console.error('❌ WA AI auto-reply error:', e.message)));
   // Journeys: every 15 min, quiet hours are checked inside.
   cron.schedule('*/15 * * * *', () => require('./waAutomations').run().catch(e => console.error('❌ WA automations error:', e.message)));
   // 04:30 UTC = 10:00 AM IST — morning reminders + caretaker alerts

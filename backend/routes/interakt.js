@@ -125,6 +125,7 @@ function canSeeAs(user, lead) {
     && (!lead.assigned_to_id || String(lead.assigned_to_id) === String(user._id));
 }
 const canSee = (req, lead) => canSeeAs(req.user, lead);
+router.helpers = { canWa, canSee, userLines };
 
 // Score is recomputed on every read so it decays as a lead goes quiet.
 function present(req, lead) {

@@ -132,6 +132,7 @@ app.use('/api/checkin',       require('./routes/checkin'));
 app.use('/api/whatsapp/webhook', require('./routes/whatsappWebhook'));
 app.use('/api/wa/broadcasts',  require('./routes/waBroadcast'));
 app.use('/api/wa/automations', require('./routes/waAutomations'));
+app.use('/api/wa/ai',          require('./routes/waAI'));
 app.use('/api/interakt',      require('./routes/interakt'));
 app.use('/api/wa',            require('./routes/interakt'));
 app.use('/api/crm',           require('./routes/crm'));

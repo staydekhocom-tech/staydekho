@@ -188,6 +188,8 @@ async function deliver(opts, msg) {
       lead.msgs_out = (lead.msgs_out || 0) + 1;
       if (!lead.first_reply_at && lead.first_inbound_at) lead.first_reply_at = now;
       if ((lead.status || 'new') === 'new') lead.status = 'contacted';
+      // A teammate answered: the AI hand-over / test draft is dealt with.
+      if (lead.ai && (lead.ai.handoff_at || lead.ai.draft)) { lead.ai.handoff_at = null; lead.ai.draft = ''; }
       await lead.save();
     }
     events.emit('message', { lead: lead ? lead.toJSON() : null, message: saved.toJSON() });
