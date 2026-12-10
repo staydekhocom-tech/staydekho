@@ -131,4 +131,38 @@ async function run(now = new Date()) {
   return sent;
 }
 
-module.exports = { DEFAULTS, getConfig, saveConfig, messageFor, isNight, run, hasActiveBooking };
+// One-off catch-up for chats the normal job skipped (older than MAX_AGE_MIN):
+// guest wrote in the last 24h and we never sent anything at all.
+const CATCHUP_WINDOW_MIN = 24 * 60 - 15;  // stay clear of the 24h window edge
+async function catchUpList(now = new Date()) {
+  const leads = await WhatsAppLead.find({
+    line: 'leads',
+    last_inbound_at: { $gte: new Date(now.getTime() - CATCHUP_WINDOW_MIN * 60e3) },
+    status: { $nin: ['converted', 'lost'] },
+  }).sort({ last_inbound_at: -1 }).limit(300);
+  const out = [];
+  for (const l of leads) {
+    if (await WhatsAppMessage.exists({ lead_id: l._id, direction: 'outbound' })) continue;
+    if (await hasActiveBooking(l.phone)) continue;
+    out.push(l);
+  }
+  return out;
+}
+
+async function catchUpSend(now = new Date()) {
+  const cfg = await getConfig();
+  const list = await catchUpList(now);
+  let sent = 0, failed = 0;
+  for (const lead of list) {
+    const claimed = await WhatsAppLead.findOneAndUpdate(
+      { _id: lead._id, $or: [{ auto_replied_at: null }, { auto_replied_at: { $lt: new Date(now.getTime() - COOLDOWN_H * 3600e3) } }] },
+      { $set: { auto_replied_at: now } }, { new: true });
+    if (!claimed) continue;
+    const r = await inbox.deliver({ lead: claimed, kind: 'chat', sender: 'auto-reply', auto: true },
+      { type: 'text', text: messageFor(cfg, claimed, now) });
+    if (r.ok) sent++; else failed++;
+  }
+  return { sent, failed, total: list.length };
+}
+
+module.exports = { DEFAULTS, getConfig, saveConfig, messageFor, isNight, run, hasActiveBooking, catchUpList, catchUpSend };

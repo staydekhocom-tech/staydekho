@@ -1071,6 +1071,29 @@ async function waOpenAutoReply() {
   if (!$('war-test-phone').value) $('war-test-phone').value = currentUser().phone || '';
   waArSync();
   $('war-enabled').onchange = waArSync; $('war-night').onchange = waArSync;
+  waArCatchupLoad();
+}
+async function waArCatchupLoad() {
+  const box = document.getElementById('war-catchup'); if (!box) return;
+  box.innerHTML = '<div class="wa-ar-note">Checking missed chats…</div>';
+  try {
+    const r = WA.arCatch = await api.waArCatchup();
+    if (!r.count) { box.innerHTML = '<div class="wa-ar-note">✅ No missed chats — every chat from the last 24h has a message from us.</div>'; return; }
+    box.innerHTML = `<div class="wa-ar-note" style="background:#fffbeb;color:#78350f"><b>📨 ${r.count} chat${r.count > 1 ? 's' : ''} from the last 24h never got any message from us.</b> Send them the message above (night message if it's night now)?
+      <div style="max-height:150px;overflow:auto;margin:8px 0;font-size:12px">${r.items.map(i => `<div>• <b>${esc(i.name || '…' + i.phone_tail)}</b> — ${esc(i.last_message)}</div>`).join('')}</div>
+      <button class="btn btn-primary btn-sm" onclick="waArCatchupSend()">Send to ${r.count} chat${r.count > 1 ? 's' : ''}</button></div>`;
+  } catch (e) { box.innerHTML = `<div class="wa-ar-note">Could not check missed chats: ${esc(e.message)}</div>`; }
+}
+async function waArCatchupSend() {
+  const n = WA.arCatch?.count; if (!n) return;
+  if (!confirm(`Send the saved auto-reply message to ${n} guest${n > 1 ? 's' : ''} now? (Save first if you edited the message.)`)) return;
+  const box = document.getElementById('war-catchup');
+  box.innerHTML = '<div class="wa-ar-note">Sending…</div>';
+  try {
+    const r = await api.waArCatchupSend(n);
+    showAdminToast(`📨 Sent to ${r.sent}${r.failed ? ` · ${r.failed} failed` : ''}`, r.failed ? 'error' : 'success');
+    waArCatchupLoad();
+  } catch (e) { alert(e.message); waArCatchupLoad(); }
 }
 function waArSync() {
   const on = document.getElementById('war-enabled').checked;

@@ -492,6 +492,22 @@ router.post('/autoreply/test', protect, adminOnly, async (req, res) => {
   res.json({ ok: true });
 });
 
+// Chats from the last 24h that never got any message from us (e.g. arrived
+// before auto-reply was on). Preview first, then send once on purpose.
+router.get('/autoreply/catchup', protect, adminOnly, async (req, res) => {
+  try {
+    const list = await autoReply.catchUpList();
+    res.json({ count: list.length, items: list.map(l => ({ id: String(l._id), name: l.name || '', phone_tail: String(l.phone || '').slice(-4), last_message: (l.last_message || '').slice(0, 80), last_inbound_at: l.last_inbound_at })) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.post('/autoreply/catchup', protect, adminOnly, async (req, res) => {
+  try {
+    const list = await autoReply.catchUpList();
+    if (Number(req.body?.confirm_count) !== list.length) return res.status(409).json({ error: `The list changed (now ${list.length} chats). Check again and confirm.`, count: list.length });
+    res.json(await autoReply.catchUpSend());
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 router.get('/quick-replies', protect, canWa, async (req, res) => {
   if (!(await WAQuickReply.estimatedDocumentCount())) {
     await WAQuickReply.insertMany(DEFAULT_QUICK_REPLIES.map((q, i) => ({ ...q, sort: i }))).catch(() => {});
