@@ -17,7 +17,7 @@ const rzpErr = e => e?.error?.description || e?.error?.reason || e?.message || '
 const inr = n => '₹' + Number(n).toLocaleString('en-IN');
 const fmtDate = d => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-const DEFAULT_MSG = 'Here is your payment link for {description} – {amount}:\n{link}\n\nThe link is valid till {expiry}. We'll confirm your booking as soon as it's paid 🙏';
+const DEFAULT_MSG = "Here is your payment link for {description} – {amount}:\n{link}\n\nThe link is valid till {expiry}. We'll confirm your booking as soon as it's paid 🙏";
 
 function render(tpl, l) {
   return String(tpl || DEFAULT_MSG)
