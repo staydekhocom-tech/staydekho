@@ -118,6 +118,7 @@ async function runWaAutoReply() {
 function startScheduler() {
   cron.schedule('*/10 * * * *', runWaFollowUps);
   cron.schedule('* * * * *', runWaAutoReply);
+  require('./waBroadcast').startWorker();
   // 04:30 UTC = 10:00 AM IST — morning reminders + caretaker alerts
   cron.schedule('30 4 * * *', runDailyReminders, { timezone: 'UTC' });
   // 12:30 UTC = 6:00 PM IST — evening welfare check

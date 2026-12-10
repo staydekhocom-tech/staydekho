@@ -221,6 +221,13 @@ function fillVars(mapping, contact, n) {
   });
 }
 
+async function getTemplate(id, fresh) {
+  const p = wa.get(String(id).split(':')[0]);
+  if (!p) return null;
+  const list = await listFor(p, fresh);
+  return (list.templates || []).find(x => x.id === id) || null;
+}
+
 async function preview(id, key, mappingOverride) {
   const provider = String(id).split(':')[0];
   const p = wa.get(provider);
@@ -235,4 +242,4 @@ async function preview(id, key, mappingOverride) {
   return { params, text, contact: contact ? { key: contact.key, name: contact.name } : null };
 }
 
-module.exports = { listAll, create, saveVars, preview, fillVars, buildMetaTemplate, normalise, providerFor, FIELDS };
+module.exports = { listAll, create, saveVars, getVars, getTemplate, cleanMapping, preview, fillVars, buildMetaTemplate, normalise, providerFor, FIELDS };

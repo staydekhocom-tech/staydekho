@@ -62,7 +62,7 @@ async function recordInbound(n) {
   // First message on this line: pull in the booking notifications we'd
   // already sent them, so the chat shows the full story.
   if (lead.msgs_in === 1) {
-    await WhatsAppMessage.updateMany({ lead_id: null, to_phone: phone, kind: 'notification', provider: n.provider || '' }, { $set: { lead_id: lead._id } })
+    await WhatsAppMessage.updateMany({ lead_id: null, to_phone: phone, kind: { $in: ['notification', 'broadcast'] }, provider: n.provider || '' }, { $set: { lead_id: lead._id } })
       .catch(e => console.error('WA attach notifications failed:', e.message));
   }
   // Don't let a blank profile name wipe a name the admin already has.
@@ -73,6 +73,8 @@ async function recordInbound(n) {
   // A guest writing back after being marked lost is a lead again.
   if (lead.status === 'lost') lead.status = 'contacted';
   await lead.save();
+  await require('./waBroadcast').onInbound({ phone, provider: n.provider || '', text: n.text || '' })
+    .catch(e => console.error('WA broadcast reply hook failed:', e.message));
 
   const msg = await WhatsAppMessage.create({
     lead_id: lead._id, to_phone: phone, direction: 'inbound', kind: 'chat',
@@ -133,7 +135,7 @@ async function applyStatus({ wa_message_id, status, timestamp, error }) {
 
 /**
  * The single outbound path. Sends through a provider and logs the result.
- * opts: { to, lead?, provider?, kind: 'chat'|'notification', sender, replyTo?, auto? }
+ * opts: { to, lead?, provider?, kind: 'chat'|'notification'|'broadcast', sender, replyTo?, auto?, campaignId? }
  * msg:  { type: 'text', text }
  *     | { type: 'image'|'video'|'audio'|'document'|'sticker', url, caption?, filename? }
  *     | { type: 'template', name, language?, body?, header?, buttons? }
@@ -153,7 +155,7 @@ async function deliver(opts, msg) {
   const kind = opts.kind || 'chat';
   const lead = opts.lead || (kind === 'notification' ? await WhatsAppLead.findOne({ phone: to, line: lineFor(provider.name) }) : null);
   const record = {
-    lead_id: lead?._id || null, to_phone: to, direction: 'outbound', kind,
+    lead_id: lead?._id || null, to_phone: to, direction: 'outbound', kind, campaign_id: opts.campaignId || null,
     type: msg.type, text: msg.text || msg.caption || msg.interactive?.body || '',
     media_url: msg.url || '', media_filename: msg.filename || '',
     media_type: ['image', 'video', 'audio', 'document', 'sticker'].includes(msg.type) ? msg.type : '',

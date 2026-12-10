@@ -69,3 +69,56 @@ label.tpl-lbl{text-transform:none;letter-spacing:0;font-size:12px}
   .tpl-d-grid{grid-template-columns:minmax(0,1fr)}
   #tpl-detail-modal .modal,#tpl-new-modal .modal{padding:18px}
 }
+
+/* ── Broadcasts (page-wa-broadcasts) ── */
+.bc-list{display:flex;flex-direction:column;gap:12px}
+.bc-empty{background:#fff;border-radius:16px;padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#6b7280;font-size:13.5px}
+.bc-empty b{color:#111827;font-size:16px}
+.bc-card{background:#fff;border:1px solid #f0f0f0;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.bc-c-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.bc-c-top b{font-size:15px}
+.bc-c-sub{font-size:12.5px;color:#6b7280;margin-top:2px}
+.bc-prog{height:6px;background:#f1f1f1;border-radius:999px;overflow:hidden}
+.bc-prog i{display:block;height:100%;background:linear-gradient(90deg,#8B1717,#dc2626);border-radius:999px;transition:width .4s}
+.bc-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.bc-stat{background:#fafafa;border-radius:10px;padding:7px 8px;min-width:0}
+.bc-stat b{display:block;font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-stat span{font-size:11px;color:#9ca3af;font-weight:600}
+.bc-stat.good b{color:#047857}.bc-stat.bad b{color:#b91c1c}
+.bc-c-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#9ca3af}
+.bc-acts{display:flex;gap:6px;flex-wrap:wrap}
+.bc-stop{color:#b91c1c!important;border-color:#fecaca!important}
+.bc-steps{display:flex;align-items:center;gap:8px;margin-bottom:16px;font-size:12.5px;font-weight:700;color:#9ca3af}
+.bc-steps span.on{color:#8B1717}.bc-steps span.done{color:#047857}
+.bc-steps i{flex:1;height:2px;background:#f1f1f1;max-width:60px}
+.bc-foot{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.bc-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#374151;margin-top:12px}
+.bc-check input{width:16px;height:16px;accent-color:#b91c1c}
+.bc-sum{display:flex;gap:16px;align-items:center;background:#fdf2f2;border-radius:14px;padding:14px 16px}
+.bc-big{text-align:center;flex:none}
+.bc-big b{display:block;font-size:34px;font-weight:900;color:#8B1717;line-height:1}
+.bc-big span{font-size:11.5px;color:#7f1d1d;font-weight:700}
+.bc-sum-r{font-size:13px;color:#374151;display:flex;flex-direction:column;gap:4px}
+.bc-samples{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;background:#efeae2;border-radius:14px;padding:10px}
+.bc-s-who{font-size:11px;color:#6b7280;font-weight:700;margin-bottom:3px}
+.bc-test{border:1px solid #f0f0f0;border-radius:14px;padding:12px 14px;margin-top:12px}
+.bc-test.ok{border-color:#bbf7d0;background:#f0fdf4}
+.bc-row{display:flex;gap:8px;margin-bottom:6px}
+.bc-row .tpl-in{max-width:260px}
+.bc-rlist{max-height:340px;overflow-y:auto;border:1px solid #f0f0f0;border-radius:12px}
+.bc-r{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #f5f5f5;font-size:13px}
+.bc-r>div:first-child{display:flex;flex-direction:column;min-width:0}
+.bc-r span{font-size:11.5px;color:#9ca3af}
+.bc-r-st{font-size:12px;font-weight:700;text-align:right;display:flex;flex-direction:column}
+.bc-r-st small{font-weight:500;color:#b91c1c;max-width:220px}
+.bc-r-st.sent{color:#047857}.bc-r-st.failed{color:#b91c1c}.bc-r-st.queued,.bc-r-st.sending{color:#9ca3af}
+@media(max-width:768px){
+  body.pg-wa-broadcasts .mobile-topbar{display:none}
+  body.pg-wa-broadcasts .main{padding-top:calc(14px + env(safe-area-inset-top))}
+  #page-wa-broadcasts .topbar{flex-direction:column;align-items:stretch;gap:10px}
+  #page-wa-broadcasts .page-subtitle{display:none}
+  .bc-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .bc-sum{flex-direction:column;align-items:flex-start}
+  .bc-row{flex-direction:column}.bc-row .tpl-in{max-width:none}
+  #bc-modal .modal,#bc-rep-modal .modal{padding:18px}
+}

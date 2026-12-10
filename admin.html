@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261210e"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
-  <link rel="stylesheet" href="css/wa-templates.css?v=20261210"/>
+  <link rel="stylesheet" href="css/wa-templates.css?v=20261210b"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -255,6 +255,7 @@
     <div class="sidebar-link" onclick="showPage('wa-inbox');closeSidebar()"><span class="icon">💬</span> Leads Inbox <span id="wa-unread-badge" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:6px"></span></div>
     <div class="sidebar-link" onclick="showPage('wa-guests');closeSidebar()"><span class="icon">🔔</span> Guest Messages <span id="wa-unread-badge-g" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:6px"></span></div>
     <div class="sidebar-link" onclick="showPage('wa-templates');closeSidebar()"><span class="icon">📝</span> WA Templates</div>
+    <div class="sidebar-link" onclick="showPage('wa-broadcasts');closeSidebar()"><span class="icon">📣</span> Broadcasts</div>
     <div class="nav-sec-lbl">People</div>
     <div class="sidebar-link" onclick="showPage('contacts');closeSidebar()"><span class="icon">📇</span> Contacts</div>
     <div class="sidebar-link" onclick="showPage('users');closeSidebar()"><span class="icon">👥</span> Users</div>
@@ -699,6 +700,14 @@
     <div id="tpl-note"></div>
     <div class="tpl-bar"><div class="tpl-tabs sm" id="tpl-status"></div><input class="tpl-in" placeholder="Search templates…" oninput="TPL.q=this.value;tplRender()" style="max-width:240px"></div>
     <div class="tpl-grid" id="tpl-grid"></div>
+  </div>
+
+  <div class="page-view" id="page-wa-broadcasts">
+    <div class="topbar">
+      <div><div class="page-title">📣 Broadcasts</div><div class="page-subtitle">One approved template to a saved Contacts group — sent slowly in the background, with a test first</div></div>
+      <button class="btn btn-primary btn-sm" onclick="bcNew()">+ New broadcast</button>
+    </div>
+    <div id="bc-list" class="bc-list"></div>
   </div>
 
   <div class="page-view" id="page-today">
@@ -1300,6 +1309,21 @@
   </div>
 </div>
 
+<div class="modal-bd" id="bc-modal">
+  <div class="modal" style="max-width:860px;width:860px">
+    <div class="modal-hdr"><div class="modal-title">New broadcast</div><button class="modal-close" onclick="closeModal('bc-modal');loadBroadcasts()">✕</button></div>
+    <div class="bc-steps" id="bc-steps"></div>
+    <div id="bc-body"></div>
+  </div>
+</div>
+
+<div class="modal-bd" id="bc-rep-modal">
+  <div class="modal" style="max-width:720px;width:720px">
+    <div class="modal-hdr"><div class="modal-title" id="bc-rep-title">Report</div><button class="modal-close" onclick="closeModal('bc-rep-modal')">✕</button></div>
+    <div id="bc-rep-body"></div>
+  </div>
+</div>
+
 <div class="modal-bd" id="guest-ids-modal">
   <div class="modal" style="max-width:720px;width:720px">
     <div class="modal-hdr">
@@ -1748,9 +1772,10 @@
 
 <!-- SCRIPTS -->
 <script src="js/api.js?v=20261210c"></script>
-<script src="js/wa-inbox.js?v=20261210f" defer></script>
+<script src="js/wa-inbox.js?v=20261210g" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
+<script src="js/wa-broadcast.js?v=20261210" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1777,7 +1802,8 @@ const SIDEBAR_PERM_PAGES = {
   reviews: 'reviews', reels: 'reviews',
   'wa-inbox': 'whatsapp',    // Leads Inbox — team sees only chats assigned to them + unassigned (enforced server-side)
   'wa-guests': 'wa_guests',  // Guest Messages (notification number) — same rule
-  'wa-templates': null,      // can create Meta templates + see marketing setup — admin only
+  'wa-templates': null,
+  'wa-broadcasts': null,     // sends to many guests and costs money — admin only      // can create Meta templates + see marketing setup — admin only
   contacts: 'contacts',      // CRM — spend and booking money stripped server-side for team
   users: null, staff: null, 'site-settings': null, guides: null, addons: null, blog: null,
 };
@@ -1818,6 +1844,7 @@ function showPage(name) {
   
   if(name === 'calendar') { loadDatePricesForProp().then(() => renderAdvCalendar()); }
   if(name === 'today') loadToday();
+  if(name === 'wa-broadcasts') { if (typeof loadBroadcasts === 'function') loadBroadcasts(); else document.addEventListener('DOMContentLoaded', () => loadBroadcasts(), { once: true }); }
   if(name === 'wa-templates') { if (typeof loadWaTemplates === 'function') loadWaTemplates(); else document.addEventListener('DOMContentLoaded', () => loadWaTemplates(), { once: true }); }
   if(name === 'contacts') { if (typeof loadContacts === 'function') loadContacts(); else document.addEventListener('DOMContentLoaded', () => loadContacts(), { once: true }); }
   if(name === 'site-settings') loadSiteSettings();

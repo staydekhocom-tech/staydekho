@@ -380,6 +380,7 @@ const whatsappLeadSchema = new Schema({
   // out from the same business number they messaged.
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
   business_phone_id: { type: String, default: '' },
+  last_campaign:     { id: { type: Schema.Types.ObjectId, default: null }, name: String, at: Date },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 whatsappLeadSchema.index({ phone: 1, line: 1 }, { unique: true });
 
@@ -406,6 +407,48 @@ const crmSegmentSchema = new Schema({
   created_by: { type: String, default: '' },
 }, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, toJSON });
 
+// ── Broadcast campaign (Phase 3B). Recipients are snapshotted when the admin
+// confirms, so exactly the confirmed people get it, even if scheduled later.
+const waCampaignSchema = new Schema({
+  name:        { type: String, required: true },
+  status:      { type: String, default: 'draft', enum: ['draft', 'scheduled', 'sending', 'paused', 'done', 'cancelled'] },
+  provider:    { type: String, required: true, enum: ['interakt', 'meta'] },
+  line:        { type: String, default: 'leads', enum: ['leads', 'guests'] },
+  template:    { id: String, name: String, language: String, category: String, body: String, vars: Number },
+  mapping:     { type: Schema.Types.Mixed, default: [] },
+  audience:    { segment_id: String, name: String, filters: { type: Schema.Types.Mixed, default: {} } },
+  skip_recent: { type: Boolean, default: true },
+  rate:        { type: Number, default: 0 },        // ₹ per message, admin-entered estimate
+  tested_at:   { type: Date, default: null },
+  test_phone:  { type: String, default: '' },
+  scheduled_at: { type: Date, default: null },
+  started_at:  { type: Date, default: null },
+  finished_at: { type: Date, default: null },
+  total:       { type: Number, default: 0 },
+  skipped:     { type: Schema.Types.Mixed, default: {} },
+  fail_streak: { type: Number, default: 0 },
+  pause_reason: { type: String, default: '' },
+  created_by:  { type: String, default: '' },
+}, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, toJSON });
+
+const waCampaignRecipientSchema = new Schema({
+  campaign_id: { type: Schema.Types.ObjectId, ref: 'WACampaign', required: true },
+  key:         { type: String, default: '' },
+  phone:       { type: String, required: true },
+  name:        { type: String, default: '' },
+  params:      { type: [String], default: [] },
+  provider:    { type: String, default: '' },
+  status:      { type: String, default: 'queued', enum: ['queued', 'sending', 'sent', 'failed', 'cancelled'] },
+  claimed_at:  { type: Date, default: null },
+  sent_at:     { type: Date, default: null },
+  replied_at:  { type: Date, default: null },
+  message_id:  { type: Schema.Types.ObjectId, default: null },
+  error:       { type: String, default: '' },
+}, { toJSON });
+waCampaignRecipientSchema.index({ campaign_id: 1, phone: 1 }, { unique: true });
+waCampaignRecipientSchema.index({ campaign_id: 1, status: 1 });
+waCampaignRecipientSchema.index({ phone: 1, sent_at: -1 });
+
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
   'contacts', 'template', 'interactive', 'button', 'reaction', 'unknown'];
@@ -415,7 +458,8 @@ const whatsappMessageSchema = new Schema({
   lead_id:    { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', default: null, index: true },
   to_phone:   { type: String, default: '' },
   direction:  { type: String, required: true, enum: ['inbound', 'outbound'] },
-  kind:       { type: String, default: 'chat', enum: ['chat', 'notification'] },
+  kind:       { type: String, default: 'chat', enum: ['chat', 'notification', 'broadcast'] },
+  campaign_id: { type: Schema.Types.ObjectId, ref: 'WACampaign', default: null },
   type:       { type: String, default: 'text', enum: WA_MSG_TYPES },
   text:       { type: String, default: '' },
   media_url:  { type: String, default: '' },
@@ -439,6 +483,7 @@ const whatsappMessageSchema = new Schema({
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 whatsappMessageSchema.index({ wa_message_id: 1 }, { partialFilterExpression: { wa_message_id: { $type: 'string', $gt: '' } } });
 whatsappMessageSchema.index({ lead_id: 1, created_at: 1 });
+whatsappMessageSchema.index({ campaign_id: 1 }, { partialFilterExpression: { campaign_id: { $type: 'objectId' } } });
 
 // ── 27. WAQuickReply — "/price" style canned replies, managed in admin ──
 const waQuickReplySchema = new Schema({
@@ -487,4 +532,6 @@ module.exports = {
   WAPushSub:       mongoose.model('WAPushSub',       waPushSubSchema),
   CrmContact:      mongoose.model('CrmContact',      crmContactSchema),
   CrmSegment:      mongoose.model('CrmSegment',      crmSegmentSchema),
+  WACampaign:      mongoose.model('WACampaign',      waCampaignSchema),
+  WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };

@@ -164,7 +164,7 @@ async function backfillOnce() {
   backfillDone = true;
   const stale = await WhatsAppLead.find({ first_inbound_at: null }).limit(5000);
   for (const lead of stale) {
-    const msgs = await WhatsAppMessage.find({ lead_id: lead._id, kind: { $ne: 'notification' } }).sort({ created_at: 1 }).lean();
+    const msgs = await WhatsAppMessage.find({ lead_id: lead._id, kind: { $nin: ['notification', 'broadcast'] } }).sort({ created_at: 1 }).lean();
     const ins = msgs.filter(m => m.direction === 'inbound');
     const outs = msgs.filter(m => m.direction === 'outbound');
     if (!ins.length) continue;

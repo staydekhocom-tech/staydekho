@@ -524,10 +524,11 @@ function waMsgHtml(m, byWamid) {
   const cls = ['wa-msg', out ? 'out' : 'in'];
   if (m.status === 'failed') cls.push('failed');
   if (m.status === 'pending' && m._local) cls.push('pending');
-  if (m.kind === 'notification') cls.push('note');
+  if (m.kind === 'notification' || m.kind === 'broadcast') cls.push('note');
   const q = m.reply_to && byWamid[m.reply_to];
   const quote = m.reply_to ? `<div class="quote" onclick="waJump('${esc(m.reply_to)}')">${q ? esc((q.direction === 'inbound' ? '' : 'You: ') + (q.text || '📎 Media')).slice(0, 140) : '↩ Replying to an earlier message'}</div>` : '';
   const who = out && m.sender === 'auto-reply' ? '🤖 Auto-reply'
+    : out && m.kind === 'broadcast' ? '📣 Broadcast' + (String(m.sender || '').startsWith('broadcast:') ? ' · ' + esc(m.sender.slice(10)) : '')
     : out && m.kind === 'notification' ? '🔔 Auto notification' + (m.template_name ? ' · ' + esc(m.template_name) : '')
     : out && m.sender && !['system', 'admin'].includes(m.sender) && WA.me && m.sender !== currentUser().name ? esc(m.sender) : '';
   let text = m.text || '';
