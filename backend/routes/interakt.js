@@ -319,14 +319,40 @@ router.post('/leads/:id/reply', protect, canWa, async (req, res) => {
   sendResult(res, r);
 });
 
-// url must already be hosted (POST /api/uploads/image → Cloudinary).
+const waMedia = require('../services/waMedia');
+const sendUpload = require('multer')({ storage: require('multer').memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+router.post('/upload', protect, canWa, (req, res, next) => sendUpload.single('file')(req, res, e => {
+  if (e) return res.status(400).json({ error: e.code === 'LIMIT_FILE_SIZE' ? 'File is too big (max 25 MB)' : e.message });
+  next();
+}), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file' });
+  try { res.json(await waMedia.uploadForSend(req.file.buffer, req.file.originalname)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+// Public on purpose: Meta/Interakt download the file from here when sending.
+// The link is HMAC-signed, expires, and only resolves our own Cloudinary files.
+router.get('/f/:token', async (req, res) => {
+  const d = waMedia.readFileToken(req.params.token);
+  if (!d) return res.status(404).end();
+  try {
+    const f = await waMedia.openFile(d.u);
+    res.set({ 'Content-Type': d.m || f.contentType || 'application/octet-stream', 'Cache-Control': 'private, no-store' });
+    if (f.length) res.set('Content-Length', f.length);
+    f.stream.pipe(res);
+  } catch (e) { res.status(502).end(); }
+});
+
+// url must already be hosted (POST /api/wa/upload → Cloudinary).
 router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
-  const { url, caption, media_type, filename } = req.body;
+  const { url, caption, media_type, filename, mime } = req.body;
   if (!url) return res.status(400).json({ error: 'url is required' });
   const type = ['image', 'video', 'audio', 'document'].includes(media_type) ? media_type : 'image';
   const lead = await loadLead(req, res); if (!lead) return;
   if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });
-  const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type, url, caption: caption || '', filename });
+  const send_url = type === 'document' && waMedia.parseCloudinaryUrl(url)
+    ? waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, mime) : undefined;
+  const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type, url, send_url, mime: mime || '', caption: caption || '', filename });
   if (r.ok) emitLead(lead);
   sendResult(res, r);
 });

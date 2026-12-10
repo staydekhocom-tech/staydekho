@@ -79,4 +79,47 @@ async function openFile(url) {
   throw new Error(`File not available (${lastErr?.response?.status || lastErr?.message || 'error'})`);
 }
 
-module.exports = { rehost, openFile, parseCloudinaryUrl };
+// What the inbox may send, by extension. WhatsApp itself caps video/audio at
+// 16 MB and only plays mp4/3gp video, so other video goes out as .mp4
+// (Cloudinary converts on delivery).
+const SEND_TYPES = {
+  pdf: ['document', 'application/pdf'], doc: ['document', 'application/msword'],
+  docx: ['document', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  xls: ['document', 'application/vnd.ms-excel'], xlsx: ['document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ppt: ['document', 'application/vnd.ms-powerpoint'], pptx: ['document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  txt: ['document', 'text/plain'], csv: ['document', 'text/csv'],
+  jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], png: ['image', 'image/png'], webp: ['image', 'image/webp'],
+  mp4: ['video', 'video/mp4'], '3gp': ['video', 'video/3gpp'], mov: ['video', 'video/mp4'], webm: ['video', 'video/mp4'], mkv: ['video', 'video/mp4'],
+  mp3: ['audio', 'audio/mpeg'], m4a: ['audio', 'audio/mp4'], aac: ['audio', 'audio/aac'], ogg: ['audio', 'audio/ogg'], opus: ['audio', 'audio/ogg'], amr: ['audio', 'audio/amr'],
+};
+const SEND_LIMIT = { image: 5, video: 16, audio: 16, document: 25 };  // MB
+
+async function uploadForSend(buffer, originalname) {
+  if (!cloudinary) throw Object.assign(new Error('File storage is not configured'), { status: 503 });
+  const ext = String(originalname || '').split('.').pop().toLowerCase();
+  const t = SEND_TYPES[ext];
+  if (!t) throw Object.assign(new Error('This file type can’t be sent on WhatsApp. Use PDF, Word, Excel, PowerPoint, photo, mp4 video or audio.'), { status: 400 });
+  const [media_type, mime] = t;
+  if (buffer.length > SEND_LIMIT[media_type] * 1024 * 1024) throw Object.assign(new Error(`WhatsApp allows ${media_type}s up to ${SEND_LIMIT[media_type]} MB`), { status: 400 });
+  let url = await upload(buffer, media_type, originalname);
+  if (media_type === 'video' && !/\.(mp4|3gp)$/i.test(url)) url = url.replace(/\.[a-z0-9]+$/i, '.mp4');
+  return { url, media_type, mime, filename: String(originalname).replace(/[\r\n"]/g, '_').slice(0, 120), size: buffer.length };
+}
+
+// Short-lived public link for the provider to fetch a stored file from us.
+const crypto = require('crypto');
+const sig = s => crypto.createHmac('sha256', process.env.JWT_SECRET || 'dev').update('wa-file:' + s).digest('base64url');
+function signFileLink(base, url, mime, hours = 12) {
+  const payload = Buffer.from(JSON.stringify({ u: url, m: mime || '', e: Date.now() + hours * 3600e3 })).toString('base64url');
+  return `${base}/api/wa/f/${payload}.${sig(payload)}`;
+}
+function readFileToken(token) {
+  const [payload, s] = String(token || '').split('.');
+  if (!payload || !s) return null;
+  const a = Buffer.from(sig(payload)), b = Buffer.from(s);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  let d; try { d = JSON.parse(Buffer.from(payload, 'base64url').toString()); } catch { return null; }
+  return d && d.e > Date.now() && parseCloudinaryUrl(d.u) ? d : null;
+}
+
+module.exports = { rehost, openFile, parseCloudinaryUrl, uploadForSend, signFileLink, readFileToken };

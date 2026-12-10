@@ -151,14 +151,16 @@ async function deliver(opts, msg) {
   if (msg.type === 'text') result = await provider.sendText(to, msg.text, { replyTo: opts.replyTo });
   else if (msg.type === 'template') result = await provider.sendTemplate(to, msg);
   else if (msg.type === 'interactive') result = await provider.sendInteractive(to, msg.interactive);
-  else result = await provider.sendMedia(to, msg, { replyTo: opts.replyTo });
+  // send_url: a link the provider can fetch (PDFs can't be served publicly
+  // from Cloudinary); url stays the stored copy the inbox shows.
+  else result = await provider.sendMedia(to, { ...msg, url: msg.send_url || msg.url }, { replyTo: opts.replyTo });
 
   const kind = opts.kind || 'chat';
   const lead = opts.lead || (kind === 'notification' ? await WhatsAppLead.findOne({ phone: to, line: lineFor(provider.name) }) : null);
   const record = {
     lead_id: lead?._id || null, to_phone: to, direction: 'outbound', kind, campaign_id: opts.campaignId || null,
     type: msg.type, text: msg.text || msg.caption || msg.interactive?.body || '',
-    media_url: msg.url || '', media_filename: msg.filename || '',
+    media_url: msg.url || '', media_filename: msg.filename || '', media_mime: msg.mime || '',
     media_type: ['image', 'video', 'audio', 'document', 'sticker'].includes(msg.type) ? msg.type : '',
     reply_to: opts.replyTo || '',
     template_name: msg.type === 'template' ? msg.name : '',

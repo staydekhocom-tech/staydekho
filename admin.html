@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261210e"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261211"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261210d"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1177,14 +1177,22 @@
           <div class="wa-thread-empty"><span class="big">💬</span>Pick a chat from the left.<br>Chats waiting for a reply are on top.</div>
         </div>
         <div id="wa-qr-pop" class="wa-qr-pop"></div>
+        <div id="wa-att-pop" class="wa-att-pop">
+          <button onclick="waPickFile('image')"><i style="background:#7c3aed">🖼️</i>Photo</button>
+          <button onclick="waPickFile('document')"><i style="background:#2563eb">📄</i>Document</button>
+          <button onclick="waPickFile('video')"><i style="background:#db2777">🎥</i>Video</button>
+          <button onclick="waPickFile('audio')"><i style="background:#ea580c">🎵</i>Audio</button>
+          <button onclick="waAttClose();waToggleQr()"><i style="background:#ca8a04">⚡</i>Quick reply</button>
+          <button onclick="waAttClose();waOpenTemplate()"><i style="background:#16a34a">📋</i>Template</button>
+        </div>
         <div id="wa-ai-bar" class="wa-ai-bar"></div>
         <div id="wa-replying" class="wa-replying"></div>
         <div id="wa-qchips" class="wa-qchips"></div>
         <div class="wa-ptr" id="wa-ptr">↓ Pull to refresh</div>
         <div class="wa-composer">
-          <input type="file" id="wa-media-input" accept="image/*" style="display:none" onchange="waSendPhoto(this.files[0])">
+          <input type="file" id="wa-media-input" style="display:none" onchange="waSendFile(this.files[0])">
           <button class="wa-ibtn" title="Quick replies ( / )" onclick="waToggleQr()">⚡</button>
-          <button class="wa-ibtn" title="Send photo" onclick="document.getElementById('wa-media-input').click()">📎</button>
+          <button class="wa-ibtn" title="Attach photo, document, video or audio" onclick="waAttToggle()">📎</button>
           <button class="wa-ibtn" title="Send approved template (works outside 24h)" onclick="waOpenTemplate()">📋</button>
           <button class="wa-ibtn wa-ai-btn" id="wa-ai-btn" title="✨ AI: draft a reply" onclick="waAiSuggest()" style="display:none">✨</button>
           <textarea id="wa-input" rows="1" placeholder="Type a message  ·  / for quick replies" onkeydown="waInputKey(event)" oninput="waInputChange(this)"></textarea>
@@ -1804,8 +1812,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261211b"></script>
-<script src="js/wa-inbox.js?v=20261211b" defer></script>
+<script src="js/api.js?v=20261211c"></script>
+<script src="js/wa-inbox.js?v=20261211c" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>

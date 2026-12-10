@@ -669,20 +669,47 @@ async function waSend() {
   if (WA.active === id) waRenderThread(true);
 }
 
-async function waSendPhoto(file) {
+const WA_ACCEPT = {
+  image: 'image/jpeg,image/png,image/webp',
+  document: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv',
+  video: 'video/*',
+  audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.amr',
+};
+function waAttToggle() {
+  if (document.getElementById('wa-input').disabled) { showAdminToast('24h window is closed — use a 📋 template', 'error'); return; }
+  document.getElementById('wa-qr-pop')?.classList.remove('on');
+  document.getElementById('wa-att-pop').classList.toggle('on');
+}
+function waAttClose() { document.getElementById('wa-att-pop')?.classList.remove('on'); }
+document.addEventListener('click', e => { if (!e.target.closest('#wa-att-pop') && !e.target.closest('[onclick="waAttToggle()"]')) waAttClose(); });
+function waPickFile(kind) {
+  waAttClose();
+  const inp = document.getElementById('wa-media-input');
+  inp.accept = WA_ACCEPT[kind] || ''; inp.click();
+}
+// Captions go with photos/videos/documents; WhatsApp drops them on audio.
+async function waSendFile(file) {
   const fileInput = document.getElementById('wa-media-input');
   if (!file || !WA.active) return;
-  const id = WA.active;
-  const caption = document.getElementById('wa-input').value.trim();
-  showAdminToast('Uploading photo…', 'success');
+  const id = WA.active, input = document.getElementById('wa-input');
+  const caption = input.value.trim();
+  const temp = { id: 'tmp' + Date.now(), _local: true, direction: 'outbound', kind: 'chat', type: 'text', text: `📎 ${file.name} — uploading…`, status: 'pending', created_at: new Date().toISOString(), sender: currentUser().name };
+  WA.msgs.push(temp); waRenderThread(true);
+  const drop = () => { const i = WA.msgs.indexOf(temp); if (i >= 0) WA.msgs.splice(i, 1); };
   try {
-    const { url } = await api.uploadImage(file);
-    const r = await api.waSendMedia(id, url, caption, 'image');
-    if (caption) { document.getElementById('wa-input').value = ''; }
-    if (r.message && WA.active === id && !WA.msgs.some(m => m.id === r.message.id)) { WA.msgs.push(r.message); waRenderThread(true); }
+    const up = await api.waUpload(file);
+    temp.text = `📎 ${file.name} — sending…`; if (WA.active === id) waRenderThread(true);
+    const r = await api.waSendMedia(id, up.url, up.media_type === 'audio' ? '' : caption, up.media_type, { filename: up.filename, mime: up.mime });
+    if (caption && up.media_type !== 'audio' && input.value.trim() === caption) { input.value = ''; waInputChange(input); }
+    drop();
+    if (r.message && !WA.msgs.some(m => m.id === r.message.id)) WA.msgs.push(r.message);
   } catch (e) {
-    showAdminToast('Photo not sent: ' + e.message, 'error');
-  } finally { fileInput.value = ''; }
+    temp.status = 'failed'; temp.text = `📎 ${file.name}`; temp.error = { detail: e.message };
+    showAdminToast('Not sent: ' + e.message, 'error');
+  } finally {
+    fileInput.value = '';
+    if (WA.active === id) waRenderThread(true);
+  }
 }
 
 // ── details pane ────────────────────────────────────────
