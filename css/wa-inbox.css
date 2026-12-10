@@ -408,6 +408,7 @@
   .m-card-acts{display:flex;gap:8px;margin-top:10px}
   .m-card-acts:empty{display:none}
   .m-act{flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:13px;padding:10px 0;border-radius:11px}
+  .m-act.m-id{background:#f5f3ff;color:#6d28d9;border:none;font-family:inherit;cursor:pointer}
   .m-act.call{background:#eff6ff;color:#1d4ed8}.m-act.wa{background:#ecfdf5;color:#047857}
   .m-act:active{transform:scale(.97)}
   .m-card-more{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:8px;padding-bottom:2px}

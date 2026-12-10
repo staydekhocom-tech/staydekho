@@ -276,6 +276,7 @@ function crmRenderProfile() {
       return `<div class="crm-ev"><div class="crm-dot" style="background:${col}"></div><div class="crm-ev-body">
         <div class="crm-ev-top"><b>🏡 ${esc(b.property || 'Property')}</b><span style="color:${col}">${lbl}</span></div>
         <div class="crm-ev-sub">${crmDate(b.checkin, true)} → ${crmDate(b.checkout)} · ${b.nights || '?'}N · 👥 ${b.guests || '?'} · ${esc(CRM_PLAT[b.platform] || 'Direct')}${money}${b.booking_no ? ` · SD-${String(b.booking_no).padStart(4, '0')}` : ''}</div>
+        ${b.guest_id_count ? `<button class="crm-id-btn" onclick="openGuestIds('${b.id}', ${esc(JSON.stringify(c.name || ''))})">🪪 Guest IDs (${b.guest_id_count})</button>` : ''}
       </div></div>`;
     }
     const ch = e.ch;

@@ -320,7 +320,7 @@ const api = {
   waAssignUser:  (id, user_id) => request('PUT', `/wa/leads/${id}/assign`, { user_id }),
   waReplyTo:     (id, text, reply_to) => request('POST', `/wa/leads/${id}/reply`, { text, reply_to }),
   waAgents:      () => request('GET', '/wa/agents'),
-  waTemplates:   () => request('GET', '/wa/templates'),
+  waTemplates:   (line) => request('GET', '/wa/templates' + (line ? `?line=${encodeURIComponent(line)}` : '')),
   waQuickReplies:      () => request('GET', '/wa/quick-replies'),
   waAddQuickReply:     (body) => request('POST', '/wa/quick-replies', body),
   waEditQuickReply:    (id, body) => request('PUT', `/wa/quick-replies/${id}`, body),

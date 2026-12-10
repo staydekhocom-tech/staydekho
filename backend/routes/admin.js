@@ -235,6 +235,7 @@ router.get('/today', teamOrAdmin('bookings'), async (_req, res) => {
       property_id:       b.property_id?._id?.toString(),
       property_name:     b.property_id?.name,
       property_location: b.property_id?.location,
+      guest_id_count:    withGuestIdCount(b).guest_id_count,
     });
 
     res.json({

@@ -2,6 +2,7 @@
 // both WhatsApp lines and website sign-ups. Only hand-entered fields live in
 // CrmContact; everything else is recomputed so it can never drift.
 const { Booking, WhatsAppLead, User, CrmContact } = require('../db/models');
+const { withGuestIdCount } = require('../db/guestIds');
 
 const STAYED = ['confirmed', 'checked_in', 'checked_out'];
 const PLATFORM_LBL = { direct: 'Direct', airbnb: 'Airbnb', booking_com: 'Booking.com', agoda: 'Agoda', mmt_goibibo: 'MMT/Goibibo', walkin: 'Walk-in' };
@@ -237,11 +238,14 @@ async function get(key, role) {
   if (!a) return null;
   const m = a.manual || {};
   const money = ['amount', 'total_amount', 'balance_amount'];
+  // ID photos can be big legacy blobs, so only this contact's bookings are read, and only to count them.
+  const idDocs = await Booking.find({ _id: { $in: a.bookings.map(b => b._id) } }).select('guest_id_photos').lean();
+  const idCount = new Map(idDocs.map(d => [String(d._id), withGuestIdCount(d).guest_id_count]));
   return {
     ...forRole(a.summary, role),
     manual: { name: m.name || '', email: m.email || '', city: m.city || '', birthday: m.birthday || '', anniversary: m.anniversary || '', tags: m.tags || [], notes: m.notes || '', no_promo: !!m.no_promo, updated_by: m.updated_by || '', updated_at: m.updated_at || null },
     booking_list: a.bookings.map(b => {
-      const o = { id: String(b._id), booking_no: b.booking_no, property: b.property, property_id: b.property_id, checkin: b.checkin, checkout: b.checkout, nights: b.nights, guests: b.guests, status: b.status, platform: b.platform, created_at: b.created_at, balance_paid: b.balance_paid, amount: b.amount, total_amount: b.total_amount, balance_amount: b.balance_amount };
+      const o = { id: String(b._id), booking_no: b.booking_no, property: b.property, property_id: b.property_id, checkin: b.checkin, checkout: b.checkout, nights: b.nights, guests: b.guests, status: b.status, platform: b.platform, created_at: b.created_at, balance_paid: b.balance_paid, guest_id_count: idCount.get(String(b._id)) || 0, amount: b.amount, total_amount: b.total_amount, balance_amount: b.balance_amount };
       if (role !== 'admin') money.forEach(f => delete o[f]);
       return o;
     }),

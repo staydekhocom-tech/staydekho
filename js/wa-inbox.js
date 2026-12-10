@@ -937,13 +937,17 @@ async function waOpenTemplate() {
   document.getElementById('wat-params').value = '';
   document.getElementById('wat-vars').innerHTML = '';
   document.getElementById('wat-preview').innerHTML = '';
-  if (!WA.templates) {
+  // Templates belong to one number, so the list depends on which line this chat is on.
+  const line = waLineOf(WA.byId[WA.active] || {});
+  WA.tplByLine = WA.tplByLine || {};
+  if (!WA.tplByLine[line]) {
     sel.innerHTML = '<option>Loading templates…</option>';
     try {
-      const r = await api.waTemplates();
-      WA.templates = (r.templates || []).filter(t => !t.status || /approved/i.test(t.status));
-    } catch { WA.templates = []; }
+      const r = await api.waTemplates(line);
+      WA.tplByLine[line] = (r.templates || []).filter(t => !t.status || /approved/i.test(t.status));
+    } catch { WA.tplByLine[line] = []; }
   }
+  WA.templates = WA.tplByLine[line];
   sel.innerHTML = '<option value="">— Pick an approved template —</option>' + WA.templates.map((t, i) => `<option value="${i}">${esc(t.name)} (${esc(t.language || 'en')})</option>`).join('') + '<option value="manual">✏️ Type template name manually</option>';
   document.getElementById('wat-manual').style.display = WA.templates.length ? 'none' : 'block';
   if (!WA.templates.length) sel.value = 'manual';

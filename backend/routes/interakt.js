@@ -13,6 +13,7 @@ const leadScore = require('../services/waLeadScore');
 const waPush = require('../services/waPush');
 const wa = require('../services/waProvider');
 const inbox = require('../services/waInbox');
+const tpl = require('../services/waTemplates');
 
 // ── Interakt webhook ─────────────────────────────────────
 // Interakt doesn't document a signature we can rely on, so when
@@ -254,11 +255,27 @@ router.get('/notifications', protect, adminOnly, async (req, res) => {
 });
 
 router.get('/templates', protect, canWa, async (req, res) => {
-  const p = req.query.provider ? wa.get(req.query.provider) : wa.active();
+  // A template only works from the WABA it was approved on, so pick by the chat's line.
+  const p = req.query.provider ? wa.get(req.query.provider) : tpl.providerFor(req.query.line);
   if (!p) return res.status(400).json({ error: 'Unknown provider' });
   const r = await p.listTemplates();
   if (!r.ok) return res.status(502).json({ error: r.error?.detail || 'Could not list templates', provider: p.name });
   res.json({ provider: p.name, templates: r.templates });
+});
+
+// ── Templates manager (admin) ───────────────────────────
+const tplErr = (res, e) => res.status(e.status || 500).json({ error: e.message });
+router.get('/tpl', protect, adminOnly, async (req, res) => {
+  try { res.json(await tpl.listAll({ fresh: req.query.fresh === '1' })); } catch (e) { tplErr(res, e); }
+});
+router.post('/tpl', protect, adminOnly, async (req, res) => {
+  try { res.json(await tpl.create(req.body || {})); } catch (e) { tplErr(res, e); }
+});
+router.put('/tpl/vars', protect, adminOnly, async (req, res) => {
+  try { res.json({ mapping: await tpl.saveVars(String(req.body?.id || ''), req.body?.mapping) }); } catch (e) { tplErr(res, e); }
+});
+router.post('/tpl/preview', protect, adminOnly, async (req, res) => {
+  try { res.json(await tpl.preview(req.body?.id, req.body?.key, req.body?.mapping)); } catch (e) { tplErr(res, e); }
 });
 
 // People a chat can be assigned to.

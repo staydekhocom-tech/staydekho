@@ -1,0 +1,71 @@
+/* ── WhatsApp Templates manager (admin.html → page-wa-templates) ── */
+.tpl-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tpl-tabs button{border:1px solid #e5e7eb;background:#fff;border-radius:12px;padding:9px 14px;font-size:13.5px;font-weight:700;color:#374151;cursor:pointer;font-family:inherit}
+.tpl-tabs button small{font-weight:600;color:#9ca3af;margin-left:4px}
+.tpl-tabs button.on{background:#8B1717;border-color:#8B1717;color:#fff}
+.tpl-tabs button.on small{color:#fde2e2}
+.tpl-tabs.sm{margin:0}
+.tpl-tabs.sm button{border-radius:999px;padding:6px 12px;font-size:12.5px}
+.tpl-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tpl-in{border:1px solid #e5e7eb;border-radius:9px;padding:8px 10px;font-size:13.5px;font-family:inherit;background:#fff;width:100%;color:#111827;box-sizing:border-box}
+.tpl-in:focus{outline:none;border-color:var(--red)}
+textarea.tpl-in{resize:vertical;line-height:1.45}
+.tpl-info,.tpl-warn{border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
+.tpl-info{background:#eff6ff;color:#1e3a8a}
+.tpl-warn{background:#fef2f2;color:#991b1b}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.tpl-card{background:#fff;border:1px solid #f0f0f0;border-radius:16px;padding:14px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.04);display:flex;flex-direction:column;gap:8px;min-width:0}
+.tpl-card:hover{border-color:#fde2e2;box-shadow:0 4px 18px rgba(139,23,23,.08)}
+.tpl-c-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tpl-c-top b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace}
+.tpl-st{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap;flex:none}
+.tpl-c-meta{font-size:11.5px;color:#9ca3af;font-weight:600}
+.tpl-c-prev{background:#efeae2;border-radius:12px;padding:10px;max-height:220px;overflow:hidden;position:relative}
+.tpl-c-prev::after{content:'';position:absolute;left:0;right:0;bottom:0;height:24px;background:linear-gradient(transparent,#efeae2)}
+.tpl-c-why{font-size:12px;color:#b91c1c}
+.tpl-c-todo{font-size:12px;font-weight:700;color:#b45309}
+
+.tpl-bubble{background:#fff;border-radius:8px 8px 8px 2px;padding:8px 10px;font-size:13px;line-height:1.45;color:#111b21;box-shadow:0 1px 1px rgba(0,0,0,.08);max-width:100%;word-wrap:break-word}
+.tpl-b-h{font-weight:800;margin-bottom:4px}
+.tpl-b-media{background:#e5e7eb;border-radius:6px;height:70px;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:12px;margin-bottom:6px}
+.tpl-b-f{font-size:11.5px;color:#8696a0;margin-top:4px}
+.tpl-b-btns{display:flex;flex-direction:column;gap:3px;margin-top:3px}
+.tpl-b-btn{background:#fff;border-radius:8px;text-align:center;color:#00a5f4;font-size:13px;font-weight:600;padding:7px;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.tpl-var{display:inline-block;background:#fef3c7;color:#92400e;border-radius:6px;padding:0 5px;font-weight:700;font-size:12px}
+.tpl-filled{background:#dcfce7;color:#166534;border-radius:4px;padding:0 3px}
+
+.tpl-d-meta{font-size:12.5px;color:#6b7280;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tpl-d-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.tpl-phone{background:#efeae2;border-radius:14px;padding:14px;min-height:140px}
+.tpl-lbl{display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+label.tpl-lbl{text-transform:none;letter-spacing:0;font-size:12px}
+.tpl-lbl .tpl-help{text-transform:none;letter-spacing:0;font-weight:500}
+.tpl-help{font-size:11.5px;color:#9ca3af;font-weight:500;line-height:1.4}
+.tpl-map-row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.tpl-map-row select,.tpl-map-row input{border:1px solid #e5e7eb;border-radius:8px;padding:6px 8px;font-size:13px;font-family:inherit;flex:1;min-width:120px}
+.tpl-c-res{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.tpl-c-res button{text-align:left;border:1px solid #f0f0f0;background:#fafafa;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;font-family:inherit}
+.tpl-c-res button small{color:#9ca3af}
+.tpl-d-acts{margin-top:14px;display:flex;justify-content:flex-end}
+.tpl-form{display:flex;flex-direction:column;gap:10px;min-width:0}
+.tpl-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tpl-mini{border:1px dashed #d1d5db;background:#fff;border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;font-family:inherit;color:#374151;font-weight:600}
+.tpl-mini:hover{border-color:var(--red);color:var(--red)}
+.tpl-ex{background:#fafafa;border:1px solid #f0f0f0;border-radius:10px;padding:8px 10px;margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.tpl-ex .tpl-map-row{margin:0}
+.tpl-btn-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.tpl-btn-row>span{font-size:12px;font-weight:700;color:#6b7280;flex:none;width:58px}
+.tpl-x{border:none;background:none;color:#9ca3af;cursor:pointer;font-size:14px;flex:none}
+
+@media(max-width:768px){
+  body.pg-wa-templates .mobile-topbar{display:none}
+  body.pg-wa-templates .main{padding-top:calc(14px + env(safe-area-inset-top))}
+  #page-wa-templates .topbar{flex-direction:column;align-items:stretch;gap:10px}
+  #page-wa-templates .page-subtitle{display:none}
+  .tpl-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tpl-tabs button{flex:none}
+  .tpl-bar .tpl-in{max-width:none!important}
+  .tpl-grid{grid-template-columns:minmax(0,1fr)}
+  .tpl-d-grid{grid-template-columns:minmax(0,1fr)}
+  #tpl-detail-modal .modal,#tpl-new-modal .modal{padding:18px}
+}
