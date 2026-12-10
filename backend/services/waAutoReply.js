@@ -149,9 +149,10 @@ async function catchUpList(now = new Date()) {
   return out;
 }
 
-async function catchUpSend(now = new Date()) {
+async function catchUpSend(now = new Date(), exclude = []) {
   const cfg = await getConfig();
-  const list = await catchUpList(now);
+  const skip = new Set(exclude.map(String));
+  const list = (await catchUpList(now)).filter(l => !skip.has(String(l._id)));
   let sent = 0, failed = 0;
   for (const lead of list) {
     const claimed = await WhatsAppLead.findOneAndUpdate(

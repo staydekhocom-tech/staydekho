@@ -502,9 +502,10 @@ router.get('/autoreply/catchup', protect, adminOnly, async (req, res) => {
 });
 router.post('/autoreply/catchup', protect, adminOnly, async (req, res) => {
   try {
-    const list = await autoReply.catchUpList();
+    const exclude = Array.isArray(req.body?.exclude) ? req.body.exclude.map(String) : [];
+    const list = (await autoReply.catchUpList()).filter(l => !exclude.includes(String(l._id)));
     if (Number(req.body?.confirm_count) !== list.length) return res.status(409).json({ error: `The list changed (now ${list.length} chats). Check again and confirm.`, count: list.length });
-    res.json(await autoReply.catchUpSend());
+    res.json(await autoReply.catchUpSend(new Date(), exclude));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
