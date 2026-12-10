@@ -18,6 +18,7 @@ function validDocRequest(kind, req) {
 
 const INR = n => Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 });
 const fmtD = s => { try { return new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return s || '—'; } };
+const { invoiceData } = require('../services/invoiceDoc');
 const bookingCode = b => `SD-${String(b.booking_no || 0).padStart(4, '0')}`;
 
 // ── Guest Invoice (public — no auth, link goes out over WhatsApp/SMS) ──
@@ -31,49 +32,8 @@ router.get('/invoice/:id', async (req, res) => {
     const property = escDeep(await Property.findById(booking.property_id).lean());
     const prop = property || {};
 
-    const nights_  = booking.nights || 1;
-    const totalAmt = Number(booking.total_amount || booking.amount || 0);
-    // Slab: try 5% first; if back-calculated per-night base > ₹7500 → 18%
-    let gstRate = 0.05;
-    if ((totalAmt / nights_) / 1.05 > 7500) gstRate = 0.18;
-    const gstPct    = Math.round(gstRate * 100);
-    const preGstAmt = Math.round(totalAmt / (1 + gstRate));
-    const halfGst   = Math.round(((totalAmt - preGstAmt) / 2) * 100) / 100;
-    const gstAmt    = halfGst * 2;
-
-    const payment = await Payment.findOne({
-      booking_id: booking._id,
-      status:     'captured',
-    }).sort({ created_at: -1 }).lean();
-
-    const advanceAmt = Number(booking.amount || 0);
-    const balanceAmt = Number(booking.balance_amount || 0) || Math.max(0, totalAmt - advanceAmt);
-    const fullyPaid  = booking.balance_paid || booking.status === 'checked_out';
-    const amtPaid    = fullyPaid ? totalAmt : (payment ? Math.round(payment.amount / 100) : advanceAmt);
-    const balDue     = fullyPaid ? 0 : balanceAmt;
-
-    const isProforma = !fullyPaid;
-    const docType    = isProforma ? 'PROFORMA INVOICE' : 'TAX INVOICE';
-    const docColor   = isProforma ? '#d97706' : '#8B1717';
-
-    let bookingNo = booking.booking_no;
-    if (!bookingNo) {
-      bookingNo = await Booking.countDocuments({ created_at: { $lte: booking.created_at || new Date() } });
-      Booking.findByIdAndUpdate(booking._id, { booking_no: bookingNo }).catch(() => {});
-    }
-    const code = `SD-${String(bookingNo).padStart(4, '0')}`;
-
-    const invDateSrc  = isProforma ? booking.created_at : (booking.balance_paid_at || booking.created_at);
-    const invYear     = new Date(invDateSrc || Date.now()).getFullYear();
-    const invoiceNo   = `${isProforma ? 'PRO' : 'INV'}-${invYear}-${String(bookingNo).padStart(4, '0')}`;
-    const invoiceDate = (() => { try { return new Date(invDateSrc).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return '—'; } })();
-    const statusColor = fullyPaid && !isProforma ? '#16a34a'
-      : { confirmed: '#16a34a', pending: '#d97706', cancelled: '#dc2626', checked_in: '#2563eb', checked_out: '#6b7280' }[booking.status] || '#6b7280';
-    const statusLabel = fullyPaid && !isProforma ? 'Fully Paid ✓'
-      : (booking.status || 'pending').replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
-    const phone = process.env.BUSINESS_PHONE || '+91 87699 05983';
-    const email = process.env.BUSINESS_EMAIL || 'info@staydekho.com';
-    const gstin = process.env.BUSINESS_GSTIN || 'GSTIN: 08XXXXX0000X1ZX';
+    const d = await invoiceData(booking);
+    const { nights_, totalAmt, gstPct, halfGst, gstAmt, amtPaid, balDue, isProforma, docType, docColor, code, invoiceNo, invoiceDate, statusColor, statusLabel, phone, email, gstin } = d;
     const inr   = n => '₹' + INR(n);
 
     setDocHeaders(res);

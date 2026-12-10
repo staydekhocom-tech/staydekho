@@ -122,4 +122,4 @@ function readFileToken(token) {
   return d && d.e > Date.now() && parseCloudinaryUrl(d.u) ? d : null;
 }
 
-module.exports = { rehost, openFile, parseCloudinaryUrl, uploadForSend, signFileLink, readFileToken };
+module.exports = { rehost, openFile, parseCloudinaryUrl, uploadForSend, signFileLink, readFileToken, upload, isConfigured: () => !!cloudinary };

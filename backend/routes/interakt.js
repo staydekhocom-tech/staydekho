@@ -400,6 +400,30 @@ router.get('/media/:msgId', protect, canWa, async (req, res) => {
   }
 });
 
+// Invoice PDF as a WhatsApp document. Only a booking made with this chat's
+// own phone number, so one guest's invoice can't go to another by mistake.
+const samePhone = (a, b) => String(a || '').replace(/\D/g, '').slice(-10) === String(b || '').replace(/\D/g, '').slice(-10);
+router.post('/leads/:id/send-invoice', protect, canWa, async (req, res) => {
+  if (!isAdmin(req) && !req.user.permissions?.includes('bookings')) return res.status(403).json({ error: 'Access required: bookings' });
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — the guest has to message first.', code: 'window_closed' });
+  if (!require('mongoose').isValidObjectId(req.body?.booking_id)) return res.status(400).json({ error: 'Pick a booking' });
+  if (!waMedia.isConfigured()) return res.status(503).json({ error: 'File storage is not configured' });
+  try {
+    const bk = await Booking.findById(req.body.booking_id).select('guest_phone').lean();
+    if (!bk || !samePhone(bk.guest_phone, lead.phone)) return res.status(404).json({ error: "That booking isn't on this guest's phone number" });
+    const { buffer, filename, booking } = await require('../services/invoiceDoc').invoicePdf(bk._id);
+    const url = await waMedia.upload(buffer, 'document', filename);
+    const prop = booking.property_id ? await require('../db/models').Property.findById(booking.property_id).select('name').lean() : null;
+    const f = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const caption = `Here's your invoice for ${prop?.name || 'your stay'}, ${f(booking.checkin)}–${f(booking.checkout)} 🧾`;
+    const send_url = waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, 'application/pdf');
+    const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type: 'document', url, send_url, mime: 'application/pdf', filename, caption });
+    if (r.ok) emitLead(lead);
+    sendResult(res, r);
+  } catch (e) { console.error('Invoice PDF send failed:', e.message); res.status(e.status || 500).json({ error: e.message }); }
+});
+
 // ── Razorpay payment links (admin only: money) ─────────────
 const payLink = require('../services/waPayLink');
 router.get('/leads/:id/pay-links', protect, adminOnly, async (req, res) => {

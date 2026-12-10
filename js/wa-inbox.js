@@ -678,8 +678,34 @@ const WA_ACCEPT = {
 function waAttToggle() {
   if (document.getElementById('wa-input').disabled) { showAdminToast('24h window is closed — use a 📋 template', 'error'); return; }
   document.getElementById('wa-att-pay').style.display = waIsAdmin() ? '' : 'none';
+  document.getElementById('wa-att-inv').style.display = waIsAdmin() || (currentUser().permissions || []).includes('bookings') ? '' : 'none';
   document.getElementById('wa-qr-pop')?.classList.remove('on');
   document.getElementById('wa-att-pop').classList.toggle('on');
+}
+async function waSendInvoice(bookingId) {
+  const l = WA.byId[WA.active]; if (!l) return;
+  if (document.getElementById('wa-input').disabled) { showAdminToast('24h window is closed — the guest has to message first', 'error'); return; }
+  if (!confirm(`Send the invoice PDF to ${l.name || '+' + l.phone} on WhatsApp?`)) return;
+  showAdminToast('Making invoice PDF…', 'success');
+  try {
+    const r = await api.waSendInvoice(l.id, bookingId);
+    if (r.message && WA.active === l.id && !WA.msgs.some(m => m.id === r.message.id)) { WA.msgs.push(r.message); waRenderThread(true); }
+    showAdminToast('🧾 Invoice sent', 'success');
+  } catch (e) { showAdminToast('Invoice not sent: ' + e.message, 'error'); }
+}
+// 📎 → Invoice: pick one of this number's bookings.
+async function waPickInvoice() {
+  waAttClose();
+  const l = WA.byId[WA.active]; if (!l) return;
+  let rows;
+  try { rows = (WA.bk[l.id] && WA.bk[l.id].length ? WA.bk[l.id] : await api.waLeadBookings(l.id)).filter(b => b.status !== 'cancelled'); }
+  catch (e) { showAdminToast(e.message, 'error'); return; }
+  if (!rows.length) { showAdminToast('No booking found with this phone number', 'error'); return; }
+  if (rows.length === 1) return waSendInvoice(rows[0].id);
+  const f = d => new Date(String(d).slice(0, 10) + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+  const pick = prompt('Which booking?\n' + rows.map((b, i) => `${i + 1}. ${b.property || 'Villa'} · ${f(b.checkin)} → ${f(b.checkout)}`).join('\n'), '1');
+  const b = rows[Number(pick) - 1];
+  if (b) waSendInvoice(b.id);
 }
 function waAttClose() { document.getElementById('wa-att-pop')?.classList.remove('on'); }
 document.addEventListener('click', e => { if (!e.target.closest('#wa-att-pop') && !e.target.closest('[onclick="waAttToggle()"]')) waAttClose(); });
@@ -869,7 +895,7 @@ function waRenderGuestDetails(box, l) {
       <div class="bk-top"><b>${b.booking_no ? 'SD-' + String(b.booking_no).padStart(4, '0') : 'Booking'}</b><span style="color:${col}">● ${esc(lbl)}</span></div>
       <div class="bk-prop">🏡 ${esc(b.property || 'Property')}</div>
       <div class="bk-dates">📅 ${fmt(b.checkin)} → ${fmt(b.checkout)} · ${b.nights || '?'}N · 👥 ${b.guests || '?'}${b.platform && b.platform !== 'direct' ? ' · ' + esc(b.platform.replace('_', '.')) : ''}</div>
-      ${money}</div>`;
+      ${money}${b.total_amount != null && b.status !== 'cancelled' ? `<button class="wa-bk-inv" onclick="waSendInvoice('${b.id}')">🧾 Send invoice PDF</button>` : ''}</div>`;
   };
   box.innerHTML = `<div class="wa-dp">
     <div style="display:flex;justify-content:space-between;align-items:center">

@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261211b"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261211c"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261210d"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1184,6 +1184,7 @@
           <button onclick="waPickFile('audio')"><i style="background:#ea580c">🎵</i>Audio</button>
           <button onclick="waAttClose();waToggleQr()"><i style="background:#ca8a04">⚡</i>Quick reply</button>
           <button onclick="waAttClose();waOpenTemplate()"><i style="background:#16a34a">📋</i>Template</button>
+          <button id="wa-att-inv" onclick="waPickInvoice()"><i style="background:#8B1717">🧾</i>Invoice</button>
           <button id="wa-att-pay" onclick="waPayOpen()"><i style="background:#0f766e">💳</i>Payment link</button>
         </div>
         <div id="wa-ai-bar" class="wa-ai-bar"></div>
@@ -1831,8 +1832,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261211d"></script>
-<script src="js/wa-inbox.js?v=20261211d" defer></script>
+<script src="js/api.js?v=20261211e"></script>
+<script src="js/wa-inbox.js?v=20261211e" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>

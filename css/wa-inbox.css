@@ -510,3 +510,4 @@
 .wa-pay-row small{display:block;color:#9ca3af;font-size:11.5px;margin-top:2px}
 .wa-pay-acts{display:flex;gap:4px;flex:none;align-items:flex-start}
 .wa-pay-acts button{border:1px solid #e5e7eb;background:#fff;border-radius:8px;width:30px;height:30px;cursor:pointer}
+.wa-bk-inv{margin-top:8px;border:1px solid #f0d5d5;background:#fff;color:#8B1717;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}

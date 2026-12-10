@@ -311,6 +311,7 @@ const api = {
   waSetStatus: (leadId, status) => request('PUT', `/interakt/leads/${leadId}/status`, { status }),
   waSetNotes:  (leadId, notes) => request('PUT', `/interakt/leads/${leadId}/notes`, { notes }),
   waSendMedia: (leadId, url, caption, media_type, extra = {}) => request('POST', `/interakt/leads/${leadId}/send-media`, { url, caption, media_type, ...extra }),
+  waSendInvoice:   (id, booking_id) => request('POST', `/wa/leads/${id}/send-invoice`, { booking_id }),
   waPayLinks:      (id) => request('GET', `/wa/leads/${id}/pay-links`),
   waPayLinkCreate: (id, body) => request('POST', `/wa/leads/${id}/pay-link`, body),
   waPayLinkCancel: (linkId) => request('POST', `/wa/pay-links/${linkId}/cancel`),
