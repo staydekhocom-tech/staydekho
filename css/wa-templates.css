@@ -122,3 +122,46 @@ label.tpl-lbl{text-transform:none;letter-spacing:0;font-size:12px}
   .bc-row{flex-direction:column}.bc-row .tpl-in{max-width:none}
   #bc-modal .modal,#bc-rep-modal .modal{padding:18px}
 }
+
+/* ── Automations (page-wa-automations) ── */
+#au-body{display:flex;flex-direction:column;gap:12px;max-width:980px}
+.au-card{background:#fff;border:1px solid #f0f0f0;border-radius:16px;padding:14px 16px;box-shadow:0 2px 12px rgba(0,0,0,.04)}
+.au-h{font-size:15px;font-weight:800;margin-top:10px}
+.au-h span{font-size:12.5px;font-weight:500;color:#9ca3af;margin-left:6px}
+.au-rails{display:flex;flex-direction:column;gap:10px}
+.au-rails-f{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13px;color:#374151}
+.au-rails-f label{display:flex;gap:6px;align-items:center}
+.au-rails-f .tpl-in{width:auto;padding:6px 8px}
+.au-list{padding:4px 16px}
+.au-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f5f5f5}
+.au-row:last-child{border-bottom:0}
+.au-row>div:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.au-row b{font-size:14px}
+.au-row small{font-size:12px;color:#9ca3af}
+.au-row small a{color:#8B1717;font-weight:700;cursor:pointer}
+.au-row .bad,.au-card .bad{color:#b91c1c}
+.au-always{font-size:11.5px;color:#9ca3af;font-weight:700;white-space:nowrap}
+.au-jlist{display:flex;flex-direction:column;gap:10px}
+.au-j.on{border-color:#bbf7d0;box-shadow:0 2px 12px rgba(22,163,74,.08)}
+.au-ed{border-top:1px solid #f5f5f5;margin-top:12px;padding-top:12px}
+.au-sw{position:relative;display:inline-block;width:42px;height:24px;flex:none;cursor:pointer}
+.au-sw input{opacity:0;width:0;height:0}
+.au-sw i{position:absolute;inset:0;background:#d1d5db;border-radius:999px;transition:.2s}
+.au-sw i:before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.au-sw input:checked+i{background:#16a34a}
+.au-sw input:checked+i:before{transform:translateX(18px)}
+.au-sw.dis{opacity:.5;cursor:default}
+.au-kw{border:1px solid #f0f0f0;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.au-kw-top{display:flex;gap:8px;align-items:center}
+.au-kw-opts{display:flex;gap:14px;flex-wrap:wrap}
+@media(max-width:768px){
+  body.pg-wa-automations .mobile-topbar{display:none}
+  body.pg-wa-automations .main{padding-top:calc(14px + env(safe-area-inset-top))}
+  #page-wa-automations .page-subtitle{display:none}
+  .au-h span{display:block;margin:2px 0 0}
+  .au-rails-f{flex-direction:column;align-items:flex-start}
+  .au-row{align-items:flex-start}
+}
+.bc-row .btn{white-space:nowrap;flex:none}
+.au-when{flex-direction:row!important;align-items:center}
+.au-j .btn-sm{white-space:nowrap}

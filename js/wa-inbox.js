@@ -528,6 +528,9 @@ function waMsgHtml(m, byWamid) {
   const q = m.reply_to && byWamid[m.reply_to];
   const quote = m.reply_to ? `<div class="quote" onclick="waJump('${esc(m.reply_to)}')">${q ? esc((q.direction === 'inbound' ? '' : 'You: ') + (q.text || '📎 Media')).slice(0, 140) : '↩ Replying to an earlier message'}</div>` : '';
   const who = out && m.sender === 'auto-reply' ? '🤖 Auto-reply'
+    : out && m.sender === 'auto:keyword' ? '🤖 Keyword reply'
+    : out && /^auto:lead_followup/.test(m.sender || '') ? '🤖 Auto follow-up'
+    : out && /^auto(-test)?:/.test(m.sender || '') ? '🤖 Automation'
     : out && m.kind === 'broadcast' ? '📣 Broadcast' + (String(m.sender || '').startsWith('broadcast:') ? ' · ' + esc(m.sender.slice(10)) : '')
     : out && m.kind === 'notification' ? '🔔 Auto notification' + (m.template_name ? ' · ' + esc(m.template_name) : '')
     : out && m.sender && !['system', 'admin'].includes(m.sender) && WA.me && m.sender !== currentUser().name ? esc(m.sender) : '';

@@ -179,6 +179,12 @@ const FIELDS = [
   { id: 'last_stay', label: 'Last stay date', fallback: 'your last trip' },
   { id: 'next_stay', label: 'Next stay date', fallback: 'soon' },
   { id: 'stays', label: 'Number of stays', fallback: '1' },
+  { id: 'booking_villa', label: 'Booking: villa', fallback: 'your villa' },
+  { id: 'checkin_date', label: 'Booking: check-in date', fallback: 'your check-in' },
+  { id: 'checkout_date', label: 'Booking: check-out date', fallback: 'your check-out' },
+  { id: 'booking_guests', label: 'Booking: guests', fallback: 'your group' },
+  { id: 'booking_no', label: 'Booking: number', fallback: 'your booking' },
+  { id: 'occasion', label: 'Occasion (Birthday / Anniversary)', fallback: 'special day' },
   { id: 'text', label: 'Fixed text' },
 ];
 const FIELD_IDS = FIELDS.map(f => f.id);
@@ -213,6 +219,12 @@ function fillVars(mapping, contact, n) {
     last_stay: fmtDay(c.last_stay),
     next_stay: fmtDay(c.next_stay),
     stays: c.stays ? String(c.stays) : '',
+    booking_villa: c.booking?.property,
+    checkin_date: fmtDay(c.booking?.checkin),
+    checkout_date: fmtDay(c.booking?.checkout),
+    booking_guests: c.booking?.guests ? String(c.booking.guests) : '',
+    booking_no: c.booking?.booking_no ? 'SD-' + String(c.booking.booking_no).padStart(4, '0') : '',
+    occasion: c.occasion,
   };
   return Array.from({ length: n }, (_, i) => {
     const m = mapping[i] || { src: 'text', value: '' };

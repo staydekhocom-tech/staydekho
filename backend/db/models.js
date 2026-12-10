@@ -449,6 +449,22 @@ waCampaignRecipientSchema.index({ campaign_id: 1, phone: 1 }, { unique: true });
 waCampaignRecipientSchema.index({ campaign_id: 1, status: 1 });
 waCampaignRecipientSchema.index({ phone: 1, sent_at: -1 });
 
+// One row per automated send attempt. (automation, ref) is unique, so a journey
+// can never message the same booking/lead twice even if two runs overlap.
+const waAutoLogSchema = new Schema({
+  automation: { type: String, required: true },
+  ref:        { type: String, required: true },
+  phone:      { type: String, default: '' },
+  name:       { type: String, default: '' },
+  status:     { type: String, default: 'sending', enum: ['sending', 'sent', 'failed', 'skipped'] },
+  reason:     { type: String, default: '' },
+  message_id: { type: Schema.Types.ObjectId, default: null },
+  at:         { type: Date, default: Date.now },
+}, { toJSON });
+waAutoLogSchema.index({ automation: 1, ref: 1 }, { unique: true });
+waAutoLogSchema.index({ phone: 1, at: -1 });
+waAutoLogSchema.index({ at: -1 });
+
 // ── 26. WhatsAppMessage — ek contact ki poori chat + outbound notifications ──
 const WA_MSG_TYPES = ['', 'text', 'image', 'video', 'audio', 'document', 'location', 'sticker',
   'contacts', 'template', 'interactive', 'button', 'reaction', 'unknown'];
@@ -533,5 +549,6 @@ module.exports = {
   CrmContact:      mongoose.model('CrmContact',      crmContactSchema),
   CrmSegment:      mongoose.model('CrmSegment',      crmSegmentSchema),
   WACampaign:      mongoose.model('WACampaign',      waCampaignSchema),
+  WAAutoLog:       mongoose.model('WAAutoLog',       waAutoLogSchema),
   WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };

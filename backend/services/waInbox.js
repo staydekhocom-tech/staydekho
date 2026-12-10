@@ -88,6 +88,7 @@ async function recordInbound(n) {
   if (msg.media_type) require('./waMedia').rehost(msg).catch(e => console.error('WA media rehost failed:', e.message));
   require('./waPush').notifyNewMessage(lead, msg).catch(e => console.error('WA push failed:', e.message));
   events.emit('message', { lead: lead.toJSON(), message: msg.toJSON() });
+  require('./waAutomations').onInbound(lead, n.text || '').catch(e => console.error('WA keyword reply failed:', e.message));
   return { lead, msg };
 }
 

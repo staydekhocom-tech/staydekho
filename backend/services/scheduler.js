@@ -35,12 +35,16 @@ async function runDailyReminders() {
       guest_phone: { $exists: true, $ne: '' },
     }).populate('property_id', 'name caretaker_name caretaker_phone manager_name manager_phone map_url travel_guide_url').lean();
 
+    const autos = require('./waAutomations');
+    const on = {};
+    for (const k of ['checkin_reminder', 'balance_reminder', 'caretaker_alert', 'review_request']) on[k] = await autos.builtinOn(k).catch(() => true);
     for (const b of arriving) {
       const prop = b.property_id || {};
-      await notifyGuestCheckinReminder(b, prop).catch(() => {});
-      if (b.balance_amount > 0) {
+      if (on.checkin_reminder) await notifyGuestCheckinReminder(b, prop).catch(() => {});
+      if (on.balance_reminder && b.balance_amount > 0) {
         await notifyGuestBalanceDue(b, prop.name || 'StayDekho Property').catch(() => {});
       }
+      if (!on.caretaker_alert) continue;
       // Caretaker gets the same-day guest details
       await notifyCaretakerCheckinReminder(b, prop).catch(() => {});
       // Manager also gets caretaker-style reminder (reuse same function, same template)
@@ -60,7 +64,7 @@ async function runDailyReminders() {
       guest_phone: { $exists: true, $ne: '' },
     }).populate('property_id', 'name').lean();
 
-    for (const b of departed) {
+    for (const b of on.review_request ? departed : []) {
       const propName = b.property_id?.name || 'StayDekho Property';
       await notifyGuestReviewRequest(b, propName).catch(() => {});
     }
@@ -76,6 +80,7 @@ async function runEveningWelfare() {
     const today = istDate(0);
     console.log(`🌅 Evening welfare check: checkin_today=${today}`);
 
+    if (!(await require('./waAutomations').builtinOn('evening_welfare').catch(() => true))) return console.log('🌅 Evening welfare is switched off');
     const checkedInToday = await Booking.find({
       checkin:     today,
       status:      { $in: ['confirmed', 'checked_in'] },
@@ -119,6 +124,8 @@ function startScheduler() {
   cron.schedule('*/10 * * * *', runWaFollowUps);
   cron.schedule('* * * * *', runWaAutoReply);
   require('./waBroadcast').startWorker();
+  // Journeys: every 15 min, quiet hours are checked inside.
+  cron.schedule('*/15 * * * *', () => require('./waAutomations').run().catch(e => console.error('❌ WA automations error:', e.message)));
   // 04:30 UTC = 10:00 AM IST — morning reminders + caretaker alerts
   cron.schedule('30 4 * * *', runDailyReminders, { timezone: 'UTC' });
   // 12:30 UTC = 6:00 PM IST — evening welfare check
