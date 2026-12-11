@@ -2763,7 +2763,9 @@ function injectPropertySEO(p, reviews) {
 
   // Title: "<Villa>, <Location> — ₹X/night | StayDekho"
   const title = `${p.title}, ${loc}${price ? ' — ' + price : ''} | StayDekho`;
-  document.title = title;
+  // On /villas/<slug> the server already wrote title/meta/canonical/lodging schema.
+  const serverSeo = !!window.__SD_PROP_SLUG;
+  if (!serverSeo) document.title = title;
 
   // Description: rich, keyword-friendly, 1-2 lines. Markdown/HTML strip karo (warna Google pe ** dikhega)
   const cleanDesc = String(p.description || '').replace(/[*_#`>]/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -2772,6 +2774,7 @@ function injectPropertySEO(p, reviews) {
     : `Book ${p.title} — a private ${beds} group stay in ${loc}${maxG ? ' for up to ' + maxG + ' guests' : ''}. Direct booking, best price, verified homestay by StayDekho.`;
 
   const setMeta = (sel, val) => { const el = document.querySelector(sel); if (el) el.setAttribute('content', val); };
+  if (!serverSeo) {
   setMeta('meta[name="description"]', desc);
   setMeta('#og-title', title);
   setMeta('#og-description', desc);
@@ -2783,6 +2786,7 @@ function injectPropertySEO(p, reviews) {
   if (!canon) { canon = document.createElement('link'); canon.rel = 'canonical'; document.head.appendChild(canon); }
   const prettyUrl = p.slug ? 'https://www.staydekho.com/villas/' + p.slug : location.href.split('#')[0];
   canon.href = prettyUrl;
+  }
 
   // Rating from real reviews (agar hain)
   let ratingBlock = {};
@@ -2822,7 +2826,7 @@ function injectPropertySEO(p, reviews) {
 
   // Purane inject kiye schema hatao, naye daalo
   document.querySelectorAll('script[data-sd-seo]').forEach(s => s.remove());
-  [lodging, faqPage].forEach(obj => {
+  (serverSeo ? [faqPage] : [lodging, faqPage]).forEach(obj => {
     const s = document.createElement('script');
     s.type = 'application/ld+json';
     s.setAttribute('data-sd-seo', '1');
