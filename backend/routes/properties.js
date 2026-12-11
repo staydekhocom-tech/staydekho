@@ -210,6 +210,8 @@ router.post('/', protect, teamOrAdmin('properties'), upload.array('images', 70),
       caretaker_phone: data.caretaker_phone || '',
     });
 
+    try { created.slug = await require('../services/propertySlug').assign(created.toObject()); }
+    catch (e) { console.error('Property slug failed:', e.message); }
     res.status(201).json({ property: normalize(created.toObject()) });
   } catch (err) {
     serverError(res, err);

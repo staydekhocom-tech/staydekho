@@ -32,10 +32,9 @@
   <meta id="og-image"       property="og:image"       content=""/>
   <meta id="og-url"         property="og:url"         content=""/>
 
-  <!-- Static fallback canonical — overwritten by injectPropertySEO() with the
-       real ?id= URL once the property loads. Without this tag, crawlers that
-       don't wait for JS see no canonical at all. -->
-  <link rel="canonical" href="https://www.staydekho.com/property.html"/>
+  <!-- No static canonical: on /villas/<slug> the server writes the right one
+       (routes/seo.js); a fixed /property.html here made all villas look like
+       one page to Google. injectPropertySEO() still sets it after load. -->
 
   <link rel="icon" type="image/png" href="images/favicon.png"/>
   <meta name="twitter:card" content="summary_large_image"/>
@@ -1413,7 +1412,8 @@ function showToast(msg, type='') {
    LOAD PROPERTY
 ═══════════════════════════════════════════════════ */
 async function loadProperty() {
-  const id = qs('id');
+  // /villas/<slug> pages get the id injected by the server (routes/seo.js).
+  const id = qs('id') || window.__SD_PROP_ID;
   if (!id) {
     // Soft 404 — property.html with no ?id= has nothing to show. A static
     // page can't return a real HTTP status, so noindex is the closest
@@ -1429,6 +1429,13 @@ async function loadProperty() {
       api.getAvailability(id).catch(() => ({ booked: [] })),
       api.getDatePrices(id).catch(() => ({ date_prices: [] })),
     ]);
+    // Old property.html?id= links move to the clean villa URL (live site only;
+    // /villas/ is served through Vercel → api.staydekho.com/seo).
+    if (property.slug && !location.pathname.startsWith('/villas/') && /(^|\.)staydekho\.com$/.test(location.hostname)) {
+      const q = new URLSearchParams(location.search); q.delete('id');
+      location.replace('/villas/' + property.slug + (q.toString() ? '?' + q : '') + location.hash);
+      return;
+    }
     PROP = property;
     BOOKED_RANGES = availRes.booked || [];
     // Build date-price lookup
@@ -1981,7 +1988,7 @@ async function loadSimilarProperties(p) {
     }
     grid.innerHTML = others.map(x => {
       const img = cldUrl(x.main_image, 800)||FALLBACK_IMG;
-      return `<a class="sim-card" href="property.html?id=${x.id}">
+      return `<a class="sim-card" href="${x.slug ? '/villas/' + x.slug : 'property.html?id=' + x.id}">
         <img src="${esc(img)}" alt="${esc(x.title||x.name)}" onerror="this.src='${FALLBACK_IMG}'"/>
         <div class="sim-card-body">
           <div class="sim-card-title">${esc(x.title||x.name)}</div>
@@ -2769,12 +2776,13 @@ function injectPropertySEO(p, reviews) {
   setMeta('#og-title', title);
   setMeta('#og-description', desc);
   setMeta('#og-image', p.main_image || '');
-  setMeta('#og-url', location.href);
+  setMeta('#og-url', p.slug ? 'https://www.staydekho.com/villas/' + p.slug : location.href);
 
   // Canonical URL
   let canon = document.querySelector('link[rel="canonical"]');
   if (!canon) { canon = document.createElement('link'); canon.rel = 'canonical'; document.head.appendChild(canon); }
-  canon.href = location.href.split('#')[0];
+  const prettyUrl = p.slug ? 'https://www.staydekho.com/villas/' + p.slug : location.href.split('#')[0];
+  canon.href = prettyUrl;
 
   // Rating from real reviews (agar hain)
   let ratingBlock = {};
@@ -2791,7 +2799,7 @@ function injectPropertySEO(p, reviews) {
     '@type': 'LodgingBusiness',
     name: p.title,
     description: desc,
-    url: location.href.split('#')[0],
+    url: p.slug ? 'https://www.staydekho.com/villas/' + p.slug : location.href.split('#')[0],
     image: images,
     priceRange: price || '₹₹',
     address: { '@type': 'PostalAddress', addressLocality: loc.split(',')[0].trim(), addressRegion: 'Rajasthan', addressCountry: 'IN' },

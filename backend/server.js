@@ -139,6 +139,8 @@ app.use('/api/crm',           require('./routes/crm'));
 
 // ── Public invoice & payout pages (no auth needed) ───
 app.use('/',                  require('./routes/invoice'));
+// ── Villa pages for Google (Vercel proxies www/villas/* here) ──
+app.use('/seo',               require('./routes/seo'));
 
 // ── Dynamic Sitemap ───────────────────────────────────
 app.get('/api/sitemap.xml', async (req, res) => {
@@ -163,7 +165,7 @@ app.get('/api/sitemap.xml', async (req, res) => {
     const [posts, guides, props] = await Promise.all([
       BlogPost.find({ published: true }).select('slug updated_at published_at').lean(),
       TravelGuide.find({ published: true }).select('slug created_at').lean(),
-      Property.find({ status: 'Active' }).select('_id updated_at').lean(),
+      Property.find({ status: 'Active' }).select('_id slug updated_at').lean(),
     ]);
 
     const blogUrls = posts.map(p => ({
@@ -179,7 +181,7 @@ app.get('/api/sitemap.xml', async (req, res) => {
     }));
 
     const propUrls = props.map(p => ({
-      loc: `${BASE}/property.html?id=${p._id}`,
+      loc: p.slug ? `${BASE}/villas/${p.slug}` : `${BASE}/property.html?id=${p._id}`,
       lastmod: (p.updated_at || new Date()).toISOString().split('T')[0],
       priority: '0.85', changefreq: 'weekly',
     }));
@@ -317,6 +319,8 @@ connectDB().then(async () => {
   console.log('🍃 Database: MongoDB Atlas connected');
   try { await require('./services/waMigrate').run(); }
   catch (e) { console.error('WA migrate error (continuing):', e.message); }
+  try { const n = await require('./services/propertySlug').ensureAll(); if (n) console.log(`🔗 Villa URLs created for ${n} properties`); }
+  catch (e) { console.error('Property slug error (continuing):', e.message); }
   startScheduler();
 }).catch(err => {
   console.error('Startup failed:', err);

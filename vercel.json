@@ -62,5 +62,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/villas/:slug",
+      "destination": "https://api.staydekho.com/seo/villas/:slug"
+    }
   ]
 }

@@ -54,6 +54,7 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages
+- **Villa URLs** (2026-12-11): `www.staydekho.com/villas/<slug>`. Vercel rewrite proxies it to `api.staydekho.com/seo/villas/<slug>` (`routes/seo.js`), which fetches the live `property.html` (cached 10 min) and writes that villa's title/description/canonical/LodgingBusiness schema + `<base href="/">` into the HTML, so Google doesn't need JS. `Property.slug` is created once (boot `propertySlug.ensureAll()` + on create) and NEVER changed on rename (links/rankings). `property.html?id=` JS-redirects to the slug URL on the live site; sitemap lists slug URLs. Don't add a static canonical back to property.html.
 - Pattern for new SEO landing pages: static HTML page (not the dynamic `/travel-guide.html` system), e.g. `udaipur-private-pool-villas.html`, `udaipur-travel-guide.html` — add to `sitemap-static.xml` + internal links from `index.html` footer
 
 ## Team access (restricted admin dashboard, no financial data)

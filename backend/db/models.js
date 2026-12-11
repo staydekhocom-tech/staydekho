@@ -60,6 +60,9 @@ const propertySchema = new Schema({
   manager_name:      { type: String, default: '' },
   manager_phone:     { type: String, default: '' },   // WhatsApp notifications ke liye
   travel_guide_url:  { type: String, default: '' },   // Area guide PDF/link — checkin reminder mein jaata hai
+  // Public URL /villas/<slug>. Set once and kept when the name changes, so
+  // links and Google rankings don't break.
+  slug:              { type: String, default: undefined, index: { unique: true, sparse: true } },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
 
 // ── 3. Booking ─────────────────────────────────────────

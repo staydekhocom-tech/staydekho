@@ -544,10 +544,12 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
     const checkin  = document.getElementById('filter-checkin')?.value  || '';
     const checkout = document.getElementById('filter-checkout')?.value || '';
     const guests   = document.getElementById('filter-guests')?.value   || '';
-    let bookUrl = `property.html?id=${p.id}`;
-    if (checkin)  bookUrl += `&checkin=${encodeURIComponent(checkin)}`;
-    if (checkout) bookUrl += `&checkout=${encodeURIComponent(checkout)}`;
-    if (guests)   bookUrl += `&guests=${encodeURIComponent(guests)}`;
+    const bq = new URLSearchParams();
+    if (!p.slug) bq.set('id', p.id);
+    if (checkin)  bq.set('checkin', checkin);
+    if (checkout) bq.set('checkout', checkout);
+    if (guests)   bq.set('guests', guests);
+    const bookUrl = (p.slug ? `/villas/${p.slug}` : 'property.html') + (bq.toString() ? '?' + bq : '');
 
     return `
       <a href="${bookUrl}" class="property-card">
@@ -705,7 +707,7 @@ const sorted = sortProps(list);
             '@type': 'LodgingBusiness',
             name: p.title || p.name,
             description: (p.description || '').replace(/[*_#`]/g, '').slice(0, 120),
-            url: `https://www.staydekho.com/property.html?id=${p._id || p.id}`,
+            url: p.slug ? `https://www.staydekho.com/villas/${p.slug}` : `https://www.staydekho.com/property.html?id=${p._id || p.id}`,
             image: p.main_image || p.images?.[0] || '',
             address: { '@type': 'PostalAddress', addressLocality: p.location || 'Udaipur', addressRegion: 'Rajasthan', addressCountry: 'IN' },
             priceRange: p.price ? `₹${p.price.toLocaleString('en-IN')}/night` : '₹₹',

@@ -2467,7 +2467,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
     const STAR  = `<svg width="13" height="13" viewBox="0 0 24 24" fill="#8B1717"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
 
     const renderCards = (props) => props.map(p => `
-      <a href="property.html?id=${p.id}" class="property-card">
+      <a href="${p.slug ? '/villas/' + p.slug : 'property.html?id=' + p.id}" class="property-card">
         <div class="card-img-wrap">
           <img src="${cldUrl(p.main_image, 800)}" alt="${esc(p.title)}" loading="lazy"/>
           ${p.badge ? `<span class="card-badge">${p.badge}</span>` : ''}
