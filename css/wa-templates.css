@@ -203,3 +203,5 @@ label.tpl-lbl{text-transform:none;letter-spacing:0;font-size:12px}
   .ai-cmp-ab{grid-template-columns:1fr}
   .wa-ai-bar{flex-direction:column;align-items:stretch}
 }
+.ai-burst{display:block}
+.sidebar-link .icon .ai-burst{display:inline-block;vertical-align:-2px}

@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261211c"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
-  <link rel="stylesheet" href="css/wa-templates.css?v=20261210d"/>
+  <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
   <style>
@@ -257,7 +257,7 @@
     <div class="sidebar-link" onclick="showPage('wa-templates');closeSidebar()"><span class="icon">📝</span> WA Templates</div>
     <div class="sidebar-link" onclick="showPage('wa-broadcasts');closeSidebar()"><span class="icon">📣</span> Broadcasts</div>
     <div class="sidebar-link" onclick="showPage('wa-automations');closeSidebar()"><span class="icon">⚙️</span> Automations</div>
-    <div class="sidebar-link" onclick="showPage('wa-ai');closeSidebar()"><span class="icon">✨</span> AI Assistant</div>
+    <div class="sidebar-link" onclick="showPage('wa-ai');closeSidebar()"><span class="icon"><svg class="ai-burst" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.3 9.8L13.2 1.9M13.4 10.3L17.4 5.5M14.1 11.3L21.7 8.9M14.1 12.6L20.1 14.2M13.5 13.6L18.8 19.6M12.4 14.2L13.4 20.3M11.1 14.0L8.0 21.4M10.2 13.2L5.0 16.7M9.8 12.0L1.8 12.2M10.1 10.8L4.8 7.6M11.0 10.0L7.6 2.8" stroke="#D97757" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg></span> AI Assistant</div>
     <div class="nav-sec-lbl">People</div>
     <div class="sidebar-link" onclick="showPage('contacts');closeSidebar()"><span class="icon">📇</span> Contacts</div>
     <div class="sidebar-link" onclick="showPage('users');closeSidebar()"><span class="icon">👥</span> Users</div>
@@ -1196,7 +1196,7 @@
           <button class="wa-ibtn" title="Quick replies ( / )" onclick="waToggleQr()">⚡</button>
           <button class="wa-ibtn" title="Attach photo, document, video or audio" onclick="waAttToggle()">📎</button>
           <button class="wa-ibtn" title="Send approved template (works outside 24h)" onclick="waOpenTemplate()">📋</button>
-          <button class="wa-ibtn wa-ai-btn" id="wa-ai-btn" title="✨ AI: draft a reply" onclick="waAiSuggest()" style="display:none">✨</button>
+          <button class="wa-ibtn wa-ai-btn" id="wa-ai-btn" title="✨ AI: draft a reply" onclick="waAiSuggest()" style="display:none"><svg class="ai-burst" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12.3 9.8L13.2 1.9M13.4 10.3L17.4 5.5M14.1 11.3L21.7 8.9M14.1 12.6L20.1 14.2M13.5 13.6L18.8 19.6M12.4 14.2L13.4 20.3M11.1 14.0L8.0 21.4M10.2 13.2L5.0 16.7M9.8 12.0L1.8 12.2M10.1 10.8L4.8 7.6M11.0 10.0L7.6 2.8" stroke="#D97757" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg></button>
           <textarea id="wa-input" rows="1" placeholder="Type a message  ·  / for quick replies" onkeydown="waInputKey(event)" oninput="waInputChange(this)"></textarea>
           <button class="wa-send" id="wa-send-btn" title="Send" onclick="waSend()">➤</button>
         </div>
