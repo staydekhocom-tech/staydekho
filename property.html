@@ -1508,8 +1508,11 @@ function render(p, host, reviews) {
   const img      = i => HERO_IMAGES[i] || HERO_IMAGES[0];
   const imgMain  = i => cldUrl(img(i), 1200);
   const imgThumb = i => cldUrl(img(i), 800);
-  const avg  = p.rating ? Number(p.rating).toFixed(1) : '4.8';
   const rcnt = reviews.length || p.review_count || 0;
+  // Never show a made-up rating: with no reviews the property is "New".
+  const avg  = reviews.length
+    ? (reviews.reduce((s, r) => s + (Number(r.rating) || 5), 0) / reviews.length).toFixed(1)
+    : (rcnt && p.rating ? Number(p.rating).toFixed(1) : null);
   const amens = Array.isArray(p.amenities) ? p.amenities : [];
   const wished = !!p.wishlisted;
 
@@ -1612,9 +1615,9 @@ function render(p, host, reviews) {
           <div>
             <h1 class="prop-title">${esc(p.title)}</h1>
             <div class="prop-meta">
-              <span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--dark)">${STAR_SVG} ${avg}</span>
+              ${avg ? `<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--dark)">${STAR_SVG} ${avg}</span>
               <span class="sep">·</span>
-              <span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('reviews-section').scrollIntoView({behavior:'smooth'})">${rcnt} review${rcnt!==1?'s':''}</span>
+              <span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('reviews-section').scrollIntoView({behavior:'smooth'})">${rcnt} review${rcnt!==1?'s':''}</span>` : `<span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--dark)">${STAR_SVG} New</span>`}
               <span class="sep">·</span>
               <span class="loc">${PIN_SVG} ${esc(p.location||'')}</span>
               ${p.badge?`<span class="sep">·</span><span style="color:var(--red);font-weight:700">${esc(p.badge)}</span>`:''}
@@ -1766,8 +1769,8 @@ function render(p, host, reviews) {
         <!-- Reviews -->
         <div class="prop-section reveal" id="reviews-section">
           <h3 style="display:flex;align-items:center;gap:8px">
-            ${STAR_SVG} ${avg}
-            <span style="font-weight:500;color:var(--gray-500);font-size:.95rem">· ${rcnt} Review${rcnt!==1?'s':''}</span>
+            ${avg ? `${STAR_SVG} ${avg}
+            <span style="font-weight:500;color:var(--gray-500);font-size:.95rem">· ${rcnt} Review${rcnt!==1?'s':''}</span>` : `Reviews <span style="font-weight:500;color:var(--gray-500);font-size:.95rem">· New listing</span>`}
           </h3>
           <div class="reviews-grid" id="reviews-grid">
             ${reviews.length
@@ -1801,9 +1804,9 @@ function render(p, host, reviews) {
         <div class="bk-widget">
           <div class="bk-price" id="bk-price-display">₹${fmt(p.price)} <span>/ night</span></div>
           <div class="bk-rating">
-            ${STAR_SVG} <strong>${avg}</strong>
+            ${avg ? `${STAR_SVG} <strong>${avg}</strong>
             <span style="color:var(--gray-300)">·</span>
-            <span>${rcnt} review${rcnt!==1?'s':''}</span>
+            <span>${rcnt} review${rcnt!==1?'s':''}</span>` : `${STAR_SVG} <strong>New</strong>`}
             ${p.badge?`<span style="color:var(--gray-300)">·</span><span style="color:var(--red);font-weight:700">${esc(p.badge)}</span>`:''}
           </div>
           <div class="bk-dates">
