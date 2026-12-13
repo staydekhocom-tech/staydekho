@@ -35,7 +35,7 @@ const SD = {
 
   // ── DESTINATIONS (homepage chips) ─────────────────────────────
   destinations: [
-    'Udaipur', 'Mount Abu', 'Jawai', 'Ranthambore',
+    'Mount Abu', 'Jawai', 'Ranthambore',
     'Jodhpur', 'Jaisalmer', 'Jaipur', 'Ajmer',
     'Pushkar', 'Goa', 'Manali', 'Shimla',
     'Lonavala', 'Mussoorie',
