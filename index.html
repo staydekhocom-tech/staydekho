@@ -1785,7 +1785,6 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
   </div>
   <div class="marquee-track" id="marquee-track">
     <!-- set 1 -->
-    <a href="listings.html?q=Udaipur" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Udaipur</a>
     <a href="listings.html?q=Mount+Abu" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Mount Abu</a>
     <a href="listings.html?q=Jawai" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Jawai</a>
     <a href="listings.html?q=Ranthambore" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Ranthambore</a>
@@ -1800,7 +1799,6 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
     <a href="listings.html?q=Lonavala" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Lonavala</a>
     <a href="listings.html?q=Mussoorie" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Mussoorie</a>
     <!-- set 2 (duplicate for seamless loop) -->
-    <a href="listings.html?q=Udaipur" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Udaipur</a>
     <a href="listings.html?q=Mount+Abu" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Mount Abu</a>
     <a href="listings.html?q=Jawai" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Jawai</a>
     <a href="listings.html?q=Ranthambore" class="dest-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Ranthambore</a>
@@ -2068,6 +2066,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
     if (tw && cfg.social?.twitter)   tw.href = cfg.social.twitter;
     if (yt && cfg.social?.youtube)   yt.href = cfg.social.youtube;
     if (wa && cfg.whatsapp_link)     wa.href = cfg.whatsapp_link;
+    [ig, tw, yt, wa].forEach(a => { if (a && a.getAttribute('href') === '#') a.style.display = 'none'; });
   })();
 
   /* ── Navbar scroll behaviour (components.js already handles it; keep as safety net) ── */
@@ -2482,7 +2481,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
           </div>
           <div class="card-footer">
             <div class="card-price">₹${Number(p.price).toLocaleString('en-IN')} <span>/ night</span></div>
-            <div class="card-rating">${STAR} ${p.rating || '—'}</div>
+            <div class="card-rating">${STAR} ${p.rating ? esc(Number(p.rating).toFixed(1)) : 'New'}</div>
           </div>
         </div>
       </a>`).join('');
@@ -2620,20 +2619,24 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
         return `
         <div class="reel-card" data-idx="${i}" onclick="reelClick(this)">
           ${vid
-            ? `<video src="${vid}" poster="${cldUrl(post, 800)}" playsinline loop preload="none" style="width:100%;height:100%;object-fit:cover;display:block"></video>`
+            ? `<video src="${esc(vid)}" poster="${cldUrl(post, 800)}" playsinline loop preload="metadata" onerror="reelBroken(this)" style="width:100%;height:100%;object-fit:cover;display:block"></video>`
             : `<img class="reel-poster" src="${cldUrl(post, 800)}" alt="${esc(r.name)}" loading="lazy">`}
           <div class="reel-gradient"></div>
-          <div class="reel-stay-tag">${r.stay}</div>
+          <div class="reel-stay-tag">${esc(r.stay)}</div>
           <div class="reel-play-btn">${PLAY}</div>
           ${!vid ? `<div class="reel-no-vid-badge">Video coming soon</div>` : ''}
           <div class="reel-bottom">
             <div class="reel-stars-row">${GOLD.repeat(r.stars || 5)}</div>
-            ${r.quote ? `<div class="reel-review-quote">${r.quote}</div>` : ''}
+            ${r.quote ? `<div class="reel-review-quote">${esc(r.quote)}</div>` : ''}
             <div class="reel-guest-name">${esc(r.name)}</div>
             <div class="reel-guest-loc">${esc(r.location)}</div>
           </div>
         </div>`;
       }).join('');
+      // A <video> with a missing file fires 'error' on its <source>/element;
+      // also hide the whole section if nothing is left to show.
+      reelTrack.querySelectorAll('video').forEach(v => v.addEventListener('error', () => reelBroken(v), true));
+      if (!reels.length) reelBroken(null);
     }
 
     // Try API first (8s timeout then fall back to config.js)
@@ -2650,6 +2653,15 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
       if (cfg.reels && cfg.reels.length) renderReels(cfg.reels);
     }
   })();
+
+  /* ── Hide reels whose video file is gone; hide the section when empty ── */
+  function reelBroken(v) {
+    if (v) { const c = v.closest('.reel-card'); if (c) c.remove(); }
+    const track = document.getElementById('reel-track');
+    if (track && !track.querySelector('.reel-card')) {
+      const sec = track.closest('.reel-section'); if (sec) sec.style.display = 'none';
+    }
+  }
 
   /* ── Reel play/pause ── */
   function reelClick(card) {
