@@ -79,6 +79,13 @@ function onDuty(m, at = new Date()) {
   return s < e ? (t >= s && t < e) : (t >= s || t < e);
 }
 
+// `at`, or the start of this member's next shift if `at` is outside it.
+function dutyStart(m, at) {
+  if (onDuty({ ...m, leave: false }, at)) return at;
+  const wait = (toMin(m.start) - istMinutes(at) + 1440) % 1440;
+  return new Date(Math.floor(at.getTime() / 60e3) * 60e3 + wait * 60e3);
+}
+
 // Smooth weighted round-robin: weights 2,1 give A,B,A — not A,A,B. `state`
 // (each member's running credit) is changed in place.
 function pick(members, state) {
@@ -260,4 +267,4 @@ async function overview(now = new Date()) {
   };
 }
 
-module.exports = { getConfig, saveConfig, onDuty, pick, assign, run, oldCount, distributeOld, ownerHandlesAlerts, overview };
+module.exports = { getConfig, saveConfig, onDuty, dutyStart, pick, assign, run, oldCount, distributeOld, ownerHandlesAlerts, overview };

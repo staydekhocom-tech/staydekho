@@ -370,6 +370,8 @@ router.post('/leads/:id/send-template', protect, canWa, async (req, res) => {
 
 router.post('/leads/:id/read', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;
+  // An admin looking in on someone else's chat must not hide it from them.
+  if (isAdmin(req) && lead.assigned_to_id && String(lead.assigned_to_id) !== String(req.user._id)) return res.json({ success: true, silent: true });
   if (lead.unread) { lead.unread = false; await lead.save(); emitLead(lead); }
   // Blue ticks on the guest's phone (Meta only; Interakt handles its own).
   const last = await WhatsAppMessage.findOne({ lead_id: lead._id, direction: 'inbound', wa_message_id: { $gt: '' } }).sort({ created_at: -1 }).lean();
@@ -590,6 +592,9 @@ router.get('/autoassign', protect, adminOnly, async (req, res) => {
 router.put('/autoassign', protect, adminOnly, async (req, res) => {
   try { await autoAssign.saveConfig(req.body || {}); res.json(await autoAssign.overview()); }
   catch (e) { res.status(400).json({ error: e.message }); }
+});
+router.get('/team-report', protect, adminOnly, async (req, res) => {
+  try { res.json(await require('../services/waTeamReport').report(req.query.days)); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 router.get('/autoassign/old', protect, adminOnly, async (req, res) => {
   try { res.json({ count: await autoAssign.oldCount(req.query.days) }); } catch (e) { res.status(500).json({ error: e.message }); }

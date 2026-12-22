@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261222"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261222b"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1139,6 +1139,7 @@
       </div>
       <div class="wa-top-actions">
         <span id="wa-live" class="wa-live">○ Connecting…</span>
+        <button id="wa-team-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waOpenTeam()">📊 Team view</button>
         <button id="wa-install-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waInstall()">📲 Install app</button>
         <button id="wa-notif-btn" class="btn btn-outline btn-sm">🔔 Enable alerts</button>
         <button class="btn btn-outline btn-sm" onclick="waOpenQuickReplies()">⚡ Quick replies</button>
@@ -1156,7 +1157,8 @@
           <div class="wa-chips" id="wa-chips"></div>
           <div class="wa-list-tools">
             <span id="wa-count"></span>
-            <span style="display:flex;gap:6px">
+            <span class="wa-sels">
+              <select id="wa-owner-sel" style="display:none" onchange="waSetOwner(this.value)" title="Show one member's chats"></select>
               <select id="wa-stage-sel" class="wa-leads-only" onchange="WA.stage=this.value;waRenderAll()">
                 <option value="all">All stages</option><option value="new">New</option><option value="contacted">Contacted</option>
                 <option value="quoted">Quoted</option><option value="converted">Converted</option><option value="lost">Lost</option>
@@ -1288,6 +1290,19 @@
       <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="waSaveAutoReply()">Save</button>
       <div id="war-catchup" style="margin-top:12px"></div>
     </div>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-team-modal">
+  <div class="modal" style="max-width:860px;width:860px">
+    <div class="modal-hdr">
+      <div class="modal-title">📊 Team view</div>
+      <button class="modal-close" onclick="closeModal('wa-team-modal')">✕</button>
+    </div>
+    <div class="wt-top"><select class="form-ctrl" id="wt-days" onchange="waTeamLoad()"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+      <span>Tap a member to see their chats</span></div>
+    <div id="wt-body"></div>
+    <div class="wa-ar-note" style="margin-top:10px"><b>Waiting</b> and <b>Open</b> are right now; <b>New</b>, <b>Won</b> and <b>Lost</b> are leads received in this period. <b>Usual reply</b> is the middle value of their reply times: auto-replies and AI don't count, and time outside duty hours is left out if hours are set in Auto-assign.</div>
   </div>
 </div>
 
@@ -1854,9 +1869,9 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261222"></script>
-<script src="js/wa-inbox.js?v=20261222" defer></script>
-<script src="js/wa-assign.js?v=20261222" defer></script>
+<script src="js/api.js?v=20261222b"></script>
+<script src="js/wa-inbox.js?v=20261222b" defer></script>
+<script src="js/wa-assign.js?v=20261222b" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>

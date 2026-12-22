@@ -88,3 +88,30 @@ async function waAsSplitOld() {
   } catch (e) { alert(e.message); }
   waAsOld();
 }
+
+// ── Team view (admin): one line per member ──────────────
+function waOpenTeam() { showModal('wa-team-modal'); waTeamLoad(); }
+
+async function waTeamLoad() {
+  const box = document.getElementById('wt-body'), days = document.getElementById('wt-days').value;
+  box.innerHTML = '<div class="wa-ar-note">Loading…</div>';
+  let r;
+  try { r = await api.waTeamReport(days); } catch (e) { box.innerHTML = `<div class="wa-ar-note">Could not load: ${esc(e.message)}</div>`; return; }
+  if (days !== document.getElementById('wt-days').value) return;
+  const duty = { on: '🟢 On duty', off: '🌙 Off duty', leave: '🌴 On leave' };
+  const cell = (label, val, cls = '') => `<div class="wt-c ${cls}"><small>${label}</small><b>${val}</b></div>`;
+  const row = (m, id) => `<div class="wt-r" role="button" tabindex="0" data-id="${esc(id)}">
+      <div class="wt-n"><b>${esc(m.name)}</b><small>${m.role === 'admin' ? 'Admin' : m.role === 'none' ? '⚠ No inbox access now' : duty[m.duty] || ''}</small></div>
+      ${cell('New', m.received)}${cell('Open', m.open)}
+      ${cell('Waiting', m.waiting ? `${m.waiting} <i>${waDur(m.longest_wait_ms)}</i>` : '0', m.waiting ? 'bad' : '')}
+      ${id === 'none' ? cell('Usual reply', '—') : cell('Usual reply', m.replies ? waDur(m.reply_ms).replace('just now', '&lt;1m') : '—')}
+      ${cell('Won', m.won, m.won ? 'good' : '')}${cell('Lost', m.lost)}
+    </div>`;
+  const u = r.unassigned;
+  box.innerHTML = (r.members.map(m => row(m, m.id)).join('') || '<div class="wa-ar-note">No team member has Leads Inbox access yet. Add one in Staff → Dashboard Access.</div>')
+    + (u.open || u.received ? row({ ...u, name: 'Unassigned', role: '', duty: '' }, 'none') : '');
+  box.querySelectorAll('.wt-r').forEach(el => {
+    const go = () => { closeModal('wa-team-modal'); waSetOwner(el.dataset.id === 'none' ? '' : el.dataset.id, el.dataset.id === 'none' ? 'unassigned' : 'all'); };
+    el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+}

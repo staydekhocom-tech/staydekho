@@ -37,7 +37,11 @@ const waCanUse = () => waIsAdmin() || (isTeamOnly() && (teamHas('whatsapp') || t
 // Two inboxes share this page: 'leads' (sales number) and 'guests' (booking
 // notification number). WA.leads holds both; every view filters by WA.line.
 const waLineOf = l => l.line || 'leads';
-const waL = () => WA.leads.filter(l => waLineOf(l) === WA.line);
+// Leads Inbox can be narrowed to one member (admin); everything on the page follows.
+const waOwnerOn = () => !!WA.owner && WA.line === 'leads';
+const waL = () => WA.leads.filter(l => waLineOf(l) === WA.line && (!waOwnerOn() || String(l.assigned_to_id || '') === WA.owner));
+// Admin looking at a chat that belongs to someone else: it stays unread for them.
+const waSilent = l => waIsAdmin() && !!l.assigned_to_id && !!WA.me && !waMine(l);
 const waIsGuests = () => WA.line === 'guests';
 const waT = d => (d ? new Date(d).getTime() : 0);
 function waDur(ms) {
@@ -129,6 +133,8 @@ function waApplyLine() {
   document.querySelectorAll('.wa-leads-only').forEach(el => { el.style.display = g ? 'none' : ''; });
   const ar = document.getElementById('wa-ar-btn'); if (ar) ar.style.display = g || !waIsAdmin() ? 'none' : '';
   const as = document.getElementById('wa-as-btn'); if (as) as.style.display = g || !waIsAdmin() ? 'none' : '';
+  waRenderOwnerSel();
+  const tv = document.getElementById('wa-team-btn'); if (tv) tv.style.display = g || !waIsAdmin() ? 'none' : '';
   const log = document.getElementById('wa-log-btn'); if (log) log.style.display = g && waIsAdmin() ? '' : 'none';
   const funnel = document.getElementById('wa-funnel'); if (funnel) funnel.style.display = g ? 'none' : '';
   const search = document.getElementById('wa-search');
@@ -268,7 +274,22 @@ const WA_VIEWS = [
   ['followup', '⏰ Follow-up', l => !!l.follow_up_at],
 ];
 
+function waSetOwner(id, view) { WA.owner = id || ''; WA.view = view || 'all'; WA.stage = 'all'; waRenderAll(); }
+function waRenderOwnerSel() {
+  const s = document.getElementById('wa-owner-sel');
+  if (!s) return;
+  s.style.display = waIsAdmin() && !waIsGuests() ? '' : 'none';
+  const people = new Map((WA.agents || []).filter(a => a.role === 'team' && (a.lines || []).includes('leads')).map(a => [a.id, a.name]));
+  WA.leads.forEach(l => { if (l.assigned_to_id && waLineOf(l) === 'leads' && !people.has(String(l.assigned_to_id))) people.set(String(l.assigned_to_id), l.assigned_to || 'Member'); });
+  if (WA.owner && !people.has(WA.owner)) people.set(WA.owner, 'Member');
+  const html = '<option value="">👥 All members</option>' + [...people].sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<option value="${esc(id)}">👤 ${esc(n)}</option>`).join('');
+  if (s._html !== html) { s.innerHTML = s._html = html; }
+  s.value = WA.owner || '';
+  s.classList.toggle('on', !!WA.owner);
+}
+
 function waRenderChips() {
+  waRenderOwnerSel();
   const box = document.getElementById('wa-chips');
   if (!box) return;
   const L = waL();
@@ -306,7 +327,7 @@ function waRenderList() {
   const cnt = document.getElementById('wa-count');
   if (cnt) cnt.textContent = `${L.length} chat${L.length === 1 ? '' : 's'}`;
   if (!waL().length) {
-    list.innerHTML = waIsGuests()
+    list.innerHTML = waOwnerOn() ? '<div class="wa-empty">No chats with this member</div>' : waIsGuests()
       ? '<div class="wa-empty">🔔<br>No guest chats yet.<br>When a guest replies to a booking message, it shows up here.</div>'
       : '<div class="wa-empty">💬<br>No lead chats yet.<br>New messages will appear here instantly.</div>';
     return;
@@ -339,9 +360,10 @@ function waRenderList() {
 }
 
 function waRenderBadge() {
-  const n = WA.leads.filter(l => l.unread).length;
+  // Other members' unread chats are theirs to answer — not in an admin's count.
+  const n = WA.leads.filter(l => l.unread && !waSilent(l)).length;
   [['wa-unread-badge', 'm-badge-leads', 'leads'], ['wa-unread-badge-g', 'm-badge-guests', 'guests']].forEach(([id, mid, line]) => {
-    const c = WA.leads.filter(l => l.unread && waLineOf(l) === line).length;
+    const c = WA.leads.filter(l => l.unread && !waSilent(l) && waLineOf(l) === line).length;
     const badge = document.getElementById(id);
     if (badge) { badge.textContent = c; badge.style.display = c ? 'inline-block' : 'none'; }
     const mb = document.getElementById(mid);
@@ -371,7 +393,7 @@ async function waOpen(id, fromHash) {
   if (input && !waIsMobile()) input.focus();
   try {
     const lead = WA.byId[id];
-    if (lead.unread) { lead.unread = false; waRenderList(); waRenderBadge(); api.waMarkRead(id).catch(() => {}); }
+    if (lead.unread && !waSilent(lead)) { lead.unread = false; waRenderList(); waRenderBadge(); api.waMarkRead(id).catch(() => {}); }
     const msgs = await api.waMessages(id);
     if (WA.active !== id) return;
     WA.msgs = msgs;
@@ -413,7 +435,7 @@ function waRenderHeader() {
     ${waAvatar(l, true)}
     <div class="wa-hdr-info" onclick="waOpenDetails()" style="cursor:pointer">
       <div class="wa-hdr-name">${esc(waName(l))} ${t ? `<span class="wa-tag ${l.temp}" style="vertical-align:2px">${t.icon} ${l.score}</span>` : ''}</div>
-      <div class="wa-hdr-sub">${waPhoneFmt(l.phone)}${l.assigned_to ? ' · 👤 ' + esc(l.assigned_to) : ''}</div>
+      <div class="wa-hdr-sub">${waPhoneFmt(l.phone)}${l.assigned_to ? ' · 👤 ' + esc(l.assigned_to) : ''}${waSilent(l) && l.unread ? ' · 👁 still unread for them' : ''}</div>
       <div class="wa-hdr-sub2">${waHdrStatus(l)}</div>
     </div>
     <div class="wa-hdr-actions">
@@ -1255,7 +1277,7 @@ function waOnMessage({ lead, message }) {
     waRenderThread();
   }
   if (message.direction === 'inbound') {
-    if (viewing) { l.unread = false; api.waMarkRead(l.id).catch(() => {}); }
+    if (viewing) { if (!waSilent(l)) { l.unread = false; api.waMarkRead(l.id).catch(() => {}); } }
     else {
       waDing();
       if (l) showAdminToast(`${waLineOf(l) === 'guests' ? '🔔 Guest' : '💬'} ${waName(l)}: ${(message.text || 'sent a ' + (message.media_type || 'message')).slice(0, 60)}`, 'success');

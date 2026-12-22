@@ -336,6 +336,7 @@ const api = {
   waAutoReply:     () => request('GET', '/wa/autoreply'),
   waSaveAutoReply: (body) => request('PUT', '/wa/autoreply', body),
   waTestAutoReply: (phone, message) => request('POST', '/wa/autoreply/test', { phone, message }),
+  waTeamReport:     (days) => request('GET', `/wa/team-report?days=${Number(days)}`),
   waAutoAssign:     () => request('GET', '/wa/autoassign'),
   waSaveAutoAssign: (body) => request('PUT', '/wa/autoassign', body),
   waAssignOld:      (days) => request('GET', `/wa/autoassign/old?days=${Number(days)}`),
