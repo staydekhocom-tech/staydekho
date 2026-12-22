@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261211c"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261222"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1143,6 +1143,7 @@
         <button id="wa-notif-btn" class="btn btn-outline btn-sm">🔔 Enable alerts</button>
         <button class="btn btn-outline btn-sm" onclick="waOpenQuickReplies()">⚡ Quick replies</button>
         <button id="wa-ar-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waOpenAutoReply()">🤖 Auto-reply</button>
+        <button id="wa-as-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waOpenAssign()">👥 Auto-assign</button>
         <button id="wa-log-btn" class="btn btn-outline btn-sm" style="display:none" onclick="waOpenSentLog()">📤 Sent log</button>
       </div>
     </div>
@@ -1286,6 +1287,27 @@
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="waSaveAutoReply()">Save</button>
       <div id="war-catchup" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-as-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr">
+      <div class="modal-title">👥 Auto-assign new leads</div>
+      <button class="modal-close" onclick="closeModal('wa-as-modal')">✕</button>
+    </div>
+    <div class="wa-ar">
+      <label class="wa-ar-switch"><input type="checkbox" id="was-enabled" onchange="waAsSync()"/> <span><b>Auto-assign is <span id="was-state">OFF</span></b><br><small>Each new lead goes to the next member on duty and stays with them. Only that member and admins can see the chat.</small></span></label>
+      <div id="was-wait" class="wa-ar-note" style="display:none;background:#fffbeb;color:#78350f"></div>
+      <div class="wa-ar-lbl">Who gets leads</div>
+      <div id="was-people"></div>
+      <div class="wa-ar-note"><b>Share</b>: 2 gets twice as many leads as 1. <b>Hours</b> (IST): leave empty for all day. If nobody is on duty, the lead waits and is assigned when someone's hours start. To add a person: Staff → Dashboard Access, with Leads Inbox access.</div>
+      <label class="wa-ar-switch small"><input type="checkbox" id="was-admin"/> <span>Alert admins for these chats too<br><small>Off: only the member on duty is alerted. Admins are still alerted if that member is off duty or has no phone alerts.</small></span></label>
+      <button class="btn btn-primary" style="width:100%" onclick="waSaveAssign()">Save</button>
+      <div class="was-old"><span>Older unassigned chats from the last</span>
+        <select class="form-ctrl" id="was-old-days" onchange="waAsOld()"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+        <button class="btn btn-outline btn-sm" id="was-old-btn" onclick="waAsSplitOld()" disabled>Split</button></div>
     </div>
   </div>
 </div>
@@ -1832,8 +1854,9 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261211e"></script>
-<script src="js/wa-inbox.js?v=20261211e" defer></script>
+<script src="js/api.js?v=20261222"></script>
+<script src="js/wa-inbox.js?v=20261222" defer></script>
+<script src="js/wa-assign.js?v=20261222" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>

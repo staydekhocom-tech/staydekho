@@ -515,6 +515,7 @@ router.put('/leads/:id/assign', protect, canWa, async (req, res) => {
     const u = await User.findById(target).select('name email role permissions').lean().catch(() => null);
     if (!u || !userLines(u).includes(lead.line || 'leads')) return res.status(400).json({ error: 'That user has no access to this inbox' });
     lead.assigned_to_id = u._id; lead.assigned_to = u.name || u.email;
+    lead.assign_at = new Date(); lead.assign_auto = false;
   } else if (req.body.assigned_to !== undefined && isAdmin(req) && !('user_id' in req.body)) {
     lead.assigned_to = String(req.body.assigned_to || ''); lead.assigned_to_id = null;
   } else {
@@ -579,6 +580,23 @@ router.post('/autoreply/catchup', protect, adminOnly, async (req, res) => {
     if (Number(req.body?.confirm_count) !== list.length) return res.status(409).json({ error: `The list changed (now ${list.length} chats). Check again and confirm.`, count: list.length });
     res.json(await autoReply.catchUpSend(new Date(), exclude));
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ── auto-assign: split new leads between the team (admin only) ──
+const autoAssign = require('../services/waAutoAssign');
+router.get('/autoassign', protect, adminOnly, async (req, res) => {
+  try { res.json(await autoAssign.overview()); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.put('/autoassign', protect, adminOnly, async (req, res) => {
+  try { await autoAssign.saveConfig(req.body || {}); res.json(await autoAssign.overview()); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+});
+router.get('/autoassign/old', protect, adminOnly, async (req, res) => {
+  try { res.json({ count: await autoAssign.oldCount(req.query.days) }); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.post('/autoassign/old', protect, adminOnly, async (req, res) => {
+  try { res.json(await autoAssign.distributeOld(req.body?.days, req.body?.confirm_count)); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
 });
 
 router.get('/quick-replies', protect, canWa, async (req, res) => {

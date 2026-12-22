@@ -74,7 +74,7 @@ async function sendTo(userIds, payload) {
 }
 
 async function notifyNewMessage(lead, msg) {
-  const ids = await recipientIds(lead);
+  const ids = await require('./waAutoAssign').ownerHandlesAlerts(lead) ? [lead.assigned_to_id] : await recipientIds(lead);
   const { preview } = require('./waInbox');
   return sendTo(ids, {
     title: `${lead.line === 'guests' ? '🔔 Guest' : '💬 Lead'} · ${lead.name || '+' + lead.phone}`,

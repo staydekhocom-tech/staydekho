@@ -112,7 +112,7 @@ function loadWaLeads(line) {  // called by showPage('wa-inbox' | 'wa-guests')
   waApplyLine();
   if (!WA.booted) { waBoot(); }
   else waRefreshLeads();
-  if (waIsAdmin()) { waLoadConn(); if (!waIsGuests()) waLoadAutoReplyBtn(); }
+  if (waIsAdmin()) { waLoadConn(); if (!waIsGuests()) { waLoadAutoReplyBtn(); if (typeof waLoadAssignBtn === 'function') waLoadAssignBtn(); } }
   waRenderPushBtn();
 }
 
@@ -128,6 +128,7 @@ function waApplyLine() {
   }
   document.querySelectorAll('.wa-leads-only').forEach(el => { el.style.display = g ? 'none' : ''; });
   const ar = document.getElementById('wa-ar-btn'); if (ar) ar.style.display = g || !waIsAdmin() ? 'none' : '';
+  const as = document.getElementById('wa-as-btn'); if (as) as.style.display = g || !waIsAdmin() ? 'none' : '';
   const log = document.getElementById('wa-log-btn'); if (log) log.style.display = g && waIsAdmin() ? '' : 'none';
   const funnel = document.getElementById('wa-funnel'); if (funnel) funnel.style.display = g ? 'none' : '';
   const search = document.getElementById('wa-search');

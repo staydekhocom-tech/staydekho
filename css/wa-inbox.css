@@ -236,6 +236,21 @@
 .wa-ar-note{font-size:11.5px;color:#667781;background:#f8fafc;border-radius:8px;padding:8px 10px}
 .wa-ar-test{display:flex;gap:8px}
 .wa-ar-test .form-ctrl{flex:1;min-width:0}
+#wa-as-btn.on{border-color:#16a34a;color:#16a34a;font-weight:700}
+.was-p{border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.was-p.on{border-color:#86efac;background:#f7fef9}
+.was-name{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.was-name input,.was-opts input[type=checkbox]{width:17px;height:17px;accent-color:#16a34a;flex:none}
+.was-name small{color:#667781}
+.was-name .was-warn{color:#b45309}
+.was-opts{display:none;flex-wrap:wrap;gap:8px 16px;margin:10px 0 0 27px}
+.was-p.on .was-opts{display:flex}
+.was-opts label{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.was-opts .form-ctrl{width:auto;padding:5px 8px;font-size:13px}
+.was-old{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid #e5e7eb;padding-top:12px}
+.was-old .form-ctrl{width:auto}
+@media (max-width:900px){#wa-as-modal .modal{max-height:92vh;overflow-y:auto}}
+@media (max-width:560px){.was-opts{margin-left:0}.was-h{flex-wrap:wrap;width:100%}.was-h span{width:100%}.was-h .form-ctrl{flex:1 1 0;min-width:0;padding:5px 4px}}
 @media (max-width:900px){#wa-ar-modal .modal{max-height:92vh;overflow-y:auto}}
 
 /* guest messages: booking cards + sent log */

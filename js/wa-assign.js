@@ -1,0 +1,90 @@
+/* Inbox → 👥 Auto-assign (admin): split new leads between the team. */
+const WAS = { data: null, old: null };
+
+async function waLoadAssignBtn() {
+  const b = document.getElementById('wa-as-btn');
+  if (!b) return;
+  try { WAS.data = await api.waAutoAssign(); } catch { return; }
+  waAsBtn();
+}
+function waAsBtn() {
+  const b = document.getElementById('wa-as-btn'); if (!b || !WAS.data) return;
+  b.textContent = WAS.data.enabled ? '👥 Auto-assign: On' : '👥 Auto-assign: Off';
+  b.classList.toggle('on', !!WAS.data.enabled);
+}
+
+async function waOpenAssign() {
+  showModal('wa-as-modal');
+  const box = document.getElementById('was-people');
+  box.innerHTML = '<div class="wa-ar-note">Loading…</div>';
+  try { WAS.data = await api.waAutoAssign(); } catch (e) { box.innerHTML = `<div class="wa-ar-note">Could not load: ${esc(e.message)}</div>`; return; }
+  waAsFill();
+  waAsOld();
+}
+
+function waAsFill() {
+  const d = WAS.data, $ = id => document.getElementById(id);
+  $('was-enabled').checked = d.enabled;
+  $('was-admin').checked = d.admin_alerts;
+  $('was-people').innerHTML = d.people.map(p => `
+    <div class="was-p ${p.selected ? 'on' : ''}" data-id="${esc(p.id)}">
+      <label class="was-name"><input type="checkbox" class="was-sel" ${p.selected ? 'checked' : ''} onchange="waAsSync()">
+        <span><b>${esc(p.name)}</b>${p.role === 'admin' ? ' <small>(admin)</small>' : ''}
+        <br><small>${p.selected ? (p.leave ? '🌴 On leave' : p.on_duty ? '🟢 On duty' : '🌙 Off duty now') + ` · ${p.today} today · ` : ''}${p.alerts ? '🔔 Alerts on' : '<span class="was-warn">🔕 Phone alerts are off</span>'}</small></span></label>
+      <div class="was-opts">
+        <label>Share <select class="form-ctrl was-w">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === p.weight ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="was-h"><span>Hours</span> <input type="time" class="form-ctrl was-s" aria-label="Start time" value="${esc(p.start)}"> – <input type="time" class="form-ctrl was-e" aria-label="End time" value="${esc(p.end)}"></label>
+        <label><input type="checkbox" class="was-l" ${p.leave ? 'checked' : ''}> On leave</label>
+      </div>
+    </div>`).join('');
+  $('was-wait').style.display = d.waiting ? '' : 'none';
+  $('was-wait').textContent = `⏳ ${d.waiting} new lead${d.waiting === 1 ? ' is' : 's are'} waiting for someone to come on duty.`;
+  waAsSync();
+}
+
+function waAsSync() {
+  const on = document.getElementById('was-enabled').checked;
+  const st = document.getElementById('was-state');
+  st.textContent = on ? 'ON' : 'OFF'; st.style.color = on ? '#16a34a' : '#dc2626';
+  document.querySelectorAll('.was-p').forEach(r => r.classList.toggle('on', r.querySelector('.was-sel').checked));
+}
+
+function waAsBody() {
+  return {
+    enabled: document.getElementById('was-enabled').checked,
+    admin_alerts: document.getElementById('was-admin').checked,
+    members: [...document.querySelectorAll('.was-p')].filter(r => r.querySelector('.was-sel').checked).map(r => ({
+      id: r.dataset.id, weight: Number(r.querySelector('.was-w').value), leave: r.querySelector('.was-l').checked,
+      start: r.querySelector('.was-s').value, end: r.querySelector('.was-e').value,
+    })),
+  };
+}
+
+async function waSaveAssign() {
+  const body = waAsBody();
+  if (body.enabled && !WAS.data?.enabled && !confirm(`Turn ON auto-assign? New leads will be split between ${body.members.length} member${body.members.length === 1 ? '' : 's'}. Each lead will be visible only to its member and admins.`)) return;
+  try {
+    WAS.data = await api.waSaveAutoAssign(body);
+    waAsFill(); waAsBtn();
+    showAdminToast(WAS.data.enabled ? '👥 Auto-assign is ON' : 'Saved (auto-assign is OFF)', 'success');
+  } catch (e) { alert(e.message); }
+}
+
+async function waAsOld() {
+  const btn = document.getElementById('was-old-btn');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    WAS.old = (await api.waAssignOld(document.getElementById('was-old-days').value)).count;
+    btn.disabled = !WAS.old;
+    btn.textContent = WAS.old ? `Split ${WAS.old} chat${WAS.old === 1 ? '' : 's'}` : 'None unassigned';
+  } catch { btn.textContent = 'Could not check'; }
+}
+async function waAsSplitOld() {
+  if (!confirm(`Split ${WAS.old} unassigned chat${WAS.old === 1 ? '' : 's'} between the saved members now? Members on leave are skipped.`)) return;
+  try {
+    const r = await api.waAssignOldSplit(document.getElementById('was-old-days').value, WAS.old);
+    showAdminToast(`👥 ${r.assigned} assigned — ${r.by.map(b => `${b.name}: ${b.count}`).join(', ')}`, 'success');
+    WAS.data = await api.waAutoAssign(); waAsFill();
+  } catch (e) { alert(e.message); }
+  waAsOld();
+}

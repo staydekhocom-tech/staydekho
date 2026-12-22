@@ -123,6 +123,7 @@ async function runWaAutoReply() {
 function startScheduler() {
   cron.schedule('*/10 * * * *', runWaFollowUps);
   cron.schedule('* * * * *', runWaAutoReply);
+  cron.schedule('* * * * *', () => require('./waAutoAssign').run().catch(e => console.error('❌ WA auto-assign error:', e.message)));
   require('./waBroadcast').startWorker();
   cron.schedule('* * * * *', () => require('./waAI').autoTick().catch(e => console.error('❌ WA AI auto-reply error:', e.message)));
   // Journeys: every 15 min, quiet hours are checked inside.

@@ -355,6 +355,10 @@ const whatsappLeadSchema = new Schema({
   notes:          { type: String, default: '' },
   assigned_to:    { type: String, default: '' },  // display name of assignee
   assigned_to_id: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
+  // When it was last given to someone. Set = never auto-assigned again, even
+  // if handed back (services/waAutoAssign). assign_auto = by the rotation.
+  assign_at:      { type: Date, default: null },
+  assign_auto:    { type: Boolean, default: false },
   // Response tracking — awaiting_since is set on a guest message and cleared
   // by our reply, so "needs reply" and wait time are a single field lookup.
   first_inbound_at: { type: Date, default: null },

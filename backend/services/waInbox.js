@@ -54,7 +54,7 @@ async function recordInbound(n) {
   if (n.provider) set.channel = n.provider;
   if (n.business_phone_id) set.business_phone_id = n.business_phone_id;
   const line = lineFor(n.provider, n.business_phone_id);
-  const lead = await WhatsAppLead.findOneAndUpdate(
+  let lead = await WhatsAppLead.findOneAndUpdate(
     { phone, line },
     { $set: set, $setOnInsert: { phone, line }, $inc: { msgs_in: 1 } },
     { upsert: true, new: true }
@@ -86,6 +86,9 @@ async function recordInbound(n) {
     status: 'received', created_at: at,
   });
   if (msg.media_type) require('./waMedia').rehost(msg).catch(e => console.error('WA media rehost failed:', e.message));
+  // Before the push and live update, so only the new owner is alerted.
+  lead = await require('./waAutoAssign').assign(lead)
+    .catch(e => { console.error('WA auto-assign failed:', e.message); return null; }) || lead;
   require('./waPush').notifyNewMessage(lead, msg).catch(e => console.error('WA push failed:', e.message));
   events.emit('message', { lead: lead.toJSON(), message: msg.toJSON() });
   require('./waAutomations').onInbound(lead, n.text || '').catch(e => console.error('WA keyword reply failed:', e.message));

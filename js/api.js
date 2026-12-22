@@ -336,6 +336,10 @@ const api = {
   waAutoReply:     () => request('GET', '/wa/autoreply'),
   waSaveAutoReply: (body) => request('PUT', '/wa/autoreply', body),
   waTestAutoReply: (phone, message) => request('POST', '/wa/autoreply/test', { phone, message }),
+  waAutoAssign:     () => request('GET', '/wa/autoassign'),
+  waSaveAutoAssign: (body) => request('PUT', '/wa/autoassign', body),
+  waAssignOld:      (days) => request('GET', `/wa/autoassign/old?days=${Number(days)}`),
+  waAssignOldSplit: (days, confirm_count) => request('POST', '/wa/autoassign/old', { days: Number(days), confirm_count }),
   waArCatchup:     () => request('GET', '/wa/autoreply/catchup'),
   waArCatchupSend: (confirm_count, exclude = []) => request('POST', '/wa/autoreply/catchup', { confirm_count, exclude }),
   // EventSource can't set an Authorization header, so the token rides in the URL.
