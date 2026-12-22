@@ -2,8 +2,7 @@
 const { User, WhatsAppLead, WhatsAppMessage } = require('../db/models');
 const autoAssign = require('./waAutoAssign');
 
-// Not typed by a person → does not count as an answer to the guest.
-const MACHINE = /^(ai$|auto|system$|broadcast)/;
+const { MACHINE } = autoAssign;
 const DAYS = [1, 7, 30];
 
 function periodStart(days, now) {

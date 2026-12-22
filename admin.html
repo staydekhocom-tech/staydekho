@@ -1313,7 +1313,7 @@
       <button class="modal-close" onclick="closeModal('wa-as-modal')">✕</button>
     </div>
     <div class="wa-ar">
-      <label class="wa-ar-switch"><input type="checkbox" id="was-enabled" onchange="waAsSync()"/> <span><b>Auto-assign is <span id="was-state">OFF</span></b><br><small>Each new lead goes to the next member on duty and stays with them. Only that member and admins can see the chat.</small></span></label>
+      <label class="wa-ar-switch"><input type="checkbox" id="was-enabled" onchange="waAsSync()"/> <span><b>Auto-assign is <span id="was-state">OFF</span></b><br><small>Each new lead, and any older guest who writes again, goes to the next member on duty and stays with them. A chat an admin replied to in the last 24 hours, or one marked Won, is left alone. Only that member and admins can see the chat.</small></span></label>
       <div id="was-wait" class="wa-ar-note" style="display:none;background:#fffbeb;color:#78350f"></div>
       <div class="wa-ar-lbl">Who gets leads</div>
       <div id="was-people"></div>

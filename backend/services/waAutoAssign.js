@@ -7,10 +7,13 @@ const KEY = 'wa_autoassign';
 const STATE_KEY = 'wa_autoassign_state';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CLOSED = ['converted', 'lost'];
+// Senders that are not a person, so they never count as an answer to the guest.
+const MACHINE = /^(ai$|auto|system$|broadcast)/;
+const TALKING_H = 24;
 
 const DEFAULTS = {
   enabled: false,
-  since: null,          // set on switch-on: only leads that first wrote after this are split
+  since: null,          // set on switch-on: only guests who write after this are split
   admin_alerts: false,  // admins also get pushes for chats an on-duty member owns
   members: [],          // { id, weight 1-5, leave, start, end } — blank times = always on duty
 };
@@ -132,21 +135,45 @@ const claim = (lead, m, now) => WhatsAppLead.findOneAndUpdate(
 
 // assign_at set = this lead was already given to someone once; if they hand it
 // back, a person decides what happens next, not the rotation.
-const isNew = (lead, cfg) => cfg.enabled && cfg.since && (lead.line || 'leads') === 'leads'
+const after = (d, cfg) => !!d && new Date(d) >= new Date(cfg.since);
+const isFirstTime = (lead, cfg) => after(lead.first_inbound_at, cfg);
+// An older guest writing again counts too, as long as they await an answer.
+const isDue = (lead, cfg) => cfg.enabled && cfg.since && (lead.line || 'leads') === 'leads'
   && !lead.assigned_to_id && !lead.assign_at && !CLOSED.includes(lead.status)
-  && lead.first_inbound_at && new Date(lead.first_inbound_at) >= new Date(cfg.since);
+  && (isFirstTime(lead, cfg) || (!!lead.awaiting_since && after(lead.last_inbound_at, cfg)));
+
+// A person outside the rotation (usually the owner) answered in the last day:
+// that conversation is theirs, don't hand it to someone else midway.
+const outsiderReply = (cfgMembers, now) => ({
+  direction: 'outbound', kind: { $nin: ['notification', 'broadcast'] }, status: { $ne: 'failed' },
+  created_at: { $gte: new Date(now.getTime() - TALKING_H * 3600e3) },
+  sender: { $nin: ['', null, ...cfgMembers.map(m => m.name)], $not: MACHINE },
+});
+
+async function dueFilter(cfg, now) {
+  const since = new Date(cfg.since);
+  const busy = await WhatsAppMessage.distinct('lead_id', { lead_id: { $ne: null }, ...outsiderReply(await activeMembers(cfg), now) });
+  return {
+    line: 'leads', assigned_to_id: null, assign_at: null, status: { $nin: CLOSED },
+    $or: [
+      { first_inbound_at: { $gte: since } },
+      { last_inbound_at: { $gte: since }, awaiting_since: { $ne: null }, _id: { $nin: busy } },
+    ],
+  };
+}
 
 // Returns the updated lead, or null if it was left as it is.
 async function assign(lead, now = new Date()) {
-  if (!isNew(lead, await getConfig())) return null;
+  if (!isDue(lead, await getConfig())) return null;
   return locked(async () => {
     const cfg = await getConfig();
     const fresh = await WhatsAppLead.findById(lead._id);
     if (!fresh) return null;
     if (fresh.assigned_to_id) return fresh;
-    if (!isNew(fresh, cfg)) return null;
+    if (!isDue(fresh, cfg)) return null;
     const members = await activeMembers(cfg);
-    const known = await alreadyTalking(fresh, members);
+    if (!isFirstTime(fresh, cfg) && await WhatsAppMessage.exists({ lead_id: fresh._id, ...outsiderReply(members, now) })) return null;
+    const known = await alreadyTalking(fresh, members.filter(m => !m.leave));
     if (known) return claim(fresh, known, now);
     const state = await readJson(STATE_KEY);
     const m = pick(members.filter(x => onDuty(x, now)), state);
@@ -163,10 +190,7 @@ function emit(lead) { require('./waInbox').events.emit('lead', { lead: lead.toJS
 async function run(now = new Date()) {
   const cfg = await getConfig();
   if (!cfg.enabled || !cfg.since || !cfg.members.some(m => onDuty(m, now))) return 0;
-  const waiting = await WhatsAppLead.find({
-    line: 'leads', assigned_to_id: null, assign_at: null, status: { $nin: CLOSED },
-    first_inbound_at: { $gte: new Date(cfg.since) },
-  }).sort({ first_inbound_at: 1 }).limit(100);
+  const waiting = await WhatsAppLead.find(await dueFilter(cfg, now)).sort({ last_inbound_at: 1 }).limit(100);
   const got = new Map();
   for (const lead of waiting) {
     const done = await assign(lead, now);
@@ -249,7 +273,7 @@ async function overview(now = new Date()) {
     ]),
     WAPushSub.distinct('user_id'),
     cfg.enabled && cfg.since
-      ? WhatsAppLead.countDocuments({ line: 'leads', assigned_to_id: null, assign_at: null, status: { $nin: CLOSED }, first_inbound_at: { $gte: new Date(cfg.since) } })
+      ? WhatsAppLead.countDocuments(await dueFilter(cfg, now))
       : 0,
   ]);
   const count = new Map(today.map(t => [String(t._id), t.n]));
@@ -267,4 +291,4 @@ async function overview(now = new Date()) {
   };
 }
 
-module.exports = { getConfig, saveConfig, onDuty, dutyStart, pick, assign, run, oldCount, distributeOld, ownerHandlesAlerts, overview };
+module.exports = { MACHINE, getConfig, saveConfig, onDuty, dutyStart, pick, assign, run, oldCount, distributeOld, ownerHandlesAlerts, overview };
