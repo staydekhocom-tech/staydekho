@@ -1163,8 +1163,8 @@
                 <option value="all">All stages</option><option value="new">New</option><option value="contacted">Contacted</option>
                 <option value="quoted">Quoted</option><option value="converted">Converted</option><option value="lost">Lost</option>
               </select>
-              <select onchange="WA.sort=this.value;waRenderList()" title="Sort">
-                <option value="smart">⚡ Smart sort</option><option value="recent">🕑 Recent</option>
+              <select id="wa-sort" onchange="WA.sort=this.value;waRenderList();document.getElementById('wa-lead-list').scrollTop=0" title="Sort">
+                <option value="recent">🕑 Latest</option><option value="smart">⚡ Smart sort</option>
                 <option value="hot" class="wa-leads-only">🔥 Hottest</option><option value="waiting">⏳ Waiting longest</option>
               </select>
             </span>
@@ -1870,7 +1870,7 @@
 
 <!-- SCRIPTS -->
 <script src="js/api.js?v=20261222b"></script>
-<script src="js/wa-inbox.js?v=20261222b" defer></script>
+<script src="js/wa-inbox.js?v=20261222c" defer></script>
 <script src="js/wa-assign.js?v=20261222b" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>

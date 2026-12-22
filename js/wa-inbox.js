@@ -7,7 +7,7 @@
    isTeamOnly, teamHas.
 ═══════════════════════════════════════════════════════ */
 const WA = {
-  leads: [], byId: {}, active: null, msgs: [], view: 'all', stage: 'all', sort: 'smart',
+  leads: [], byId: {}, active: null, msgs: [], view: 'all', stage: 'all', sort: 'recent',
   line: 'leads', bk: {}, logFilter: '',
   me: null, agents: [], qr: [], qrSel: 0, replyTo: null, es: null, live: false,
   booted: false, pollTimer: null, tick: null, templates: null, lostOpen: false, deferredInstall: null,
@@ -139,7 +139,8 @@ function waApplyLine() {
   const funnel = document.getElementById('wa-funnel'); if (funnel) funnel.style.display = g ? 'none' : '';
   const search = document.getElementById('wa-search');
   if (search) search.placeholder = g ? 'Search guest name, number, message…' : 'Search name, number, message, notes…';
-  if (WA.sort === 'hot' && g) WA.sort = 'smart';
+  if (WA.sort === 'hot' && g) WA.sort = 'recent';
+  const so = document.getElementById('wa-sort'); if (so) so.value = WA.sort;
 }
 
 function waResetThread() {
