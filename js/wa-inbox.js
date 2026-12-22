@@ -563,11 +563,11 @@ function waMsgHtml(m, byWamid) {
   if (m.type === 'template' && !text) text = '📋 ' + (m.template_name || 'Template') + (m.template_params?.length ? ' — ' + m.template_params.join(', ') : '');
   const err = m.status === 'failed' ? `<div class="err">⚠ Not delivered${m.error && (m.error.detail || m.error.title) ? ': ' + esc(m.error.detail || m.error.title) : ''}</div>` : '';
   const canQuote = m.wa_message_id && !m._local;
-  return `<div class="${cls.join(' ')}" id="wam-${esc(m.id)}" data-wamid="${esc(m.wa_message_id || '')}" onclick="this.classList.toggle('tap')">
+  return `<div class="${cls.join(' ')}" id="wam-${esc(m.id)}" data-wamid="${esc(m.wa_message_id || '')}" onclick="waTapMsg(this)">
     ${who ? `<div class="who">${who}</div>` : ''}${quote}${waMediaHtml(m)}
     ${text ? `<span class="txt">${waLinkify(esc(text))}</span>` : ''}
     <span class="meta">${waClock(m.created_at)}${waTicks(m)}</span>${err}
-    ${canQuote ? `<button class="rp" title="Reply" onclick="event.stopPropagation();waSetReply('${esc(m.id)}')">↩</button>` : ''}
+    ${canQuote ? `<button class="rp" title="Reply" onclick="event.stopPropagation();waSetReply('${esc(m.id)}')">↩<span> Reply</span></button>` : ''}
   </div>`;
 }
 
@@ -595,7 +595,17 @@ function waJump(wamid) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 
+// Phone: tapping a message shows its Reply button, one at a time.
+function waTapMsg(el) {
+  const on = !el.classList.contains('tap');
+  document.querySelectorAll('#wa-thread-body .wa-msg.tap').forEach(x => x.classList.remove('tap'));
+  el.classList.toggle('tap', on);
+  if (on && waIsMobile()) el.querySelector('.rp')?.scrollIntoView({ block: 'nearest' });
+}
+
 function waSetReply(msgId) {
+  if (document.getElementById('wa-input')?.disabled) { showAdminToast('24-hour window is closed. Send a template instead.', 'error'); return; }
+  document.querySelectorAll('#wa-thread-body .wa-msg.tap').forEach(x => x.classList.remove('tap'));
   WA.replyTo = WA.msgs.find(m => m.id === msgId) || null;
   waRenderReplying();
   document.getElementById('wa-input')?.focus();
@@ -744,13 +754,15 @@ async function waSendFile(file) {
   if (!file || !WA.active) return;
   const id = WA.active, input = document.getElementById('wa-input');
   const caption = input.value.trim();
-  const temp = { id: 'tmp' + Date.now(), _local: true, direction: 'outbound', kind: 'chat', type: 'text', text: `📎 ${file.name} — uploading…`, status: 'pending', created_at: new Date().toISOString(), sender: currentUser().name };
+  const replyTo = WA.replyTo?.wa_message_id || '';
+  WA.replyTo = null; waRenderReplying();
+  const temp = { id: 'tmp' + Date.now(), _local: true, reply_to: replyTo, direction: 'outbound', kind: 'chat', type: 'text', text: `📎 ${file.name} — uploading…`, status: 'pending', created_at: new Date().toISOString(), sender: currentUser().name };
   WA.msgs.push(temp); waRenderThread(true);
   const drop = () => { const i = WA.msgs.indexOf(temp); if (i >= 0) WA.msgs.splice(i, 1); };
   try {
     const up = await api.waUpload(file);
     temp.text = `📎 ${file.name} — sending…`; if (WA.active === id) waRenderThread(true);
-    const r = await api.waSendMedia(id, up.url, up.media_type === 'audio' ? '' : caption, up.media_type, { filename: up.filename, mime: up.mime });
+    const r = await api.waSendMedia(id, up.url, up.media_type === 'audio' ? '' : caption, up.media_type, { filename: up.filename, mime: up.mime, reply_to: replyTo });
     if (caption && up.media_type !== 'audio' && input.value.trim() === caption) { input.value = ''; waInputChange(input); }
     drop();
     if (r.message && !WA.msgs.some(m => m.id === r.message.id)) WA.msgs.push(r.message);
@@ -1435,6 +1447,37 @@ if (document.readyState !== 'loading') setTimeout(waBoot, 800);
     if (el) { el.classList.remove('on', 'ready'); el.style.transform = ''; }
     y0 = null; pulled = 0;
   });
+
+  // Swipe a message to the right to reply to it. Starts away from the left
+  // edge, which is the back gesture below.
+  let sw = null;
+  const swEnd = () => { if (sw) { sw.el.style.transform = ''; sw.el.classList.remove('swipe', 'ready'); } sw = null; };
+  document.addEventListener('touchstart', e => {
+    swEnd();
+    const t = e.touches[0], el = e.touches.length === 1 && t.clientX >= 28 && e.target.closest?.('#wa-thread-body .wa-msg');
+    if (el && el.querySelector('.rp') && !e.target.closest('audio,video')) sw = { el, x: t.clientX, y: t.clientY, dx: 0, on: false };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sw) return;
+    const t = e.touches[0], dx = t.clientX - sw.x, dy = Math.abs(t.clientY - sw.y);
+    if (!sw.on) {
+      if (dy > 10 || dx < -10) { swEnd(); return; }
+      if (dx < 12) return;
+      sw.on = true; sw.el.classList.add('swipe');
+    }
+    e.preventDefault();  // keep the thread from scrolling mid-swipe
+    const was = sw.dx >= 60;
+    sw.dx = Math.max(0, dx);
+    sw.el.style.transform = `translateX(${Math.min(sw.dx, 80)}px)`;
+    sw.el.classList.toggle('ready', sw.dx >= 60);
+    if (!was && sw.dx >= 60 && typeof mHaptic === 'function') mHaptic(12);
+  }, { passive: false });
+  document.addEventListener('touchend', () => {
+    const hit = sw && sw.on && sw.dx >= 60 && sw.el.id.slice(4);
+    swEnd();
+    if (hit) waSetReply(hit);
+  });
+  document.addEventListener('touchcancel', swEnd);
 
   // Swipe right from the left edge closes the chat, like a native back gesture.
   let sx = null, sy = 0;

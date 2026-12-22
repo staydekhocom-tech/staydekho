@@ -345,14 +345,14 @@ router.get('/f/:token', async (req, res) => {
 
 // url must already be hosted (POST /api/wa/upload → Cloudinary).
 router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
-  const { url, caption, media_type, filename, mime } = req.body;
+  const { url, caption, media_type, filename, mime, reply_to } = req.body;
   if (!url) return res.status(400).json({ error: 'url is required' });
   const type = ['image', 'video', 'audio', 'document'].includes(media_type) ? media_type : 'image';
   const lead = await loadLead(req, res); if (!lead) return;
   if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });
   const send_url = type === 'document' && waMedia.parseCloudinaryUrl(url)
     ? waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, mime) : undefined;
-  const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type, url, send_url, mime: mime || '', caption: caption || '', filename });
+  const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin', replyTo: reply_to }, { type, url, send_url, mime: mime || '', caption: caption || '', filename });
   if (r.ok) emitLead(lead);
   sendResult(res, r);
 });

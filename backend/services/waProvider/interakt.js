@@ -36,7 +36,8 @@ async function post(payload) {
   }
 }
 
-// Interakt's public API has no reply-to/context field, so replyTo is dropped.
+// Interakt's public API has no reply-to/context field, so replyTo is dropped
+// (waInbox.deliver writes the quoted line into the text instead).
 async function sendText(to, text) {
   return post({ ...recipient(to), type: 'Text', data: { message: text } });
 }

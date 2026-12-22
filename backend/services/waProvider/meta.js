@@ -137,4 +137,4 @@ async function status() {
   }
 }
 
-module.exports = { name, isConfigured, sendText, sendMedia, sendTemplate, sendInteractive, markRead, listTemplates, createTemplate, downloadMedia, status };
+module.exports = { name, canQuote: true, isConfigured, sendText, sendMedia, sendTemplate, sendInteractive, markRead, listTemplates, createTemplate, downloadMedia, status };

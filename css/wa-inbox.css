@@ -112,7 +112,15 @@
 .wa-msg .rp{position:absolute;top:2px;width:26px;height:26px;border-radius:50%;border:none;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:pointer;font-size:13px;opacity:0;transition:opacity .12s}
 .wa-msg.in .rp{right:-32px}.wa-msg.out .rp{left:-32px}
 .wa-msg:hover .rp{opacity:1}
-@media(hover:none){.wa-msg .rp{opacity:0;pointer-events:none}.wa-msg.tap .rp{opacity:1;pointer-events:auto}}
+.wa-msg .rp span{display:none}
+@media(hover:none){
+  .wa-msg .rp{position:static;display:none;clear:both;width:100%;height:34px;margin:8px 0 3px;border-radius:8px;box-shadow:none;background:rgba(0,0,0,.06);color:#075e54;font:600 13px inherit;font-family:inherit;opacity:1}
+  .wa-msg .rp span{display:inline}
+  .wa-msg.tap .rp{display:block}
+}
+.wa-msg.swipe{transition:none}
+.wa-msg.swipe::before{content:'↩';position:absolute;left:-38px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;background:#fff;color:#667781;display:flex;align-items:center;justify-content:center;font-size:14px;opacity:.55}
+.wa-msg.swipe.ready::before{opacity:1;background:#06cf9c;color:#fff}
 .wa-msg.flash{animation:waFlash 1.2s}
 @keyframes waFlash{0%,60%{box-shadow:0 0 0 3px #06cf9c}100%{box-shadow:0 1px .5px rgba(0,0,0,.13)}}
 .wa-thread-empty{margin:auto;text-align:center;color:#667781;font-size:13.5px;display:flex;flex-direction:column;gap:10px;align-items:center;padding:30px}

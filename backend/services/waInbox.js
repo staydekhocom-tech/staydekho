@@ -137,6 +137,14 @@ async function applyStatus({ wa_message_id, status, timestamp, error }) {
   return msg;
 }
 
+// Providers without real quoted replies: put the quoted line on top as "> …",
+// which WhatsApp shows to the guest as a quote block.
+function withQuote(quoted, text, max) {
+  const line = preview(quoted).replace(/\s+/g, ' ').trim();
+  const out = `> ${line.length > 90 ? line.slice(0, 89).trimEnd() + '…' : line}\n${text || ''}`.trimEnd();
+  return out.length > max ? text : out;
+}
+
 /**
  * The single outbound path. Sends through a provider and logs the result.
  * opts: { to, lead?, provider?, kind: 'chat'|'notification'|'broadcast', sender, replyTo?, auto?, campaignId? }
@@ -150,13 +158,22 @@ async function deliver(opts, msg) {
   if (!to) return { ok: false, error: { code: 'no_phone', detail: 'no phone' } };
   const provider = opts.provider || (opts.lead ? wa.forLead(opts.lead) : wa.active());
 
+  // Only a message from this same chat can be quoted.
+  const quoted = opts.replyTo && opts.lead
+    ? await WhatsAppMessage.findOne({ wa_message_id: String(opts.replyTo), lead_id: opts.lead._id }).lean() : null;
+  const replyTo = quoted ? quoted.wa_message_id : '';
+  const inText = quoted && !provider.canQuote;
+
   let result;
-  if (msg.type === 'text') result = await provider.sendText(to, msg.text, { replyTo: opts.replyTo });
+  if (msg.type === 'text') result = await provider.sendText(to, inText ? withQuote(quoted, msg.text, 4096) : msg.text, { replyTo });
   else if (msg.type === 'template') result = await provider.sendTemplate(to, msg);
   else if (msg.type === 'interactive') result = await provider.sendInteractive(to, msg.interactive);
   // send_url: a link the provider can fetch (PDFs can't be served publicly
   // from Cloudinary); url stays the stored copy the inbox shows.
-  else result = await provider.sendMedia(to, { ...msg, url: msg.send_url || msg.url }, { replyTo: opts.replyTo });
+  else {
+    const caption = inText && !['audio', 'sticker'].includes(msg.type) ? withQuote(quoted, msg.caption, 1024) : msg.caption;
+    result = await provider.sendMedia(to, { ...msg, caption, url: msg.send_url || msg.url }, { replyTo });
+  }
 
   const kind = opts.kind || 'chat';
   const lead = opts.lead || (kind === 'notification' ? await WhatsAppLead.findOne({ phone: to, line: lineFor(provider.name) }) : null);
@@ -165,7 +182,7 @@ async function deliver(opts, msg) {
     type: msg.type, text: msg.text || msg.caption || msg.interactive?.body || '',
     media_url: msg.url || '', media_filename: msg.filename || '', media_mime: msg.mime || '',
     media_type: ['image', 'video', 'audio', 'document', 'sticker'].includes(msg.type) ? msg.type : '',
-    reply_to: opts.replyTo || '',
+    reply_to: replyTo,
     template_name: msg.type === 'template' ? msg.name : '',
     template_params: msg.type === 'template' ? (msg.body || []).map(String) : undefined,
     sender: opts.sender || 'system', provider: provider.name,
