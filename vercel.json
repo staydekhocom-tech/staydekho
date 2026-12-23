@@ -86,6 +86,10 @@
       "destination": "/quote.html"
     },
     {
+      "source": "/w/:code",
+      "destination": "/w.html"
+    },
+    {
       "source": "/villas/:slug",
       "destination": "https://api.staydekho.com/seo/villas/:slug"
     }

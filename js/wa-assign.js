@@ -111,10 +111,11 @@ async function waTeamLoad() {
       ${id === 'none' ? cell('Usual reply', '—') : cell('Usual reply', m.replies ? waDur(m.reply_ms).replace('just now', '&lt;1m') : '—')}
       ${id === 'none' ? cell('Missed', '—') : cell('Missed', m.missed || 0, m.missed ? 'bad' : '')}
       ${cell('Won', m.won, m.won ? 'good' : '')}${cell('Lost', m.lost)}
+      ${m.quoted || m.bookings ? `<div class="wt-s">🏡 ${m.quoted} guest${m.quoted === 1 ? '' : 's'} quoted · ${m.opened} opened it · <b>${m.bookings} booking${m.bookings === 1 ? '' : 's'}${m.value ? ' · ' + fmtMoney(m.value) : ''}</b></div>` : ''}
     </div>`;
   const u = r.unassigned;
   box.innerHTML = (r.members.map(m => row(m, m.id)).join('') || '<div class="wa-ar-note">No team member has Leads Inbox access yet. Add one in Staff → Dashboard Access.</div>')
-    + (u.open || u.received ? row({ ...u, name: 'Unassigned', role: '', duty: '' }, 'none') : '');
+    + (u.open || u.received || u.bookings ? row({ ...u, name: 'Unassigned', role: '', duty: '' }, 'none') : '');
   box.querySelectorAll('.wt-r').forEach(el => {
     const go = () => { closeModal('wa-team-modal'); waSetOwner(el.dataset.id === 'none' ? '' : el.dataset.id, el.dataset.id === 'none' ? 'unassigned' : 'all'); };
     el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter') go(); };

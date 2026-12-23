@@ -111,7 +111,32 @@ const SD = {
 };
 
 // Auto links
-SD.whatsapp_link = `https://wa.me/${SD.whatsapp}?text=${encodeURIComponent(SD.whatsapp_msg)}`;
+// Where this visitor came from, kept 7 days and written as "Ref: WEB-IG" at the
+// end of the WhatsApp message (backend: services/waSource). No personal data.
+SD.ref = (function () {
+  let from = '';
+  try {
+    const q = new URLSearchParams(location.search), us = (q.get('utm_source') || '').toLowerCase(), um = (q.get('utm_medium') || '').toLowerCase();
+    const paid = /cpc|ppc|paid|^ads?$/.test(um);
+    let host = ''; try { host = new URL(document.referrer).hostname; } catch { /* opened directly */ }
+    const meta = /^(ig|instagram|fb|facebook|meta)/.test(us);
+    if (q.get('gclid') || q.get('gbraid') || q.get('wbraid') || (/google/.test(us) && paid)) from = 'GA';
+    else if (meta && paid) from = 'MA';
+    else if (/^(ig|instagram)/.test(us)) from = 'IG';
+    else if (meta) from = 'FB';
+    else if (/google|gbp|gmb/.test(us)) from = /gbp|gmb|profile|maps|business/.test(us + um) ? 'GB' : 'GG';
+    else if (us) from = 'OT';
+    else if (/(^|\.)instagram\.com$/.test(host)) from = 'IG';
+    else if (/(^|\.)(facebook\.com|fb\.me)$/.test(host)) from = 'FB';
+    else if (/(^|\.)google\.[a-z.]+$/.test(host)) from = 'GG';
+    else if (host && !/(^|\.)staydekho\.com$|^localhost$|razorpay/.test(host)) from = 'OT';
+    if (from) localStorage.setItem('sd_ref', JSON.stringify([from, Date.now()]));
+    else { const [f, at] = JSON.parse(localStorage.getItem('sd_ref') || '[]'); if (/^[A-Z]{2}$/.test(f || '') && Date.now() - at < 7 * 864e5) from = f; }
+  } catch { /* storage blocked */ }
+  return 'WEB' + (from ? '-' + from : '');
+})();
+SD.waUrl = text => `https://wa.me/${SD.whatsapp}?text=${encodeURIComponent(`${text}\n\nRef: ${SD.ref}`)}`;
+SD.whatsapp_link = SD.waUrl(SD.whatsapp_msg);
 SD.phone_tel     = `tel:+${SD.phone_link}`;   // + zaroori — warna dialer 12-digit ko invalid maanta hai
 
 window.SD = SD;

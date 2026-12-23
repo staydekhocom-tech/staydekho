@@ -1,5 +1,5 @@
 // Team view (admin): who holds which leads, who is slow, who converts.
-const { User, WhatsAppLead, WhatsAppMessage } = require('../db/models');
+const { User, WhatsAppLead, WhatsAppMessage, WAQuote } = require('../db/models');
 const autoAssign = require('./waAutoAssign');
 
 const { MACHINE } = autoAssign;
@@ -55,7 +55,7 @@ async function report(days, now = new Date()) {
   const [users, cfg, leads] = await Promise.all([
     User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: 'whatsapp' }] }).select('name email role').lean(),
     autoAssign.getConfig(),
-    WhatsAppLead.find({ line: 'leads' }).select('assigned_to assigned_to_id assign_at first_inbound_at created_at status awaiting_since assign_missed').lean(),
+    WhatsAppLead.find({ line: 'leads' }).select('phone assigned_to assigned_to_id assign_at first_inbound_at created_at status awaiting_since assign_missed').lean(),
   ]);
   const settings = new Map(cfg.members.map(m => [m.id, m]));
   const people = users.map(u => ({ id: String(u._id), name: u.name || u.email, role: u.role }));
@@ -65,7 +65,20 @@ async function report(days, now = new Date()) {
     const id = l.assigned_to_id ? String(l.assigned_to_id) : '';
     if (id && !known.has(id)) { known.add(id); people.push({ id, name: l.assigned_to || 'Former member', role: 'none' }); }
   }
-  const times = await replyTimes(leads, people, settings, since);
+  const [times, quotes, bookings] = await Promise.all([
+    replyTimes(leads, people, settings, since),
+    WAQuote.find({ sent: true, created_at: { $gte: since }, by_id: { $ne: null } }).select('lead_id by_id link_id created_at').populate('link_id', 'opens').sort({ created_at: 1 }).lean(),
+    require('./waSource').bookingsOf(leads, since),
+  ]);
+  // Guests quoted (not messages), and how many of them opened the page.
+  const sales = new Map(), of = id => { if (!sales.has(id)) sales.set(id, { quoted: new Set(), opened: new Set(), bookings: 0, value: 0 }); return sales.get(id); };
+  for (const q of quotes) { const s = of(String(q.by_id)); s.quoted.add(String(q.lead_id)); if (q.link_id?.opens) s.opened.add(String(q.lead_id)); }
+  // A booking counts for whoever has the chat; if nobody does, for who quoted last.
+  for (const b of bookings) {
+    const last = quotes.filter(q => String(q.lead_id) === String(b.lead._id) && q.created_at <= b.at).pop();
+    const s = of(String(b.lead.assigned_to_id || last?.by_id || '')); s.bookings++; s.value += b.value;
+  }
+  const salesOf = id => { const s = sales.get(id); return { quoted: s?.quoted.size || 0, opened: s?.opened.size || 0, bookings: s?.bookings || 0, value: s?.value || 0 }; };
 
   const summarize = list => {
     const got = list.filter(l => new Date(l.assign_at || l.first_inbound_at || l.created_at) >= since);
@@ -87,13 +100,13 @@ async function report(days, now = new Date()) {
   const rows = people.map(p => {
     const t = times.get(p.id) || [], set = settings.get(p.id);
     return {
-      ...p, ...summarize(owned.get(p.id) || []),
+      ...p, ...summarize(owned.get(p.id) || []), ...salesOf(p.id),
       reply_ms: median(t), replies: t.length, missed: missed.get(p.id) || 0,
       duty: !cfg.enabled || !set ? '' : set.leave ? 'leave' : autoAssign.onDuty(set, now) ? 'on' : 'off',
     };
-  }).filter(r => r.role === 'team' || r.received || r.open || r.replies || r.missed)
+  }).filter(r => r.role === 'team' || r.received || r.open || r.replies || r.missed || r.quoted || r.bookings)
     .sort((a, b) => b.waiting - a.waiting || b.received - a.received || a.name.localeCompare(b.name));
-  return { days, members: rows, unassigned: summarize(owned.get('') || []) };
+  return { days, members: rows, unassigned: { ...summarize(owned.get('') || []), ...salesOf('') } };
 }
 
 module.exports = { report };

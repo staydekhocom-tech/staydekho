@@ -70,7 +70,7 @@ async function splitLines() {
   console.log(`✅ WA line split: ${leads.length} chats checked, ${moved} messages moved, ${created} guest/lead chats created`);
 }
 
-const MIGRATIONS = [['wa_migr_lines_v1', splitLines]];
+const MIGRATIONS = [['wa_migr_lines_v1', splitLines], ['wa_migr_source_v1', () => require('./waSource').backfill()]];
 
 async function run() {
   for (const [flag, fn] of MIGRATIONS) {

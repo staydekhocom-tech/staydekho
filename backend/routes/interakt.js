@@ -51,6 +51,7 @@ function normalizeInteraktMessage(body) {
     timestamp: m.received_at_utc ? Date.parse(m.received_at_utc.endsWith('Z') ? m.received_at_utc : m.received_at_utc + 'Z') || Date.now() : Date.now(),
     type,
     text: parsed ? '' : (m.message || m.text || ''),
+    referral: m.referral || body.data?.referral,
   };
   if (['image', 'video', 'audio', 'document', 'sticker'].includes(type)) {
     n.media_type = type;
@@ -493,6 +494,7 @@ router.get('/leads/:id/bookings', protect, canWa, async (req, res) => {
   res.json(stripBookingMoney(out, req.user.role));
 });
 
+const waSource = require('../services/waSource');
 const VALID_STATUSES = ['new', 'contacted', 'quoted', 'converted', 'lost'];
 
 // One endpoint for every editable lead field the side panel exposes.
@@ -518,6 +520,11 @@ router.put('/leads/:id', protect, canWa, async (req, res) => {
   if (b.follow_up_at !== undefined) {
     lead.follow_up_at = b.follow_up_at ? new Date(b.follow_up_at) : null;
     lead.follow_up_notified = false;
+  }
+  if (b.source !== undefined) {
+    const key = String(b.source || '');
+    if (key && !Object.hasOwn(waSource.SOURCES, key)) return res.status(400).json({ error: 'Invalid source' });
+    if (key !== (lead.source?.key || '')) lead.source = { key, web: false, detail: '', by: key ? req.user?.name || 'team' : '', at: new Date() };
   }
   if (b.follow_up_note !== undefined) lead.follow_up_note = String(b.follow_up_note).slice(0, 200);
   await lead.save();
@@ -626,6 +633,9 @@ router.put('/autoassign', protect, adminOnly, async (req, res) => {
 });
 router.get('/team-report', protect, adminOnly, async (req, res) => {
   try { res.json(await require('../services/waTeamReport').report(req.query.days)); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+router.get('/source-report', protect, adminOnly, async (req, res) => {
+  try { res.json(await waSource.report(req.query.days)); } catch (e) { console.error('Source report:', e.message); res.status(500).json({ error: 'Could not load the report' }); }
 });
 router.get('/autoassign/old', protect, adminOnly, async (req, res) => {
   try { res.json({ count: await autoAssign.oldCount(req.query.days) }); } catch (e) { res.status(500).json({ error: e.message }); }

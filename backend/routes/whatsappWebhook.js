@@ -47,6 +47,7 @@ function normalizeMessage(m, value) {
     reply_to: m.context?.id || '',
     type: m.type,
     text: '',
+    referral: m.referral,   // set when the guest came from a click-to-WhatsApp ad
   };
   if (m.type === 'text') n.text = m.text?.body || '';
   else if (MEDIA_TYPES.includes(m.type)) {

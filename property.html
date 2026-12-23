@@ -1016,9 +1016,9 @@
 <div id="footer-placeholder"></div>
 
 
-<script src="js/config.js?v=20260922"></script>
+<script src="js/config.js?v=20261223"></script>
 <script src="js/api.js?v=20261209s"></script>
-<script src="js/components.js?v=20261131"></script>
+<script src="js/components.js?v=20261223"></script>
 <script>
 /* ═══════════════════════════════════════════════════
    GLOBALS
@@ -1523,8 +1523,7 @@ function render(p, host, reviews) {
 
 
   // WhatsApp link
-  const waMsg = encodeURIComponent(`Hi StayDekho! I'm interested in *${p.title}* (${p.location}). Please share availability and pricing. 🏡`);
-  const waLink = `https://wa.me/${(window.SD||{}).whatsapp||'918769905983'}?text=${waMsg}`;
+  const waLink = SD.waUrl(`Hi StayDekho! I'm interested in *${p.title}* (${p.location}). Please share availability and pricing. 🏡`);
 
   // Mobile hero carousel: unique photos only (HERO_IMAGES is padded with repeats for the desktop grid)
   const M_IMGS = [...new Set(CAT_IMAGES.filter(i => i.type !== 'video').map(i => i.url))].slice(0, 12);
@@ -2340,9 +2339,7 @@ function openWAEnquiry() {
   const ci=document.getElementById('bk-checkin')?.value||'';
   const co=document.getElementById('bk-checkout')?.value||'';
   const datesPart=ci&&co?` Dates: ${ci} to ${co}.`:'';
-  const msg=encodeURIComponent(`Hi StayDekho! I'm interested in *${PROP.title}* (${PROP.location}).${datesPart} Guests: ${GUESTS}. Please share availability and pricing. 🏡`);
-  const wa=(window.SD||{}).whatsapp||'918769905983';
-  window.open(`https://wa.me/${wa}?text=${msg}`,'_blank','noopener');
+  window.open(SD.waUrl(`Hi StayDekho! I'm interested in *${PROP.title}* (${PROP.location}).${datesPart} Guests: ${GUESTS}. Please share availability and pricing. 🏡`),'_blank','noopener');
 }
 
 /* ═══════════════════════════════════════════════════
@@ -3003,9 +3000,8 @@ function updateMobStickyBar(){
 /* ── INIT ──────────────────────────────────────── */
 loadProperty().then(() => {
   if (PROP) {
-    const msg = encodeURIComponent(`Hi StayDekho! I'm interested in *${PROP.title}* (${PROP.location}). Please share availability and pricing. 🏡`);
-    const btn = document.getElementById('wa-float');
-    if (btn) btn.href = `https://wa.me/918602591814?text=${msg}`;
+    const btn = document.querySelector('#sd-float-cta .sd-fab-wa');
+    if (btn) btn.href = SD.waUrl(`Hi StayDekho! I'm interested in *${PROP.title}* (${PROP.location}). Please share availability and pricing. 🏡`);
   }
 });
 </script>

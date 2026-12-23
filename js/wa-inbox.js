@@ -135,6 +135,7 @@ function waApplyLine() {
   const as = document.getElementById('wa-as-btn'); if (as) as.style.display = g || !waIsAdmin() ? 'none' : '';
   waRenderOwnerSel();
   const tv = document.getElementById('wa-team-btn'); if (tv) tv.style.display = g || !waIsAdmin() ? 'none' : '';
+  const sr = document.getElementById('wa-src-btn'); if (sr) sr.style.display = g || !waIsAdmin() ? 'none' : '';
   const log = document.getElementById('wa-log-btn'); if (log) log.style.display = g && waIsAdmin() ? '' : 'none';
   const funnel = document.getElementById('wa-funnel'); if (funnel) funnel.style.display = g ? 'none' : '';
   const search = document.getElementById('wa-search');
@@ -1049,6 +1050,7 @@ function waRenderDetails() {
       </div>
       ${l.trip_text ? `<div style="font-size:11px;color:var(--gray-400);margin-top:4px">Guest wrote: “${esc(l.trip_text)}”</div>` : ''}
     </div>
+    ${typeof waSourceBox === 'function' ? waSourceBox(l) : ''}
     <div class="wa-sec">
       <h4>Follow-up</h4>
       ${l.follow_up_at ? `<div class="wa-fu-state ${fuDue ? 'due' : 'later'}"><span>${fuDue ? '⏰ Due ' + waDur(Date.now() - waT(l.follow_up_at)) + ' ago' : '⏰ ' + new Date(l.follow_up_at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span><a onclick="waUpdate({follow_up_at:null,follow_up_note:''})">${fuDue ? 'Done ✓' : 'Clear'}</a></div>` : ''}

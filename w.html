@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Chat with StayDekho on WhatsApp</title>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="theme-color" content="#8B1717"/>
+<meta property="og:title" content="Chat with StayDekho on WhatsApp"/>
+<meta property="og:description" content="Private villas and homestays in Udaipur for families and groups."/>
+<meta property="og:image" content="https://www.staydekho.com/images/icons/admin-512.png"/>
+<link rel="icon" href="/images/favicon.png"/>
+<style>
+body{margin:0;min-height:100dvh;display:grid;place-items:center;text-align:center;font-family:system-ui,sans-serif;background:#faf8f5;color:#241313;padding:24px;box-sizing:border-box}
+h1{font-size:22px;margin:0 0 8px}p{margin:0 0 22px;color:#665d59}
+a.b{display:inline-block;background:#128C4A;color:#fff;text-decoration:none;font-weight:600;padding:15px 26px;border-radius:12px}
+a.s{display:block;margin-top:18px;color:#8B1717}
+</style>
+</head>
+<body>
+<main><h1>StayDekho, Udaipur</h1><p>Opening WhatsApp…</p>
+<a class="b" id="go" href="https://wa.me/918769222983?text=Hi%20StayDekho!%20I%20want%20to%20enquire%20about%20your%20properties.">Chat on WhatsApp</a>
+<a class="s" href="https://www.staydekho.com/listings.html">See all villas</a></main>
+<script>
+// /w/instagram, /w/google, /w/facebook: the Ref line tells the inbox where the guest came from.
+(function () {
+  var c = (location.pathname.match(/^\/w\/([a-z]+)/i) || [])[1] || new URLSearchParams(location.search).get('c') || '';
+  var ref = { instagram: 'IG', google: 'GB', facebook: 'FB' }[c.toLowerCase()];
+  var a = document.getElementById('go');
+  if (ref) a.href += encodeURIComponent('\n\nRef: ' + ref);
+  location.replace(a.href);
+})();
+</script>
+</body>
+</html>

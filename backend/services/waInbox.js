@@ -69,6 +69,10 @@ async function recordInbound(n) {
   if (n.name && !lead.name) lead.name = n.name;
   if (!lead.first_inbound_at) lead.first_inbound_at = at;
   if (!lead.awaiting_since) lead.awaiting_since = at;
+  if (line === 'leads' && !lead.source?.key) {
+    const src = require('./waSource').detect(n);
+    if (src) lead.source = { ...src, by: 'auto', at };
+  }
   leadScore.applySignals(lead, leadScore.extract(n.text));
   // A guest writing back after being marked lost is a lead again.
   if (lead.status === 'lost') lead.status = 'contacted';

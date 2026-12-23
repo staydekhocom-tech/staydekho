@@ -394,6 +394,8 @@ const whatsappLeadSchema = new Schema({
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
   business_phone_id: { type: String, default: '' },
   last_campaign:     { id: { type: Schema.Types.ObjectId, default: null }, name: String, at: Date },
+  // Where the lead came from (services/waSource). web = came through our website.
+  source: { key: { type: String, default: '' }, web: { type: Boolean, default: false }, detail: { type: String, default: '' }, by: { type: String, default: '' }, at: Date },
   // Quote prepared from the chat (services/waAutoQuote). key = dates|guests.
   aq: {
     seen_at: { type: Date, default: null },
