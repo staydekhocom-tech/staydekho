@@ -8,6 +8,7 @@ const express   = require('express');
 const cors      = require('cors');
 const helmet    = require('helmet');
 const rateLimit = require('express-rate-limit');
+const jwt       = require('jsonwebtoken');
 const path      = require('path');
 
 // ── MongoDB Connect ───────────────────────────────────
@@ -98,7 +99,17 @@ const reviewWriteLimit = limit(60, 15);
 app.use('/api/reviews', (req, res, next) => req.method === 'GET' ? next() : reviewWriteLimit(req, res, next));
 // Webhooks come from a handful of Meta/Interakt IPs in bursts — a 429 there
 // makes them retry and can get the webhook disabled.
-app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false, skip: isWebhook }));
+// Signed-in people are counted one by one: a whole sales team in one office
+// shares an IP, and sending 30 photos alone takes 60 requests.
+const signedInId = req => {
+  const t = String(req.headers.authorization || '').replace(/^Bearer /, '');
+  try { return t ? jwt.verify(t, process.env.JWT_SECRET, { algorithms: ['HS256'] }).id || null : null; } catch { return null; }
+};
+app.use('/api', rateLimit({
+  windowMs: 15 * 60 * 1000, standardHeaders: true, legacyHeaders: false, skip: isWebhook,
+  max: req => (signedInId(req) ? 1500 : 600),
+  keyGenerator: req => { const id = signedInId(req); return id ? 'user:' + id : req.ip; },
+}));
 // (Interakt webhook URL key check lives in routes/interakt.js — INTERAKT_WEBHOOK_TOKEN.)
 
 // Raw JSON API responses should never be indexed as pages — GSC was

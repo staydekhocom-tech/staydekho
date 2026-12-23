@@ -225,4 +225,10 @@ async function deliver(opts, msg) {
   return { ...result, provider: provider.name, message: saved };
 }
 
-module.exports = { events, preview, lineFor, recordInbound, recordEcho, applyStatus, deliver };
+// A failed message that was just tried again: drop the old "Not delivered" one.
+async function dropFailed(leadId, messageId) {
+  if (!/^[a-f0-9]{24}$/i.test(String(messageId || ''))) return;
+  await WhatsAppMessage.deleteOne({ _id: String(messageId), lead_id: leadId, direction: 'outbound', status: 'failed' });
+}
+
+module.exports = { dropFailed, events, preview, lineFor, recordInbound, recordEcho, applyStatus, deliver };

@@ -386,7 +386,7 @@ async function waOpen(id, fromHash) {
   if (!fromHash && location.hash !== '#wa=' + id) location.hash = 'wa=' + id;
   const app = document.getElementById('wa-app');
   if (waIsMobile()) { app.classList.add('thread-open'); document.body.classList.add('wa-lock'); }
-  waRenderReplying();
+  waRenderReplying(); waBatchBar();
   waRenderHeader(); waRenderWindow(); waRenderDetails(); waRenderList();
   const body = document.getElementById('wa-thread-body');
   if (changed) { WA.msgs = []; body.innerHTML = '<div class="wa-sk-thread"><i></i><i class="o"></i><i></i><i class="o w"></i></div>'; }
@@ -562,11 +562,13 @@ function waMsgHtml(m, byWamid) {
   let text = m.text || '';
   if (m.type === 'template' && !text) text = '📋 ' + (m.template_name || 'Template') + (m.template_params?.length ? ' — ' + m.template_params.join(', ') : '');
   const err = m.status === 'failed' ? `<div class="err">⚠ Not delivered${m.error && (m.error.detail || m.error.title) ? ': ' + esc(m.error.detail || m.error.title) : ''}</div>` : '';
+  const resend = m.status === 'failed' && !m._local && out && m.media_url && (m.kind || 'chat') === 'chat'
+    ? `<div><button class="wa-resend" ${m._busy ? 'disabled' : ''} onclick="event.stopPropagation();waResend('${esc(m.id)}')">${m._busy ? 'Sending…' : '↻ Send again'}</button></div>` : '';
   const canQuote = m.wa_message_id && !m._local;
   return `<div class="${cls.join(' ')}" id="wam-${esc(m.id)}" data-wamid="${esc(m.wa_message_id || '')}" onclick="waTapMsg(this)">
     ${who ? `<div class="who">${who}</div>` : ''}${quote}${waMediaHtml(m)}
     ${text ? `<span class="txt">${waLinkify(esc(text))}</span>` : ''}
-    <span class="meta">${waClock(m.created_at)}${waTicks(m)}</span>${err}
+    <span class="meta">${waClock(m.created_at)}${waTicks(m)}</span>${err}${resend}
     ${canQuote ? `<button class="rp" title="Reply" onclick="event.stopPropagation();waSetReply('${esc(m.id)}')">↩<span> Reply</span></button>` : ''}
   </div>`;
 }
@@ -585,7 +587,14 @@ function waRenderThread(scroll) {
     html += waMsgHtml(m, byWamid);
   }
   body.innerHTML = html;
-  if (scroll || nearBottom) body.scrollTop = body.scrollHeight;
+  if (scroll || nearBottom) {
+    body.scrollTop = body.scrollHeight;
+    // Photos have no height until they load; follow them down unless the user scrolled up.
+    let at = body.scrollTop;
+    body.querySelectorAll('img.media').forEach(im => {
+      if (!im.complete) im.addEventListener('load', () => { if (body.scrollTop >= at - 5) { body.scrollTop = body.scrollHeight; at = body.scrollTop; } }, { once: true });
+    });
+  }
 }
 
 function waJump(wamid) {
@@ -746,7 +755,181 @@ document.addEventListener('click', e => { if (!e.target.closest('#wa-att-pop') &
 function waPickFile(kind) {
   waAttClose();
   const inp = document.getElementById('wa-media-input');
-  inp.accept = WA_ACCEPT[kind] || ''; inp.click();
+  inp.accept = WA_ACCEPT[kind] || ''; inp.multiple = kind === 'image'; inp.click();
+}
+function waFilesPicked(inp) {
+  const files = [...inp.files];
+  if (files.length > 1) { waPhOpen(files); inp.value = ''; }
+  else waSendFile(files[0]);
+}
+
+// Phone photos are 3-10 MB and WhatsApp takes JPG/PNG up to 5 MB, so big ones
+// are resized here first. If the browser can't read it, send it as it is.
+async function waPrepImage(file) {
+  const okType = /^image\/(jpeg|png)$/.test(file.type);
+  if (!/^image\//.test(file.type) || (okType && file.size < 1.2e6)) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+    if (!blob || (okType && blob.size >= file.size)) return file;
+    return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return file; } finally { URL.revokeObjectURL(url); }
+}
+
+// ── Several photos at once ──────────────────────────────
+// WhatsApp has no album in its API: every photo is its own message, sent one
+// after the other so they arrive in order.
+const WA_MAX_PHOTOS = 30;
+const WA_SLOW_WAITS = [10e3, 30e3, 60e3];
+let waPh = null;  // picked, not sent yet
+const waSleep = ms => new Promise(r => setTimeout(r, ms));
+const waTooFast = e => e?.status === 429 || String(e?.data?.code || e?.code || '') === '429' || /131056|rate limit|too many/i.test([e?.message, e?.detail, e?.title, e?.code, e?.data?.code].join(' '));
+
+function waPhOpen(files) {
+  if (!WA.active) return;
+  if (document.getElementById('wa-input').disabled) { showAdminToast('24-hour window is closed. Send a template instead.', 'error'); return; }
+  if (WA.batch && !WA.batch.done) { showAdminToast('Photos are still being sent. Wait for them to finish.', 'error'); return; }
+  const extra = files.length - WA_MAX_PHOTOS;
+  waPh = { id: WA.active, items: files.slice(0, WA_MAX_PHOTOS).map(file => ({ file, thumb: URL.createObjectURL(file), state: 'wait' })) };
+  const note = document.getElementById('wph-note');
+  note.style.display = extra > 0 ? '' : 'none';
+  note.textContent = `You picked ${files.length}. Only the first ${WA_MAX_PHOTOS} are added.`;
+  document.getElementById('wph-cap').value = document.getElementById('wa-input').value.trim();
+  waPhRender(); showModal('wa-ph-modal');
+}
+function waPhRender() {
+  const n = waPh.items.length;
+  document.getElementById('wph-title').textContent = `Send photos to ${waName(WA.byId[waPh.id] || {})}`;
+  document.getElementById('wph-grid').innerHTML = waPh.items.map((it, i) => `<div><img src="${it.thumb}" alt=""><span>${i + 1}</span><button title="Remove" aria-label="Remove photo ${i + 1}" onclick="waPhRemove(${i})">✕</button></div>`).join('');
+  document.getElementById('wph-send').textContent = `Send ${n} photo${n === 1 ? '' : 's'}`;
+}
+function waPhRemove(i) {
+  URL.revokeObjectURL(waPh.items[i].thumb); waPh.items.splice(i, 1);
+  if (waPh.items.length) waPhRender(); else waPhClose();
+}
+function waPhClose() {
+  waPh?.items.forEach(it => URL.revokeObjectURL(it.thumb));
+  waPh = null; closeModal('wa-ph-modal');
+}
+function waPhSend() {
+  if (!waPh?.items.length) return;
+  const input = document.getElementById('wa-input'), mine = WA.active === waPh.id;
+  waPh.items[0].caption = document.getElementById('wph-cap').value.trim();
+  if (mine) {
+    waPh.items[0].reply_to = WA.replyTo?.wa_message_id || '';
+    WA.replyTo = null; waRenderReplying(); input.value = ''; waInputChange(input);
+  }
+  WA.batch = { id: waPh.id, name: waName(WA.byId[waPh.id] || {}), items: waPh.items };
+  waPhClose(); waBatchRun();
+}
+
+async function waBatchRun() {
+  const b = WA.batch, todo = b.items.filter(it => it.state !== 'sent');
+  todo.forEach(it => { it.state = 'wait'; });
+  b.done = false; b.stop = false; b.note = '';
+  waBatchBar();
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  // Uploads run a little ahead of the sending, so there is no gap between photos.
+  const upload = it => (it.up ||= waPrepImage(it.file).then(f => api.waUpload(f)).catch(async e => {
+    if (e.status && e.status < 500 && e.status !== 429) throw e;
+    await waSleep(4000);
+    return waPrepImage(it.file).then(f => api.waUpload(f));
+  }));
+  for (let i = 0; i < todo.length && !b.stop; i++) {
+    const it = todo[i];
+    todo.slice(i, i + 3).forEach(x => upload(x).catch(() => {}));
+    it.state = 'sending'; waBatchBar();
+    try {
+      const up = await upload(it);
+      await waBatchSend(b, it, up);
+      it.state = 'sent';
+    } catch (e) {
+      it.state = 'failed'; it.err = e.message;
+      if (!it.sentUp) it.up = null;
+      if (e.data?.code === 'window_closed' || e.status === 401 || e.status === 404) b.stop = true;
+    }
+    waBatchBar();
+  }
+  todo.forEach(it => { if (it.state === 'wait') { it.state = 'failed'; it.err = 'Stopped'; } });
+  b.done = true; lock?.release?.().catch(() => {});
+  const bad = b.items.filter(it => it.state === 'failed').length;
+  waBatchBar();
+  showAdminToast(bad ? `${b.items.length - bad} of ${b.items.length} photos sent` : `✓ ${b.items.length} photos sent to ${b.name}`, bad ? 'error' : 'success');
+  if (!bad) setTimeout(() => { if (WA.batch === b && b.done) { WA.batch = null; waBatchBar(); } }, 4000);
+}
+
+async function waBatchSend(b, it, up) {
+  it.sentUp = up;
+  for (let n = 0; ; n++) {
+    try {
+      const r = await api.waSendMedia(b.id, up.url, it.caption || '', up.media_type, { filename: up.filename, mime: up.mime, reply_to: it.reply_to || '', retry_of: it.failedId });
+      waDropMsg(it.failedId); it.failedId = null; it.msgId = r.message?.id;
+      if (r.message && WA.active === b.id && !WA.msgs.some(m => m.id === r.message.id)) { WA.msgs.push(r.message); waRenderThread(true); }
+      return;
+    } catch (e) {
+      if (e.data?.message?.id) { waDropMsg(it.failedId); it.failedId = e.data.message.id; }
+      if (!waTooFast(e) || n >= WA_SLOW_WAITS.length || b.stop) throw e;
+      b.note = 'WhatsApp asked to slow down, waiting…'; waBatchBar();
+      await waSleep(WA_SLOW_WAITS[n]);
+      b.note = '';
+    }
+  }
+}
+function waDropMsg(id) {
+  const i = id ? WA.msgs.findIndex(m => m.id === id) : -1;
+  if (i >= 0) { WA.msgs.splice(i, 1); waRenderThread(); }
+}
+function waBatchStop() { if (WA.batch) { WA.batch.stop = true; WA.batch.note = 'Stopping…'; waBatchBar(); } }
+function waBatchHide() { WA.batch = null; waBatchBar(); }
+function waBatchBar() {
+  const box = document.getElementById('wa-batch'), b = WA.batch;
+  if (!box) return;
+  box.classList.toggle('on', !!b);
+  if (!b) { box.innerHTML = ''; return; }
+  const n = b.items.length, sent = b.items.filter(it => it.state === 'sent').length, bad = b.items.filter(it => it.state === 'failed').length;
+  const to = WA.active === b.id ? '' : ` to ${esc(b.name)}`;
+  box.classList.toggle('bad', !!(b.done && bad));
+  const why = [...new Set(b.items.filter(it => it.state === 'failed').map(it => it.err))][0];
+  box.innerHTML = b.done
+    ? (bad ? `<span>⚠ ${sent} of ${n} photos sent${to}, ${bad} not sent${why ? ` (${esc(why)})` : ''}</span><button class="btn btn-primary btn-sm" onclick="waBatchRun()">Send ${bad} again</button><button class="wa-ibtn" aria-label="Close" onclick="waBatchHide()">✕</button>`
+      : `<span>✓ ${n} photos sent${to}</span>`)
+    : `<span>🖼 ${sent} of ${n} photos sent${to}${b.note ? ` · ${esc(b.note)}` : ''}</span><button class="btn btn-outline btn-sm" onclick="waBatchStop()">Stop</button><i><b style="width:${Math.round(sent / n * 100)}%"></b></i>`;
+}
+window.addEventListener('beforeunload', e => { if (WA.batch && !WA.batch.done) { e.preventDefault(); e.returnValue = ''; } });
+
+// "Send again" on a photo, video, audio or document that was not delivered.
+async function waResend(msgId) {
+  const m = WA.msgs.find(x => x.id === msgId), id = WA.active;
+  if (!m || m._busy) return;
+  if (document.getElementById('wa-input')?.disabled) { showAdminToast('24-hour window is closed. Send a template instead.', 'error'); return; }
+  m._busy = true; waRenderThread();
+  await waResendMedia(id, m);
+  m._busy = false;
+  if (WA.active === id) waRenderThread();
+}
+async function waResendMedia(leadId, m) {
+  try {
+    const r = await api.waSendMedia(leadId, m.media_url, m.text || '', m.media_type || m.type, { filename: m.media_filename, mime: m.media_mime, reply_to: m.reply_to || '', retry_of: m.id });
+    const it = WA.batch?.items.find(x => x.failedId === m.id || x.msgId === m.id);
+    if (it) { it.state = 'sent'; it.failedId = null; it.msgId = r.message?.id; if (WA.batch.done && WA.batch.items.every(x => x.state === 'sent')) WA.batch = null; waBatchBar(); }
+    waDropMsg(m.id);
+    if (r.message && WA.active === leadId && !WA.msgs.some(x => x.id === r.message.id)) { WA.msgs.push(r.message); waRenderThread(true); }
+  } catch (e) {
+    // The new attempt logs its own failure and replaces the old row.
+    const nm = e.data?.message;
+    if (nm?.id) {
+      const it = WA.batch?.items.find(x => x.failedId === m.id || x.msgId === m.id);
+      if (it) { it.failedId = nm.id; it.state = 'failed'; it.err = e.message; waBatchBar(); }
+      waDropMsg(m.id);
+      if (WA.active === leadId && !WA.msgs.some(x => x.id === nm.id)) { WA.msgs.push(nm); waRenderThread(); }
+    }
+    showAdminToast('Not sent: ' + e.message, 'error');
+  }
 }
 // Captions go with photos/videos/documents; WhatsApp drops them on audio.
 async function waSendFile(file) {
@@ -760,7 +943,7 @@ async function waSendFile(file) {
   WA.msgs.push(temp); waRenderThread(true);
   const drop = () => { const i = WA.msgs.indexOf(temp); if (i >= 0) WA.msgs.splice(i, 1); };
   try {
-    const up = await api.waUpload(file);
+    const up = await api.waUpload(await waPrepImage(file));
     temp.text = `📎 ${file.name} — sending…`; if (WA.active === id) waRenderThread(true);
     const r = await api.waSendMedia(id, up.url, up.media_type === 'audio' ? '' : caption, up.media_type, { filename: up.filename, mime: up.mime, reply_to: replyTo });
     if (caption && up.media_type !== 'audio' && input.value.trim() === caption) { input.value = ''; waInputChange(input); }
@@ -1305,6 +1488,13 @@ function waOnMsgUpdate({ message }) {
   const m = WA.msgs.find(x => x.id === message.id);
   if (m) { Object.assign(m, message); if (WA.active) waRenderThread(); }
   if (message.status === 'failed' && message.direction === 'outbound') {
+    // Accepted first, refused later for being too fast: try once more by itself.
+    const it = WA.batch?.items.find(x => x.msgId === message.id);
+    if (it && !it.again && message.media_url && waTooFast(message.error)) {
+      it.again = true;
+      setTimeout(() => waResendMedia(message.lead_id, message), 90e3);
+      return;
+    }
     const l = message.lead_id && WA.byId[message.lead_id];
     showAdminToast(`⚠ Message to ${l ? waName(l) : '+' + message.to_phone} not delivered${message.error?.detail ? ': ' + message.error.detail : ''}`, 'error');
   }

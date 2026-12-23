@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223a"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223b"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1207,11 +1207,12 @@
           <button id="wa-att-pay" onclick="waPayOpen()"><i style="background:#0f766e">💳</i>Payment link</button>
         </div>
         <div id="wa-ai-bar" class="wa-ai-bar"></div>
+        <div id="wa-batch" class="wa-batch"></div>
         <div id="wa-replying" class="wa-replying"></div>
         <div id="wa-qchips" class="wa-qchips"></div>
         <div class="wa-ptr" id="wa-ptr">↓ Pull to refresh</div>
         <div class="wa-composer">
-          <input type="file" id="wa-media-input" style="display:none" onchange="waSendFile(this.files[0])">
+          <input type="file" id="wa-media-input" style="display:none" onchange="waFilesPicked(this)">
           <button class="wa-ibtn" title="Quick replies ( / )" onclick="waToggleQr()">⚡</button>
           <button class="wa-ibtn" title="Attach photo, document, video or audio" onclick="waAttToggle()">📎</button>
           <button class="wa-ibtn" title="Send approved template (works outside 24h)" onclick="waOpenTemplate()">📋</button>
@@ -1306,6 +1307,19 @@
       <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="waSaveAutoReply()">Save</button>
       <div id="war-catchup" style="margin-top:12px"></div>
     </div>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-ph-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-hdr">
+      <div class="modal-title" id="wph-title">Send photos</div>
+      <button class="modal-close" onclick="waPhClose()">✕</button>
+    </div>
+    <div id="wph-note" class="wa-ar-note" style="display:none;margin-bottom:10px"></div>
+    <div id="wph-grid" class="wph-grid"></div>
+    <input class="form-ctrl" id="wph-cap" maxlength="1000" placeholder="Caption (goes with the first photo)" style="margin:12px 0"/>
+    <button class="btn btn-primary" id="wph-send" style="width:100%;justify-content:center" onclick="waPhSend()">Send</button>
   </div>
 </div>
 
@@ -1889,8 +1903,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261222b"></script>
-<script src="js/wa-inbox.js?v=20261223a" defer></script>
+<script src="js/api.js?v=20261223b"></script>
+<script src="js/wa-inbox.js?v=20261223b" defer></script>
 <script src="js/wa-assign.js?v=20261223a" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>

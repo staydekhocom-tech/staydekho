@@ -77,7 +77,7 @@ async function _doRequest(method, path, body, urlIdx) {
     const cur = location.pathname.split('/').pop() || '';
     if (cur !== 'login.html') location.href = 'login.html?expired=1';
   }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, data });
   return data;
 }
 
@@ -106,7 +106,7 @@ async function uploadRequest(method, path, formData) {
   }
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, data });
   return data;
 }
 

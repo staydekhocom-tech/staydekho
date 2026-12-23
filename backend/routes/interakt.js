@@ -149,7 +149,7 @@ function emitLead(lead) {
 function sendResult(res, r) {
   if (r.ok) return res.json({ success: true, id: r.id, status: r.status, provider: r.provider, message: r.message });
   const code = r.error?.code === 'not_configured' ? 500 : 502;
-  res.status(code).json({ error: r.error?.detail || r.error?.title || 'Send failed', code: r.error?.code, provider: r.provider });
+  res.status(code).json({ error: r.error?.detail || r.error?.title || 'Send failed', code: r.error?.code, provider: r.provider, message: r.message });
 }
 
 const WINDOW_MS = 24 * 3600e3;
@@ -345,7 +345,7 @@ router.get(['/f/:token', '/f/:token/:name'], async (req, res) => {
 
 // url must already be hosted (POST /api/wa/upload → Cloudinary).
 router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
-  const { url, caption, media_type, filename, mime, reply_to } = req.body;
+  const { url, caption, media_type, filename, mime, reply_to, retry_of } = req.body;
   if (!url) return res.status(400).json({ error: 'url is required' });
   const type = ['image', 'video', 'audio', 'document'].includes(media_type) ? media_type : 'image';
   const lead = await loadLead(req, res); if (!lead) return;
@@ -354,6 +354,8 @@ router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
     ? waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, mime, filename) : undefined;
   const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin', replyTo: reply_to }, { type, url, send_url, mime: mime || '', caption: caption || '', filename });
   if (r.ok) emitLead(lead);
+  // The new attempt has its own row, sent or failed, so it replaces the old one.
+  if (r.message) await inbox.dropFailed(lead._id, retry_of).catch(() => {});
   sendResult(res, r);
 });
 
