@@ -53,6 +53,20 @@ function item(p) {
   };
 }
 
+// The same clean, public-only fields for the guest quote page.
+function details(p) {
+  return {
+    beds: p.beds, bathrooms: p.bathrooms, sleeps: p.guests, location: String(p.location || 'Udaipur'),
+    images: [...new Set(parse(p.images).map(x => (typeof x === 'string' ? x : x?.url || '')).filter(u => /^https:\/\//.test(u)))],
+    amenities: String(p.amenities || '').split(',').map(clean).filter(Boolean),
+    description: clean(p.description),
+    checkin_time: time(p.checkin_time), checkout_time: time(p.checkout_time),
+    rules: parse(p.rules).map(textOf).map(clean).filter(Boolean),
+    nearby: parse(p.nearby_attractions).map(a => [textOf(a), a?.distance].filter(Boolean).join(' - ')).map(clean).filter(Boolean),
+    map_url: /^https:\/\//.test(p.map_url || '') ? p.map_url : '',
+  };
+}
+
 const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const toCsv = items => [COLS.join(','), ...items.map(i => COLS.map(c => cell(i[c])).join(','))].join('\r\n') + '\r\n';
 
@@ -61,4 +75,4 @@ async function feed() {
   return toCsv(props.map(item).filter(Boolean));
 }
 
-module.exports = { feed, item, toCsv, COLS };
+module.exports = { feed, item, details, toCsv, COLS };

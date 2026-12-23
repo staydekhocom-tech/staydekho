@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Your villa quote | StayDekho</title>
+<meta name="robots" content="noindex, nofollow"/>
+<meta name="referrer" content="no-referrer"/>
+<meta name="theme-color" content="#8B1717"/>
+<meta property="og:title" content="Your villa quote from StayDekho"/>
+<meta property="og:description" content="All photos, details and the total price for your dates."/>
+<meta property="og:image" content="https://www.staydekho.com/images/icons/admin-512.png"/>
+<link rel="icon" href="/images/favicon.png"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--red:#8B1717;--ink:#241313;--soft:#665d59;--line:#e8e1db;--bg:#faf8f5;--green:#128C4A}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+img{display:block;width:100%}
+a{color:var(--red)}
+:focus-visible{outline:3px solid #e0a3a3;outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header{background:var(--red);color:#fff;padding:18px 0 22px}
+header .brand{font-weight:700;font-size:15px;color:#fff;text-decoration:none}
+header h1{font-size:clamp(24px,6vw,34px);line-height:1.2;margin-top:14px;text-wrap:balance}
+header p{margin-top:6px;opacity:.92}
+.note{padding:14px 0;color:var(--soft);font-size:14px}
+.pick{display:grid;gap:8px;margin-bottom:22px}
+.pick a{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}
+.pick b{font-weight:600}
+.pick span{white-space:nowrap;font-weight:700}
+.villa{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:24px;scroll-margin-top:12px}
+.gal{position:relative;background:#eee7e1}
+.strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.strip button{flex:0 0 100%;scroll-snap-align:center;aspect-ratio:4/3}
+.strip img{height:100%;object-fit:cover}
+.gal .all{position:absolute;right:12px;bottom:12px;background:rgba(20,10,10,.78);color:#fff;border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:#fff;font-size:20px;display:none}
+.nav.p{left:12px}.nav.n{right:12px}
+.in{padding:18px 18px 20px}
+.in h2{font-size:21px;line-height:1.25;text-wrap:balance}
+.facts{color:var(--soft);margin-top:4px}
+.price{margin:16px 0;padding:14px 16px;background:var(--bg);border-radius:12px}
+.price .t{font-size:28px;font-weight:700;line-height:1.2}
+.price s{font-size:16px;font-weight:500;color:var(--soft);margin-left:8px}
+.price div+div{color:var(--soft);font-size:14px;margin-top:2px}
+.price .off{color:var(--green);font-weight:600}
+.gone{margin:16px 0;padding:14px 16px;background:#fdecec;color:#8b1717;border-radius:12px;font-weight:600}
+.want{display:flex;width:100%;justify-content:center;align-items:center;min-height:50px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;text-decoration:none;text-align:center;padding:10px 16px}
+.want.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+.am{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;font-size:15px}
+.am li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
+.desc{white-space:pre-line;font-size:15px;overflow-wrap:anywhere}
+.desc.cut{max-height:9em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.more{color:var(--red);font-weight:600;padding:8px 0;font-size:15px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:15px}
+.times div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.times small{display:block;color:var(--soft)}
+details{border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+summary{font-weight:600;cursor:pointer;padding:4px 0}
+details ul{padding-left:20px;font-size:15px;margin-top:6px}
+details li{margin:4px 0}
+.map{display:inline-block;margin-top:16px;font-weight:600}
+.box{text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:36px 20px;margin:24px 0}
+.box h2{margin-bottom:8px}.box p{color:var(--soft);margin-bottom:18px}
+footer{padding:4px 0 36px;text-align:center;color:var(--soft);font-size:14px}
+dialog{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#120a0a;color:#fff}
+dialog .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#120a0a;z-index:1}
+dialog .bar button{width:44px;height:44px;font-size:22px}
+dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:24px}
+@media(hover:hover) and (min-width:700px){.nav{display:block}.strip button{aspect-ratio:16/9}.in{padding:24px 28px 28px}.want{max-width:360px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="https://www.staydekho.com/">StayDekho</a><h1 id="h">Your villa quote</h1><p id="sub"></p></div></header>
+<main class="wrap" id="main"><div class="box"><p style="margin:0">Loading your quote…</p></div></main>
+<footer class="wrap">StayDekho · Villas and homestays in Udaipur</footer>
+<dialog id="dlg" aria-label="All photos"><div class="bar"><span id="dlg-t"></span><button onclick="document.getElementById('dlg').close()" aria-label="Close photos">✕</button></div><div class="pics" id="dlg-p"></div></dialog>
+<script>
+(function () {
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const APIS = local ? ['http://localhost:5000/api'] : ['https://api.staydekho.com/api', 'https://staydekho-production.up.railway.app/api'];
+  const token = (location.pathname.match(/^\/q\/([\w-]{22})\/?$/) || [])[1] || (new URLSearchParams(location.search).get('t') || '');
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+  const day = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', Object.assign({ day: 'numeric', month: 'short' }, o));
+  const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+  const img = (u, w) => (/res\.cloudinary\.com\/.+\/upload\//.test(u) ? u.replace('/upload/', '/upload/f_auto,q_auto,w_' + w + ',c_limit/') : u);
+  const chat = (num, text) => 'https://wa.me/' + String(num || '918769222983').replace(/\D/g, '') + '?text=' + encodeURIComponent(text);
+  let D = null;
+
+  async function get(path, opt) {
+    let last;
+    for (const a of APIS) {
+      try { const r = await fetch(a + path, opt); return { status: r.status, body: await r.json().catch(() => ({})) }; } catch (e) { last = e; }
+    }
+    throw last;
+  }
+  const box = (t, p, btn) => { $('main').innerHTML = `<div class="box"><h2>${esc(t)}</h2><p>${esc(p)}</p>${btn || ''}</div>`; };
+  const ask = (num, label, text) => `<a class="want" style="margin:0 auto" href="${esc(chat(num, text))}">${esc(label)}</a>`;
+
+  function villa(v, i) {
+    const facts = [v.beds && pl(v.beds, 'bedroom'), v.bathrooms && pl(v.bathrooms, 'bathroom'), v.sleeps > 1 && 'sleeps ' + v.sleeps, v.location].filter(Boolean).join(' · ');
+    const trip = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })}, ${pl(D.guests, 'guest')}`;
+    const n = v.images.length, list = a => a.map(x => `<li>${esc(x)}</li>`).join('');
+    const long = (v.description || '').length > 420;
+    return `<article class="villa" id="v${i}">
+      ${n ? `<div class="gal"><div class="strip" id="s${i}">${v.images.map((u, k) => `<button data-all="${i}" data-k="${k}" aria-label="Photo ${k + 1} of ${n}, ${esc(v.name)}"><img src="${esc(img(u, 1000))}" alt="" ${k || i ? 'loading="lazy"' : ''} decoding="async"></button>`).join('')}</div>
+        ${n > 1 ? `<button class="nav p" data-nav="${i}" data-d="-1" aria-label="Previous photo">‹</button><button class="nav n" data-nav="${i}" data-d="1" aria-label="Next photo">›</button>` : ''}
+        <button class="all" data-all="${i}" data-k="0">See all ${pl(n, 'photo')}</button></div>` : ''}
+      <div class="in"><h2>${esc(v.name)}</h2><p class="facts">${esc(facts)}</p>
+      ${v.available ? `<div class="price"><div class="t">${inr(v.total)}${v.discount ? `<s>${inr(v.total + v.discount)}</s>` : ''}</div>
+        ${v.discount ? `<div class="off">You save ${inr(v.discount)}</div>` : ''}
+        <div>Total for ${pl(D.nights, 'night')}, GST included · ${inr(v.per_person)} per person</div>
+        <div>Pay ${inr(v.advance)} now to book, ${inr(v.total - v.advance)} later</div></div>
+        <a class="want" href="${esc(chat(D.reply_to, `Hi, I want to book *${v.name}*\n${trip}\nTotal: ${inr(v.total)}`))}">I want this villa</a>`
+      : `<div class="gone">No longer available for your dates</div>
+        <a class="want alt" href="${esc(chat(D.reply_to, `Hi, *${v.name}* is no longer available for ${trip}. Can you suggest another villa?`))}">Ask for another villa</a>`}
+      ${v.amenities.length ? `<h3>Amenities</h3><ul class="am">${list(v.amenities)}</ul>` : ''}
+      ${v.description ? `<h3>About this place</h3><p class="desc${long ? ' cut' : ''}">${esc(v.description)}</p>${long ? '<button class="more" data-more aria-expanded="false">Read more</button>' : ''}` : ''}
+      ${v.checkin_time ? `<h3>Timings</h3><div class="times"><div><small>Check-in</small>${esc(v.checkin_time)}</div><div><small>Check-out</small>${esc(v.checkout_time)}</div></div>` : ''}
+      ${v.rules.length ? `<details><summary>House rules (${v.rules.length})</summary><ul>${list(v.rules)}</ul></details>` : ''}
+      ${v.nearby.length ? `<details><summary>Nearby places</summary><ul>${list(v.nearby)}</ul></details>` : ''}
+      ${v.map_url ? `<a class="map" href="${esc(v.map_url)}" target="_blank" rel="noopener noreferrer">See the location on Google Maps</a>` : ''}
+      </div></article>`;
+  }
+
+  function render() {
+    $('h').textContent = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })}`;
+    $('sub').textContent = `${pl(D.nights, 'night')} · ${pl(D.guests, 'guest')} · ${pl(D.villas.length, 'villa')} for you`;
+    const until = new Date(D.valid_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+    $('main').innerHTML = `<p class="note">Prices are valid until ${esc(until)}, as long as the villa is still free. Dates are held only after you pay the advance.</p>
+      ${D.villas.length > 1 ? `<nav class="pick" aria-label="Villas in this quote">${D.villas.map((v, i) => `<a href="#v${i}"><b>${esc(v.name)}</b><span>${v.available ? inr(v.total) : 'Not available'}</span></a>`).join('')}</nav>` : ''}
+      ${D.villas.map(villa).join('')}`;
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.nav) { const s = $('s' + b.dataset.nav); s.scrollBy({ left: b.dataset.d * s.clientWidth, behavior: 'smooth' }); }
+    if (b.dataset.all) {
+      const v = D.villas[b.dataset.all];
+      $('dlg-t').textContent = `${v.name} · ${pl(v.images.length, 'photo')}`;
+      $('dlg-p').innerHTML = v.images.map((u, k) => `<img src="${esc(img(u, 1400))}" alt="Photo ${k + 1}" ${k > 1 ? 'loading="lazy"' : ''} style="min-height:180px">`).join('');
+      $('dlg').showModal(); history.pushState({ dlg: 1 }, '');
+      $('dlg-p').children[b.dataset.k].scrollIntoView();
+    }
+    if ('more' in b.dataset) { const open = !b.previousElementSibling.classList.toggle('cut'); b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open); }
+  });
+  // Phone back button closes the photos, not the quote.
+  addEventListener('popstate', () => { if ($('dlg').open) $('dlg').close(); });
+  $('dlg').addEventListener('close', () => { $('dlg-p').innerHTML = ''; if (history.state && history.state.dlg) history.back(); });
+
+  (async () => {
+    const help = 'Hi, I need a new villa quote.';
+    try {
+      const r = await get('/quote/' + encodeURIComponent(token || '-'));
+      if (r.status === 404) return box('Quote not found', 'Please check the link, or ask us for a new one.', ask('', 'Message us', help));
+      if (r.status !== 200) throw new Error('bad status');
+      if (r.body.expired) return box('This quote has expired', 'Prices and dates may have changed. Ask us for a fresh quote.', ask(r.body.reply_to, 'Get a new quote', help));
+      D = r.body; render();
+      let me = null; try { me = JSON.parse(localStorage.getItem('sd_user') || 'null'); } catch (e) { /* private mode */ }
+      // Our own team looking at the page isn't the guest opening it.
+      if (!me || !/^(admin|team)$/.test(me.role)) get('/quote/' + token + '/open', { method: 'POST' }).catch(() => {});
+    } catch (e) { box('Could not load the quote', 'Please check your internet and try again.', '<button class="want" style="margin:0 auto" onclick="location.reload()">Try again</button>'); }
+  })();
+})();
+</script>
+</body>
+</html>

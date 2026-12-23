@@ -61,9 +61,30 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/q/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/q/:token",
+      "destination": "/quote.html"
+    },
     {
       "source": "/villas/:slug",
       "destination": "https://api.staydekho.com/seo/villas/:slug"

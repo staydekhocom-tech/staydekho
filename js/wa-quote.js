@@ -1,5 +1,5 @@
 // ── Villa quotes in the WhatsApp inbox: dates → free villas → preview → send ──
-const WAQ = { lead: null, data: null, picked: [], step: 1, lists: {}, loading: {}, seq: 0 };
+const WAQ = { lead: null, data: null, picked: [], step: 1, lists: {}, at: {}, loading: {}, seq: 0 };
 const qInr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const Q_WHY = { booked: 'Booked', blocked: 'Blocked in calendar', ota: 'Booked on Airbnb / other site', small: 'Too small', price: 'Price not set' };
 const q$ = id => document.getElementById(id);
@@ -82,6 +82,7 @@ function waqPreview() {
       <textarea class="form-ctrl" id="wq-t${i}" rows="9" maxlength="1024" aria-label="Message for ${esc(it.v.name)}" oninput="WAQ.items[${i}].text=this.value;waqGrow(this)">${esc(it.text)}</textarea>
       ${admin ? `<label class="wq-disc">Discount ₹<input class="form-ctrl" type="number" min="0" step="100" inputmode="numeric" placeholder="0" value="${it.discount || ''}" oninput="waqDiscount(${i},this.value)"><span id="wq-n${i}">${waqNet(it)}</span></label>` : ''}
     </div>`).join('')}
+    <div class="wa-ar-note">🔗 The guest also gets one link with everything: all photos, amenities, rules and these prices. It works for 7 days.</div>
     <div class="wa-ar-note">This doesn't hold the dates.${admin ? ' The website keeps showing the normal price, so take a discounted advance with a 💳 payment link.' : ''}</div>`;
   q$('wq-foot').innerHTML = `<div id="wq-err"></div><div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="waqBack()">Back</button><button class="btn btn-primary" id="wq-go" style="flex:1;justify-content:center" onclick="waqSend()">Send quote</button></div>`;
   WAQ.items.forEach((_, i) => waqGrow(q$('wq-t' + i)));
@@ -118,14 +119,22 @@ async function waqSend() {
   }
 }
 
-// Details pane: what was quoted, by whom.
+function waqOpened(k) {
+  if (!k) return '';
+  const when = k.opened_at ? new Date(k.opened_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const txt = k.opens ? `<span style="color:#15803d;font-weight:600">👁 Opened ${k.opens > 1 ? k.opens + ' times, last ' : ''}${when}</span>` : k.expired ? 'Link expired, never opened' : 'Not opened yet';
+  return `<small>${txt} · <a href="${esc(k.url)}" target="_blank" rel="noopener">View page</a></small>`;
+}
+// Details pane: what was quoted, by whom, and whether the guest looked at it.
 function waQuoteBox(l) {
   const rows = WAQ.lists[l.id];
-  if (!rows && !WAQ.loading[l.id]) {
+  // Asked again after a minute, so "opened" shows up without a reload.
+  if (!WAQ.loading[l.id] && !(rows && Date.now() - WAQ.at[l.id] < 60e3)) {
     WAQ.loading[l.id] = true;
-    api.waQuotes(l.id).then(r => { WAQ.lists[l.id] = Array.isArray(r) ? r : []; }).catch(() => { WAQ.lists[l.id] = []; })
-      .finally(() => { delete WAQ.loading[l.id]; if (WA.active === l.id && WAQ.lists[l.id].length) waRenderDetails(); });
+    const before = JSON.stringify(rows || []);
+    api.waQuotes(l.id).then(r => { WAQ.lists[l.id] = Array.isArray(r) ? r : []; }).catch(() => { WAQ.lists[l.id] = rows || []; })
+      .finally(() => { WAQ.at[l.id] = Date.now(); delete WAQ.loading[l.id]; if (WA.active === l.id && JSON.stringify(WAQ.lists[l.id]) !== before) waRenderDetails(); });
   }
   if (!rows || !rows.length) return '';
-  return `<div class="wa-sec"><h4>🏡 Quotes sent</h4>${rows.map(q => `<div class="wa-pay-row"><div><b>${esc(q.property_name)}</b><small>${qDay(q.checkin)} – ${qDay(q.checkout)} · ${q.guests} guests</small><small>${esc(q.by || '')} · ${new Date(q.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></div><div style="text-align:right"><b>${qInr(q.total)}</b>${q.discount ? `<small>${qInr(q.discount)} off</small>` : ''}</div></div>`).join('')}</div>`;
+  return `<div class="wa-sec"><h4>🏡 Quotes sent</h4>${rows.map(q => `<div class="wa-pay-row"><div><b>${esc(q.property_name)}</b><small>${qDay(q.checkin)} – ${qDay(q.checkout)} · ${q.guests} guests</small><small>${esc(q.by || '')} · ${new Date(q.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small>${waqOpened(q.link)}</div><div style="text-align:right"><b>${qInr(q.total)}</b>${q.discount ? `<small>${qInr(q.discount)} off</small>` : ''}</div></div>`).join('')}</div>`;
 }

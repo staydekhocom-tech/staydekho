@@ -125,6 +125,7 @@ app.use('/api', (req, res, next) => {
 app.use('/api/auth',          require('./routes/auth'));
 app.use('/api/properties',    require('./routes/properties'));
 app.use('/api/bookings',      require('./routes/bookings'));
+app.use('/api/quote',         require('./routes/quote'));
 app.use('/api/payments',      require('./routes/payments'));
 app.use('/api/admin',         require('./routes/admin'));
 app.use('/api/reels',         require('./routes/reels'));

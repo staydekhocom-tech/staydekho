@@ -4,8 +4,8 @@ const { Property, DatePrice, WAQuote } = require('../db/models');
 const { isIsoDate } = require('../utils/security');
 const stay = require('./stayQuote');
 const inbox = require('./waInbox');
+const quoteLink = require('./quoteLink');
 
-const SITE = 'https://www.staydekho.com';
 const MAX_VILLAS = 3;
 const CAPTION_MAX = 1024;
 const inr = n => '₹' + Number(n).toLocaleString('en-IN');
@@ -52,7 +52,6 @@ function buildText(p, trip, q, discount = 0) {
     '',
     discount ? `💰 Special price: *${inr(total)}* (GST included), ${inr(discount)} off` : `💰 Total: *${inr(total)}* (GST included)`,
     `Advance to book: ${inr(Math.round(total * 0.30))}`,
-    ...(p.slug ? ['', `Photos & details: ${SITE}/villas/${p.slug}`] : []),
   ].join('\n');
 }
 
@@ -118,6 +117,7 @@ async function send({ lead, input, user }) {
     if (r.message) messages.push(r.message);
     if (!r.ok) throw bad(r.error?.detail || 'Could not send the message', 502, { messages });
   }
+  const link = await quoteLink.create({ lead, trip, rows, by: sender });
   let sent = 0; const failed = [];
   for (const r of rows) {
     const res = await inbox.deliver({ lead, kind: 'chat', sender },
@@ -127,10 +127,15 @@ async function send({ lead, input, user }) {
     await WAQuote.create({
       lead_id: lead._id, property_id: r.p._id, property_name: r.name, checkin: trip.checkin, checkout: trip.checkout,
       nights: trip.nights, guests: trip.guests, total: r.total, discount: r.discount, sent: res.ok,
-      by: sender, by_id: user?._id || null,
+      by: sender, by_id: user?._id || null, link_id: link._id,
     }).catch(e => console.error('Quote log failed:', e.message));
   }
   if (sent) {
+    // Last, so it is the newest thing in the guest's chat.
+    const res = await inbox.deliver({ lead, kind: 'chat', sender }, { type: 'text',
+      text: `📋 *Your full quote in one place*\nAll photos, amenities, house rules and total price:\n${quoteLink.urlOf(link)}` });
+    if (res.message) messages.push(res.message);
+    if (!res.ok) failed.push({ name: 'Quote link', error: res.error?.detail || 'Not sent' });
     lead.guests = trip.guests;
     lead.travel_date = new Date(trip.checkin);
     lead.trip_text = `${day(trip.checkin)} – ${day(trip.checkout)}`;
@@ -141,6 +146,9 @@ async function send({ lead, input, user }) {
   return { sent, failed, messages };
 }
 
-const list = leadId => WAQuote.find({ lead_id: leadId, sent: true }).sort({ created_at: -1 }).limit(12).lean();
+async function list(leadId) {
+  const rows = await WAQuote.find({ lead_id: leadId, sent: true }).sort({ created_at: -1 }).limit(12).populate('link_id').lean();
+  return rows.map(({ link_id: l, ...r }) => ({ ...r, link: l ? { url: quoteLink.urlOf(l), opened_at: l.last_opened_at, opens: l.opens, expired: l.expires_at < new Date() } : null }));
+}
 
 module.exports = { options, prepare, send, list, buildText, highlights, mainImage };

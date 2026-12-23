@@ -516,7 +516,25 @@ const waQuoteSchema = new Schema({
   sent:          { type: Boolean, default: true },
   by:            String,
   by_id:         { type: Schema.Types.ObjectId, default: null },
+  link_id:       { type: Schema.Types.ObjectId, ref: 'WAQuoteLink', default: null },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+
+// The page behind the link in a quote message (services/quoteLink.js).
+const waQuoteLinkSchema = new Schema({
+  token:      { type: String, required: true, unique: true },
+  lead_id:    { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', index: true },
+  reply_to:   String,                 // our WhatsApp number the guest answers on
+  checkin:    String,
+  checkout:   String,
+  nights:     Number,
+  guests:     Number,
+  items:      [{ _id: false, property_id: { type: Schema.Types.ObjectId, ref: 'Property' }, name: String, total: Number, discount: { type: Number, default: 0 } }],
+  by:         String,
+  expires_at: Date,
+  opened_at:  { type: Date, default: null },
+  last_opened_at: { type: Date, default: null },
+  opens:      { type: Number, default: 0 },
+}, { timestamps: { createdAt: 'created_at', updatedAt: false } });
 
 // One row per Claude API call, for the monthly spend limit and the AI log.
 const waAiUsageSchema = new Schema({
@@ -622,6 +640,7 @@ module.exports = {
   WAAutoLog:       mongoose.model('WAAutoLog',       waAutoLogSchema),
   WAAIUsage:       mongoose.model('WAAIUsage',       waAiUsageSchema),
   WAQuote:         mongoose.model('WAQuote',         waQuoteSchema),
+  WAQuoteLink:     mongoose.model('WAQuoteLink',     waQuoteLinkSchema),
   WAPayLink:       mongoose.model('WAPayLink',       waPayLinkSchema),
   WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };
