@@ -27,7 +27,7 @@ function rzpErrMsg(err) {
 }
 
 // ── Helpers ───────────────────────────────────────────────
-const { MAX_NIGHTS, quoteStay } = require('../services/stayQuote');
+const { MAX_NIGHTS, quoteStay, otaTaken } = require('../services/stayQuote');
 
 function validRzpSignature(orderId, paymentId, signature) {
   if (typeof orderId !== 'string' || typeof paymentId !== 'string' || typeof signature !== 'string') return false;
@@ -45,7 +45,8 @@ async function datesTaken(propertyId, checkin, checkout, excludeId) {
   };
   if (excludeId) q._id = { $ne: excludeId };
   if (await Booking.exists(q)) return true;
-  return !!(await DatePrice.exists({ property_id: propertyId, blocked: true, date: { $gte: checkin, $lt: checkout } }));
+  if (await DatePrice.exists({ property_id: propertyId, blocked: true, date: { $gte: checkin, $lt: checkout } })) return true;
+  return otaTaken(propertyId, checkin, checkout);
 }
 
 const cleanText  = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max) : '');

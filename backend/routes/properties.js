@@ -288,7 +288,8 @@ router.put('/:id', protect, teamOrAdmin('properties'), upload.array('images', 70
   }
 });
 
-// GET /api/properties/:id/availability — returns confirmed booked date ranges
+// GET /api/properties/:id/availability — booked date ranges, ours and those from
+// synced OTA calendars. Public: dates only, never who or where.
 router.get('/:id/availability', async (req, res) => {
   try {
     const bookings = await Booking.find({
@@ -300,6 +301,9 @@ router.get('/:id/availability', async (req, res) => {
       checkin:  b.checkin,
       checkout: b.checkout,
     }));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const ota = await require('../services/stayQuote').otaBlocks([req.params.id], today);
+    booked.push(...ota.map(b => ({ checkin: b.start_date, checkout: b.end_date })));
 
     res.json({ booked });
   } catch (err) {

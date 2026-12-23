@@ -132,7 +132,7 @@ router.post('/', protect, async (req, res) => {
       blocked: true,
       date: { $gte: checkin.slice(0,10), $lt: checkout.slice(0,10) },
     }).lean();
-    if (blockedInRange) return res.status(409).json({ error: 'Some dates in your selection are not available. Please choose different dates.' });
+    if (blockedInRange || await require('../services/stayQuote').otaTaken(property._id, checkin, checkout)) return res.status(409).json({ error: 'Some dates in your selection are not available. Please choose different dates.' });
 
     const nights = Math.max(1, Math.round((cout - cin) / (1000 * 60 * 60 * 24)));
     if (nights > 30) return res.status(400).json({ error: 'Online booking is for up to 30 nights. Contact us for longer stays.' });

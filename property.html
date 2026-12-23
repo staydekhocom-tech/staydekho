@@ -2323,7 +2323,7 @@ async function initiateBooking() {
     showToast(msg, 'error');
     if(btn){btn.disabled=false;btn.textContent='Reserve Now';}
     // If dates are booked, refresh availability so calendar shows correct state
-    if (msg.toLowerCase().includes('booked') || msg.toLowerCase().includes('unavailable')) {
+    if (/booked|unavailable|not available/i.test(msg)) {
       api.getAvailability(PROP.id).then(r => {
         BOOKED_RANGES = r.booked || [];
         renderAvailCalendar();
