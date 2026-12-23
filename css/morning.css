@@ -1,0 +1,40 @@
+/* ── Morning report (admin.html → page-morning) ── */
+.mr-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.mr-tile{background:#fff;border:1px solid var(--gray-200);border-radius:14px;padding:14px;text-align:left;font-family:inherit;cursor:pointer}
+.mr-tile b{display:block;font-size:26px;line-height:1.15;color:#111827}
+.mr-tile span{font-size:12.5px;color:var(--gray-600)}
+.mr-tile.hot{background:#fff7ed;border-color:#fed7aa}.mr-tile.hot b{color:#9a3412}
+.mr-y{margin:14px 2px;font-size:13.5px;color:var(--gray-600)}
+.mr-sec{margin-bottom:16px;scroll-margin-top:70px}
+.mr-sec h3{font-size:15.5px;margin-bottom:10px}.mr-sec h3 em{font-style:normal;font-weight:600;color:var(--gray-600);margin-left:4px}
+.mr-none{font-size:13.5px;color:var(--gray-600)}
+.mr-warn{background:#fffbeb;color:#78350f;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.mr-warn a{font-weight:700;text-decoration:underline;cursor:pointer}
+.mr-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+.mr-row{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border:0;border-top:1px solid #f1f1f1;background:none;text-align:left;font-family:inherit;color:inherit;min-height:44px}
+button.mr-row{cursor:pointer}
+.mr-row span{min-width:0}.mr-row b{display:block;font-size:14px;overflow-wrap:anywhere}.mr-row small{font-size:12.5px;color:var(--gray-600)}
+.mr-row i{font-style:normal;font-size:20px;color:var(--gray-400)}.mr-row strong{flex:none;font-size:13px;color:#9a3412}
+.mr-grid-w{overflow-x:auto}
+.mr-grid{width:100%;border-collapse:separate;border-spacing:3px;font-size:13px}
+.mr-grid th{font-size:13px;font-weight:700;text-align:center;padding:2px;color:#111827}.mr-grid th small{display:block;font-size:11px;font-weight:500;color:var(--gray-600)}
+.mr-grid th.we{color:var(--red)}
+.mr-grid th:first-child{text-align:left}
+.mr-grid td:first-child{min-width:170px;padding:4px 8px 4px 0}.mr-grid td b{display:block;font-size:13.5px}.mr-grid td small{color:var(--gray-600);font-size:12px}
+.mr-grid td{border:0;background:none}
+.mr-grid td.n{text-align:center;border-radius:7px;min-width:28px;height:34px;font-weight:700}
+.mr-grid .free,.mr-key .free{background:#dcfce7;color:#166534}.mr-grid .busy,.mr-key .busy{background:#f3f4f6;color:#6b7280}
+.mr-key{font-size:12.5px;color:var(--gray-600);margin-top:8px}.mr-key i{display:inline-block;width:20px;text-align:center;border-radius:5px;font-style:normal;font-weight:700}.mr-key i+i,.mr-key .busy{margin-left:10px}
+.mr-set div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px}.mr-set input[type=time]{width:auto}
+@media(max-width:768px){
+  .mr-tiles{grid-template-columns:repeat(3,1fr);gap:8px}.mr-tile{padding:11px}.mr-tile b{font-size:22px}
+  .mr-cols{grid-template-columns:minmax(0,1fr)}
+  /* Villa name on its own line, its ten nights below: everything fits without sideways scrolling. */
+  .mr-grid,.mr-grid thead,.mr-grid tbody{display:block}
+  .mr-grid tr{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;position:relative}
+  .mr-grid tbody tr{padding:10px 0;border-top:1px solid #f1f1f1}
+  .mr-grid thead tr{position:static}.mr-grid thead th:first-child,.mr-grid thead th:last-child{display:none}
+  .mr-grid td:first-child{grid-column:1/-1;padding:0 80px 4px 0;min-height:36px}
+  .mr-grid td.n{min-width:0;height:30px;display:flex;align-items:center;justify-content:center}
+  .mr-grid td:last-child{position:absolute;right:0;top:9px;padding:0}
+}

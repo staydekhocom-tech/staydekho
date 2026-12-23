@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261223d"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
+  <link rel="stylesheet" href="css/morning.css?v=20261223"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
@@ -266,6 +267,7 @@
   <nav class="sidebar-nav">
     <div class="nav-sec-lbl">Overview</div>
     <div class="sidebar-link active" onclick="showPage('dashboard');closeSidebar()"><span class="icon">📊</span> Dashboard</div>
+    <div class="sidebar-link" onclick="showPage('morning');closeSidebar()"><span class="icon">☀️</span> Morning Report</div>
     <div class="nav-sec-lbl">Manage</div>
     <div class="sidebar-link" onclick="showPage('properties');closeSidebar()"><span class="icon">🏡</span> Properties</div>
     <div class="sidebar-link" onclick="showPage('bookings');closeSidebar()"><span class="icon">📋</span> Bookings</div>
@@ -318,6 +320,7 @@
         <div class="page-subtitle">Welcome back, Admin 👋 — Here's what's happening today</div>
       </div>
       <div class="topbar-right">
+        <button class="btn btn-outline" onclick="showPage('morning');window.scrollTo(0,0)">☀️ Morning Report</button>
         <button class="btn btn-primary" onclick="openAddModal()">+ Add Property</button>
         <div class="avatar">A</div>
       </div>
@@ -385,6 +388,14 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <div class="page-view" id="page-morning">
+    <div class="topbar">
+      <div><div class="page-title">☀️ Morning Report</div><div class="page-subtitle" id="mr-date"></div></div>
+      <button class="btn btn-outline btn-sm" onclick="loadMorning()">↻ Refresh</button>
+    </div>
+    <div id="mr-body"></div>
   </div>
 
   <div class="page-view" id="page-properties">
@@ -1442,6 +1453,16 @@
   </div>
 </div>
 
+<div class="modal-bd" id="mr-offer-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-hdr"><div class="modal-title" id="mr-o-title"></div><button class="modal-close" onclick="closeModal('mr-offer-modal')">✕</button></div>
+    <label class="form-lbl" for="mr-o-text">Message. Change it if you like.</label>
+    <textarea id="mr-o-text" class="form-ctrl" rows="11"></textarea>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="btn btn-primary" onclick="mrShare()">Share on WhatsApp</button><button class="btn btn-outline" onclick="mrCopy()">Copy</button><button class="btn btn-outline" onclick="mrBroadcast()">📣 Broadcast to past guests</button></div>
+    <div class="wa-ar-note" style="margin-top:12px">Share is good for your WhatsApp Status or one guest. A broadcast needs an approved template, so this text is not carried over.</div>
+  </div>
+</div>
+
 <div class="modal-bd" id="wa-quote-modal">
   <div class="modal wq-modal">
     <div class="modal-hdr"><div class="modal-title" id="wq-title">🏡 Quote</div><button class="modal-close" onclick="closeModal('wa-quote-modal')">✕</button></div>
@@ -1937,6 +1958,7 @@
 <script src="js/wa-ai.js?v=20261210" defer></script>
 <script src="js/wa-pay.js?v=20261211" defer></script>
 <script src="js/wa-quote.js?v=20261223d" defer></script>
+<script src="js/morning.js?v=20261223" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1955,6 +1977,7 @@ function teamHas(perm) { return currentUser().permissions?.includes(perm); }
 // Maps each sidebar page to the permission a 'team' account needs to see it.
 // null = never shown to team regardless of permissions (financial or sensitive-admin pages).
 const SIDEBAR_PERM_PAGES = {
+  morning: null,     // whole business at a glance — admin only
   dashboard: null,   // financial stat cards — team never sees the overview page
   accounts:  null,
   bookings: 'bookings', calendar: 'bookings', today: 'bookings',
@@ -2007,6 +2030,7 @@ function showPage(name) {
   
   if(name === 'calendar') { loadDatePricesForProp().then(() => renderAdvCalendar()); }
   if(name === 'today') loadToday();
+  if(name === 'morning') { if (typeof loadMorning === 'function') loadMorning(); else document.addEventListener('DOMContentLoaded', () => loadMorning(), { once: true }); }
   if(name === 'wa-ai') { if (typeof loadAiPage === 'function') loadAiPage(); else document.addEventListener('DOMContentLoaded', () => loadAiPage(), { once: true }); }
   if(name === 'wa-automations') { if (typeof loadAutomations === 'function') loadAutomations(); else document.addEventListener('DOMContentLoaded', () => loadAutomations(), { once: true }); }
   if(name === 'wa-broadcasts') { if (typeof loadBroadcasts === 'function') loadBroadcasts(); else document.addEventListener('DOMContentLoaded', () => loadBroadcasts(), { once: true }); }
