@@ -5,6 +5,16 @@ const { Property, Review, DatePrice, Booking } = require('../db/models');
 const { protect, adminOnly, optionalAuth, teamOrAdmin } = require('../middleware/auth');
 const upload = require('../middleware/upload');
 
+// Contacts and calendar ids are for us only; everyone else gets the villa without them.
+const PRIVATE_FIELDS = ['owner_name', 'owner_phone', 'caretaker_name', 'caretaker_phone', 'manager_name', 'manager_phone', 'ical_uid', 'ical_url'];
+const canSeePrivate = u => u?.role === 'admin' || (u?.role === 'team' && !!u.permissions?.includes('properties'));
+function forViewer(prop, user) {
+  if (canSeePrivate(user)) return prop;
+  const c = { ...prop };
+  PRIVATE_FIELDS.forEach(f => delete c[f]);
+  return c;
+}
+
 // Map DB doc → frontend-friendly shape
 function normalize(p) {
   const raw = JSON.parse(p.images || '[]');
@@ -103,7 +113,7 @@ router.get('/', optionalAuth, async (req, res) => {
     const priceBy  = new Map(priceRows.map(d => [String(d.property_id), d.price]));
 
     const rows = props.map(p => {
-      const norm = normalize(p);
+      const norm = forViewer(normalize(p), req.user);
       const key  = String(p._id);
       const agg  = ratingBy.get(key);
       if (agg) {
@@ -121,14 +131,14 @@ router.get('/', optionalAuth, async (req, res) => {
 });
 
 // GET /api/properties/:id — public
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const row = await Property.findById(req.params.id).lean();
     if (!row) return res.status(404).json({ error: 'Property not found' });
 
     // Get admin user as host
     const { User } = require('../db/models');
-    const host = await User.findOne({ role: 'admin' }).select('name email created_at').lean() || {};
+    const host = await User.findOne({ role: 'admin' }).select('name created_at').lean() || {};
 
     // Get reviews with user info
     const reviewDocs = await Review.find({ property_id: row._id })
@@ -146,7 +156,7 @@ router.get('/:id', async (req, res) => {
       ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
       : null;
 
-    const prop = normalize(row);
+    const prop = forViewer(normalize(row), req.user);
     prop.rating       = avgRating;
     prop.review_count = reviews.length;
 
@@ -312,11 +322,12 @@ router.get('/:id/availability', async (req, res) => {
 });
 
 // GET /api/properties/:id/date-prices
-router.get('/:id/date-prices', async (req, res) => {
+router.get('/:id/date-prices', optionalAuth, async (req, res) => {
   try {
     const rows = await DatePrice.find({ property_id: req.params.id })
       .sort({ date: 1 })
       .lean();
+    if (!canSeePrivate(req.user)) return res.json({ date_prices: rows.map(r => ({ date: r.date, price: r.price, blocked: r.blocked })) });
     res.json({ date_prices: rows.map(r => ({ date: r.date, price: r.price, blocked: r.blocked, note: r.note, hike_pct: r.hike_pct || 0, holiday_note: r.holiday_note || '', targets: r.targets || {} })) });
   } catch (err) {
     serverError(res, err);
@@ -375,3 +386,4 @@ router.delete('/:id', protect, teamOrAdmin('properties'), async (req, res) => {
 });
 
 module.exports = router;
+module.exports.forViewer = forViewer;

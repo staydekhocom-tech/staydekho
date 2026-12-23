@@ -25,7 +25,7 @@ router.get('/export/:uid.ics', async (req, res) => {
     const bookings = await Booking.find({
       property_id: prop._id,
       status: { $in: ['pending','confirmed','checked_in','checked_out'] },
-    }).select('checkin checkout guest_name').lean();
+    }).select('checkin checkout').lean();
 
     const blocks = await IcalBlock.find({ property_id: prop._id }).lean();
 
@@ -34,13 +34,13 @@ router.get('/export/:uid.ics', async (req, res) => {
         id:      `b${b._id}`,
         start:   b.checkin,
         end:     b.checkout,
-        summary: `Reserved — ${b.guest_name || 'Guest'} (StayDekho)`,
+        summary: 'Reserved (StayDekho)',  // the link is public: never a guest's name
       })),
       ...blocks.map(x => ({
         uid:     x.external_uid || `ext-${x._id}@staydekho`,
         start:   x.start_date,
         end:     x.end_date,
-        summary: x.summary || 'Blocked',
+        summary: 'Blocked',
       })),
     ];
 

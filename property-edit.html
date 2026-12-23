@@ -297,6 +297,9 @@ let images = [];
 async function loadProperty() {
   try {
     const { property } = await api.getProperty(propId);
+    // Contacts come only with a live admin login. Without them the form would
+    // open blank and a later save would wipe the stored numbers.
+    if (!('owner_phone' in property)) { location.href = 'login.html?expired=1'; return; }
     PROP = property;
     document.getElementById('page-title').textContent = `Edit: ${property.name}`;
     document.getElementById('view-btn').href = `property.html?id=${propId}`;

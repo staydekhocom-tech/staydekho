@@ -59,6 +59,9 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 - **Quoted replies** (2026-12-22): swipe right / tap → Reply on phone, hover ↩ on desktop; `reply_to` on `/reply` and `/send-media`. `waInbox.deliver` only quotes a message of the same lead. Meta uses real quotes (`canQuote`, context.message_id); Interakt's API has none that we could find, so the quoted line is sent on top of the text as `> …`, while our stored `text` stays without it.
 - **SiteSetting keys starting `wa_` are private** — the public `GET /api/site-settings` filters them out. Never store a secret in SiteSetting without the `wa_` (or another filtered) prefix. VAPID keys live in `wa_vapid_keys_v2` (v1 leaked publicly and was rotated 2026-12-09).
 
+## Public data rule
+- `GET /api/properties*` and the wishlist are public: `forViewer()` in `routes/properties.js` drops `PRIVATE_FIELDS` (owner/caretaker/manager contacts, ical ids) unless the viewer is admin or team with `properties`; `date-prices` returns only date/price/blocked to others. Add any new private Property field to `PRIVATE_FIELDS`. The iCal export link is public too: never put guest names in it.
+
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages
 - **Villa URLs** (2026-12-11): `www.staydekho.com/villas/<slug>`. Vercel rewrite proxies it to `api.staydekho.com/seo/villas/<slug>` (`routes/seo.js`), which fetches the live `property.html` (cached 10 min) and writes that villa's title/description/canonical/LodgingBusiness schema + `<base href="/">` into the HTML, so Google doesn't need JS. `Property.slug` is created once (boot `propertySlug.ensureAll()` + on create) and NEVER changed on rename (links/rankings). `property.html?id=` JS-redirects to the slug URL on the live site; sitemap lists slug URLs. Don't add a static canonical back to property.html.

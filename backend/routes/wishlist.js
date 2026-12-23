@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { serverError } = require('../utils/security');
 const { Wishlist } = require('../db/models');
 const { protect } = require('../middleware/auth');
+const { forViewer } = require('./properties');
 
 // GET /api/wishlist — user ki wishlist (full property docs)
 router.get('/', protect, async (req, res) => {
@@ -12,7 +13,7 @@ router.get('/', protect, async (req, res) => {
       .lean();
     const properties = docs
       .filter(w => w.property_id)
-      .map(w => w.property_id);
+      .map(w => forViewer(w.property_id, req.user));
     res.json({ properties });
   } catch (err) {
     serverError(res, err);
