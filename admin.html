@@ -181,11 +181,11 @@
 
     /* ── 🔥 NEW AIRBNB STYLE ADVANCED CALENDAR 🔥 ── */
     .editor-layout { display: flex; gap: 24px; align-items: flex-start; }
-    .editor-main { flex: 1; background: #fff; border-radius: var(--radius); padding: 24px; border: 1px solid var(--gray-200); box-shadow: var(--shadow); }
+    .editor-main { flex: 1; min-width: 0; background: #fff; border-radius: var(--radius); padding: 24px; border: 1px solid var(--gray-200); box-shadow: var(--shadow); }
     .editor-sidebar { width: 320px; background: #fff; border-radius: var(--radius); padding: 24px; border: 1px solid var(--gray-200); box-shadow: 0 12px 24px rgba(0,0,0,.06); position: sticky; top: 20px; flex-shrink: 0; }
     .cal-header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
     .cal-month-title { font-size: 1.35rem; font-weight: 800; }
-    .adv-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+    .adv-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
     .adv-cal-dn { text-align: left; font-size: 11px; font-weight: 600; color: var(--gray-500); padding-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
     .adv-day { aspect-ratio: 1; border: 1px solid var(--gray-200); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; cursor: pointer; user-select: none; transition: all .1s; background: #fff; }
     .adv-day.other-month { opacity: 0.3; pointer-events: none; background: var(--gray-50); }
@@ -194,11 +194,13 @@
     .adv-day.blocked { background: #222; border-color: #222; color: #fff; }
     .adv-day.blocked:hover { background: #000; border-color: #000; }
     .adv-day.blocked.selected { border: 2px solid var(--red); }
-    .adv-day.booked { background: #fff0f0; border-color: #fca5a5; pointer-events: none; opacity: 0.8; }
+    .adv-day.booked { background: #fff0f0; border-color: #fca5a5; }
     .day-num { font-weight: 700; font-size: 15px; margin-bottom: auto; text-decoration: none; }
-    .adv-day.blocked .day-num { text-decoration: line-through; opacity: 0.8; }
     .day-price { font-size: 12px; font-weight: 500; color: var(--gray-600); margin-top: 4px; }
-    .adv-day.blocked .day-price { color: rgba(255,255,255,.6); }
+    .adv-day.blocked .day-price, .adv-day.blocked.has-custom .day-price { color: rgba(255,255,255,.75); }
+    .adv-day.today .day-num { background: var(--red); color: #fff; border-radius: 6px; padding: 0 5px; margin-left: -3px; align-self: flex-start; }
+    .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; font-size: 12px; color: var(--gray-600); }
+    .cal-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--gray-200); margin-right: 6px; vertical-align: -2px; }
     .adv-day.has-custom { background: #f0fdf4; border-color: #bbf7d0; }
     .adv-day.has-custom .day-price { color: #16a34a; font-weight: 700; }
     .adv-day.has-custom .day-price strike { font-size: 10px; color: var(--gray-400); margin-right: 4px; font-weight: 500;}
@@ -216,7 +218,7 @@
     ::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:3px;}
 
     @media(max-width:1200px){.stats-grid{grid-template-columns:repeat(2,1fr);}.dash-grid{grid-template-columns:1fr;}.prop-grid{grid-template-columns:repeat(2,1fr);}}
-    @media(max-width:1100px){ .editor-layout { flex-direction: column; } .editor-sidebar { width: 100%; position: static; } }
+    @media(max-width:1100px){ .editor-layout { flex-direction: column; } .editor-main { width: 100%; flex: none; } .editor-sidebar { width: 100%; position: static; } }
     @media(max-width:900px){.form-row{grid-template-columns:1fr;}}
     @media(max-width:768px){
       .sidebar{transform:translateX(-100%);transition:transform .25s ease;}
@@ -230,6 +232,19 @@
       .prop-grid{grid-template-columns:1fr;}
       .topbar-right{flex-wrap:wrap;}
       .search-inp{width:100%;}
+      .editor-main{padding:14px 10px;}
+      .editor-sidebar{padding:18px 16px;}
+      .cal-header-bar{margin-bottom:14px;}
+      .cal-month-title{font-size:1.1rem;}
+      .adv-cal-grid{gap:5px;}
+      .adv-cal-dn{text-align:center;font-size:10.5px;letter-spacing:0;padding-bottom:2px;}
+      .adv-day{aspect-ratio:auto;min-height:54px;border-radius:9px;padding:6px 2px;align-items:center;}
+      .adv-day.today .day-num{margin-left:0;align-self:center;}
+      .day-num{font-size:16px;}
+      .day-price{font-size:10.5px;letter-spacing:-.2px;max-width:100%;overflow:hidden;white-space:nowrap;}
+      .adv-day .day-price strike{display:none;}
+      #adv-cal-property{width:100%!important;}
+      #page-calendar .topbar-right{width:100%;}
     }
 
   </style>
@@ -493,6 +508,7 @@
         <div class="adv-cal-grid" id="adv-cal-grid">
           <!-- JS will render dates here -->
         </div>
+        <div class="cal-legend"><span><i style="background:#fff"></i>Available</span><span><i style="background:#fff0f0;border-color:#fca5a5"></i>Booked</span><span><i style="background:#222;border-color:#222"></i>Blocked</span><span><i style="background:#f0fdf4;border-color:#bbf7d0"></i>Custom price</span></div>
       </div>
 
       <!-- RIGHT: SIDEBAR CONTROLS -->
@@ -2395,6 +2411,7 @@ function renderAdvCalendar() {
     }
   });
 
+  const now = new Date(), todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${calY}-${String(calM+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const dayBookings = calBookedMap[dateStr] || [];
@@ -2405,10 +2422,12 @@ function renderAdvCalendar() {
     const isSelected = selectedDates.has(dateStr);
 
     let cls = 'adv-day';
+    if(dateStr === todayStr) cls += ' today';
     if(isBooked) cls += ' booked'; if(isBlocked) cls += ' blocked'; if(customPrice) cls += ' has-custom'; if(isSelected) cls += ' selected';
 
-    let priceHtml = `₹${(bPrice/1000).toFixed(1)}K`;
-    if(customPrice) priceHtml = `<strike>₹${(bPrice/1000).toFixed(1)}K</strike> ₹${(customPrice/1000).toFixed(1)}K`;
+    const k = v => `₹${(v/1000).toFixed(1).replace('.0','')}K`;
+    let priceHtml = k(bPrice);
+    if(customPrice) priceHtml = `<strike>${k(bPrice)}</strike> ${k(customPrice)}`;
     if(isBooked) {
       const names = dayBookings.map(x => (x.guest || '—').replace('🗓️ ','').split(' ')[0]).join(' / ');
       priceHtml = `<span style="font-size:10px;font-weight:700;color:#8B1717;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${names}</span>`;
@@ -2457,11 +2476,11 @@ function updateSidebarUI() {
   const propObj = properties.find(p => p.name === selectedProp); const bPrice = propObj ? propObj.price : 5000;
   
   if(selectedDates.size === 0) {
-    panel.style.opacity = '0'; setTimeout(() => panel.style.display = 'none', 200);
+    panel.style.opacity = '0'; setTimeout(() => { if(!selectedDates.size) panel.style.display = 'none'; }, 200);
     label.textContent = "Select dates"; hint.textContent = "Click on calendar to edit availability or price."; return;
   }
   
-  panel.style.display = 'block'; setTimeout(() => panel.style.opacity = '1', 10);
+  panel.style.display = 'block'; setTimeout(() => { if(selectedDates.size) panel.style.opacity = '1'; }, 10);
   label.textContent = `${selectedDates.size} date(s) selected`; hint.textContent = Array.from(selectedDates).sort().join(', ');
 
   if(selectedDates.size === 1) {
