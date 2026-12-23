@@ -109,9 +109,13 @@ async function uploadForSend(buffer, originalname) {
 // Short-lived public link for the provider to fetch a stored file from us.
 const crypto = require('crypto');
 const sig = s => crypto.createHmac('sha256', process.env.JWT_SECRET || 'dev').update('wa-file:' + s).digest('base64url');
-function signFileLink(base, url, mime, hours = 12) {
+// Interakt reads the file type from the end of the link, so it must end in
+// the real file name ("….pdf"), never in the signature.
+function signFileLink(base, url, mime, filename, hours = 12) {
   const payload = Buffer.from(JSON.stringify({ u: url, m: mime || '', e: Date.now() + hours * 3600e3 })).toString('base64url');
-  return `${base}/api/wa/f/${payload}.${sig(payload)}`;
+  const ext = [filename, url].map(x => String(x || '').match(/\.([a-z0-9]{2,5})$/i)?.[1]).find(Boolean) || 'pdf';
+  const name = String(filename || '').replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'file';
+  return `${base}/api/wa/f/${payload}.${sig(payload)}/${name}.${ext.toLowerCase()}`;
 }
 function readFileToken(token) {
   const [payload, s] = String(token || '').split('.');

@@ -332,7 +332,7 @@ router.post('/upload', protect, canWa, (req, res, next) => sendUpload.single('fi
 
 // Public on purpose: Meta/Interakt download the file from here when sending.
 // The link is HMAC-signed, expires, and only resolves our own Cloudinary files.
-router.get('/f/:token', async (req, res) => {
+router.get(['/f/:token', '/f/:token/:name'], async (req, res) => {
   const d = waMedia.readFileToken(req.params.token);
   if (!d) return res.status(404).end();
   try {
@@ -351,7 +351,7 @@ router.post('/leads/:id/send-media', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;
   if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });
   const send_url = type === 'document' && waMedia.parseCloudinaryUrl(url)
-    ? waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, mime) : undefined;
+    ? waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, mime, filename) : undefined;
   const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin', replyTo: reply_to }, { type, url, send_url, mime: mime || '', caption: caption || '', filename });
   if (r.ok) emitLead(lead);
   sendResult(res, r);
@@ -419,7 +419,7 @@ router.post('/leads/:id/send-invoice', protect, canWa, async (req, res) => {
     const prop = booking.property_id ? await require('../db/models').Property.findById(booking.property_id).select('name').lean() : null;
     const f = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     const caption = `Here's your invoice for ${prop?.name || 'your stay'}, ${f(booking.checkin)}–${f(booking.checkout)} 🧾`;
-    const send_url = waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, 'application/pdf');
+    const send_url = waMedia.signFileLink(process.env.API_URL || `${req.protocol}://${req.get('host')}`, url, 'application/pdf', filename);
     const r = await inbox.deliver({ lead, kind: 'chat', sender: req.user?.name || 'admin' }, { type: 'document', url, send_url, mime: 'application/pdf', filename, caption });
     if (r.ok) emitLead(lead);
     sendResult(res, r);
