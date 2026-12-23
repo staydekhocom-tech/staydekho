@@ -148,7 +148,7 @@ async function send({ lead, input, user }) {
 
 async function list(leadId) {
   const rows = await WAQuote.find({ lead_id: leadId, sent: true }).sort({ created_at: -1 }).limit(12).populate('link_id').lean();
-  return rows.map(({ link_id: l, ...r }) => ({ ...r, link: l ? { url: quoteLink.urlOf(l), opened_at: l.last_opened_at, opens: l.opens, expired: l.expires_at < new Date() } : null }));
+  return rows.map(({ link_id: l, ...r }) => ({ ...r, link: l ? { url: quoteLink.urlOf(l), opened_at: l.last_opened_at, opens: l.opens, expired: l.expires_at < new Date(), booked: !!l.booking_id && String(l.booked_property_id) === String(r.property_id) } : null }));
 }
 
 module.exports = { options, prepare, send, list, buildText, highlights, mainImage };

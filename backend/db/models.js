@@ -534,6 +534,10 @@ const waQuoteLinkSchema = new Schema({
   opened_at:  { type: Date, default: null },
   last_opened_at: { type: Date, default: null },
   opens:      { type: Number, default: 0 },
+  booking_id:         { type: Schema.Types.ObjectId, ref: 'Booking', default: null },   // advance paid on the page
+  booked_property_id: { type: Schema.Types.ObjectId, default: null },
+  paid_at:     { type: Date, default: null },
+  refunded_at: { type: Date, default: null },
 }, { timestamps: { createdAt: 'created_at', updatedAt: false } });
 
 // One row per Claude API call, for the monthly spend limit and the AI log.

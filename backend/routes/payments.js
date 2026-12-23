@@ -83,24 +83,29 @@ async function finalizePendingOrder(po, payment, guest = {}) {
 
   // Dates may have been taken while the guest was paying → full refund.
   if (await datesTaken(po.property_id, po.checkin, po.checkout)) {
+    let refunded = true;
     try {
       await rzp.payments.refund(payment.id, { amount: po.amount_paise, speed: 'normal', notes: { reason: 'Dates no longer available', order_id: po.order_id } });
       await PendingOrder.findByIdAndUpdate(po._id, { status: 'refunded' });
     } catch (e) {
+      refunded = false;
       console.error('🚨 AUTO-REFUND FAILED — refund manually:', payment.id, e?.error?.description || e.message);
     }
+    if (po.quote_link_id) await require('../services/quotePay').onRefunded(po, payment.id, refunded).catch(e => console.error('Quote refund note:', e.message));
     return { status: 409, error: 'Sorry, these dates were just booked by someone else. Your full payment is being refunded.' };
   }
 
-  const user = await User.findById(po.user_id).lean();
+  const user = po.user_id ? await User.findById(po.user_id).lean() : null;
+  let booking;
+  try {
   const bookingNo = (await Booking.countDocuments()) + 1;
-  const booking = await Booking.create({
+  booking = await Booking.create({
     user_id:        po.user_id,
     booking_no:     bookingNo,
     property_id:    po.property_id,
-    guest_name:     cleanText(guest.name, 80)   || user?.name  || 'Guest',
+    guest_name:     cleanText(guest.name, 80)   || user?.name  || po.guest_name || 'Guest',
     guest_email:    cleanText(guest.email, 200) || user?.email || '',
-    guest_phone:    cleanPhone(guest.phone)     || user?.phone || '',
+    guest_phone:    cleanPhone(guest.phone)     || user?.phone || po.guest_phone || '',
     checkin:        po.checkin,
     checkout:       po.checkout,
     guests:         po.guests,
@@ -111,9 +116,16 @@ async function finalizePendingOrder(po, payment, guest = {}) {
     payment_type:   'partial',
     balance_paid:   false,
     status:         'confirmed',
+    notes:          po.notes || '',
     razorpay_order_id:   po.order_id,
     razorpay_payment_id: payment.id,
   });
+  } catch (e) {
+    // Money is taken but there is no booking: release the claim so the webhook
+    // or the next check can finish it.
+    await PendingOrder.findByIdAndUpdate(po._id, { status: 'created', payment_id: null });
+    throw e;
+  }
   await Payment.create({
     booking_id: booking._id, razorpay_order_id: po.order_id, razorpay_payment_id: payment.id,
     amount: po.amount_paise, currency: 'INR', status: 'captured',
@@ -128,6 +140,7 @@ async function finalizePendingOrder(po, payment, guest = {}) {
     createCleaningTaskForCheckout(confirmed.property_id._id, confirmed.checkout).catch(() => {});
     require('../services/whatsapp').notifyTeamNewBooking(confirmed, confirmed.property_id).catch(() => {});
   }
+  if (po.quote_link_id) await require('../services/quotePay').onBooked(po, booking).catch(e => console.error('Quote booked note:', e.message));
   return { booking };
 }
 
@@ -390,3 +403,4 @@ router.get('/', protect, async (req, res) => {
 });
 
 module.exports = router;
+Object.assign(module.exports, { getRazorpay, validRzpSignature, finalizePendingOrder });

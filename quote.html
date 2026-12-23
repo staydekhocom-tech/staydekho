@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Your villa quote | StayDekho</title>
 <meta name="robots" content="noindex, nofollow"/>
-<meta name="referrer" content="no-referrer"/>
+<!-- Origin only: Razorpay checks the site address, and the token stays private. -->
+<meta name="referrer" content="strict-origin"/>
 <meta name="theme-color" content="#8B1717"/>
 <meta property="og:title" content="Your villa quote from StayDekho"/>
 <meta property="og:description" content="All photos, details and the total price for your dates."/>
@@ -50,6 +51,9 @@ header p{margin-top:6px;opacity:.92}
 .price .off{color:var(--green);font-weight:600}
 .gone{margin:16px 0;padding:14px 16px;background:#fdecec;color:#8b1717;border-radius:12px;font-weight:600}
 .want{display:flex;width:100%;justify-content:center;align-items:center;min-height:50px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;text-decoration:none;text-align:center;padding:10px 16px}
+.want.pay{background:var(--red)}
+.want[disabled]{opacity:.6}
+.want+.want{margin-top:10px}
 .want.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
 h3{font-size:16px;margin:22px 0 8px}
 .am{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;font-size:15px}
@@ -68,6 +72,20 @@ details li{margin:4px 0}
 .box{text-align:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:36px 20px;margin:24px 0}
 .box h2{margin-bottom:8px}.box p{color:var(--soft);margin-bottom:18px}
 footer{padding:4px 0 36px;text-align:center;color:var(--soft);font-size:14px}
+.ok{background:#e9f7ef;border:1px solid #bfe5cf;border-radius:18px;padding:22px 20px;margin:20px 0}
+.ok h2{color:#0f6b39;font-size:22px;margin-bottom:6px}
+.ok dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:14px}
+.ok dt{color:var(--soft)}.ok dd{font-weight:600;text-align:right}
+.warn{background:#fff6e5;border:1px solid #f0d9a8;border-radius:12px;padding:12px 14px;margin:16px 0 0}
+#pay .want{max-width:none}
+#pay{width:min(440px,calc(100vw - 24px));height:fit-content;max-height:calc(100dvh - 24px);margin:auto;border-radius:18px;background:#fff;color:var(--ink);padding:22px 20px}
+#pay::backdrop{background:rgba(20,10,10,.6)}
+#pay h2{font-size:20px;margin-bottom:4px}
+#pay p{color:var(--soft);font-size:14px}
+#pay label{display:block;margin:16px 0 6px;font-weight:600;font-size:15px}
+#pay input{width:100%;min-height:48px;border:1px solid #cfc5be;border-radius:12px;padding:10px 14px;font:inherit}
+#pay .err{color:#b42318;font-size:14px;min-height:20px;margin:8px 0}
+#pay form>p{margin-top:12px}
 dialog{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#120a0a;color:#fff}
 dialog .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#120a0a;z-index:1}
 dialog .bar button{width:44px;height:44px;font-size:22px}
@@ -80,6 +98,11 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
 <main class="wrap" id="main"><div class="box"><p style="margin:0">Loading your quote…</p></div></main>
 <footer class="wrap">StayDekho · Villas and homestays in Udaipur</footer>
 <dialog id="dlg" aria-label="All photos"><div class="bar"><span id="dlg-t"></span><button onclick="document.getElementById('dlg').close()" aria-label="Close photos">✕</button></div><div class="pics" id="dlg-p"></div></dialog>
+<dialog id="pay" aria-labelledby="pay-h"><form id="pay-f"><h2 id="pay-h"></h2><p id="pay-s"></p>
+<label for="pay-n">Name for the booking</label><input id="pay-n" name="name" autocomplete="name" maxlength="80" required minlength="2"/>
+<div class="err" id="pay-e" role="alert"></div>
+<button class="want pay" id="pay-go" type="submit"></button><button class="want alt" type="button" id="pay-x">Cancel</button>
+<p>Your booking details come to the WhatsApp number this quote was sent to. See our <a href="https://www.staydekho.com/cancellation.html" target="_blank" rel="noopener">cancellation policy</a> before you pay.</p></form></dialog>
 <script>
 (function () {
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -114,11 +137,12 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
         ${n > 1 ? `<button class="nav p" data-nav="${i}" data-d="-1" aria-label="Previous photo">‹</button><button class="nav n" data-nav="${i}" data-d="1" aria-label="Next photo">›</button>` : ''}
         <button class="all" data-all="${i}" data-k="0">See all ${pl(n, 'photo')}</button></div>` : ''}
       <div class="in"><h2>${esc(v.name)}</h2><p class="facts">${esc(facts)}</p>
-      ${v.available ? `<div class="price"><div class="t">${inr(v.total)}${v.discount ? `<s>${inr(v.total + v.discount)}</s>` : ''}</div>
+      ${D.booked ? '' : v.available ? `<div class="price"><div class="t">${inr(v.total)}${v.discount ? `<s>${inr(v.total + v.discount)}</s>` : ''}</div>
         ${v.discount ? `<div class="off">You save ${inr(v.discount)}</div>` : ''}
         <div>Total for ${pl(D.nights, 'night')}, GST included · ${inr(v.per_person)} per person</div>
         <div>Pay ${inr(v.advance)} now to book, ${inr(v.total - v.advance)} later</div></div>
-        <a class="want" href="${esc(chat(D.reply_to, `Hi, I want to book *${v.name}*\n${trip}\nTotal: ${inr(v.total)}`))}">I want this villa</a>`
+        <button class="want pay" data-pay="${i}">Pay ${inr(v.advance)} and book</button>
+        <a class="want alt" href="${esc(chat(D.reply_to, `Hi, I want to book *${v.name}*\n${trip}\nTotal: ${inr(v.total)}`))}">Ask about this villa on WhatsApp</a>`
       : `<div class="gone">No longer available for your dates</div>
         <a class="want alt" href="${esc(chat(D.reply_to, `Hi, *${v.name}* is no longer available for ${trip}. Can you suggest another villa?`))}">Ask for another villa</a>`}
       ${v.amenities.length ? `<h3>Amenities</h3><ul class="am">${list(v.amenities)}</ul>` : ''}
@@ -130,17 +154,31 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
       </div></article>`;
   }
 
+  function renderBooked() {
+    const b = D.booked, v = D.villas[0];
+    $('h').textContent = 'Your booking is confirmed';
+    $('main').innerHTML = `<section class="ok"><h2>${esc(v ? v.name : 'Your stay')}</h2><p>We have received your payment. The dates are yours.</p><dl>
+      <dt>Booking no.</dt><dd>SD-${esc(String(b.no || 0).padStart(4, '0'))}</dd>
+      <dt>Check-in</dt><dd>${day(D.checkin, { year: 'numeric' })}${v && v.checkin_time ? ', ' + esc(v.checkin_time) : ''}</dd>
+      <dt>Check-out</dt><dd>${day(D.checkout, { year: 'numeric' })}${v && v.checkout_time ? ', ' + esc(v.checkout_time) : ''}</dd>
+      <dt>Paid</dt><dd>${inr(b.paid)}</dd><dt>Left to pay</dt><dd>${b.balance ? inr(b.balance) : 'Nothing'}</dd></dl></section>
+      <p style="margin-bottom:22px"><a class="want" style="margin:0 auto" href="${esc(chat(D.reply_to, `Hi, I have a question about my booking SD-${String(b.no || 0).padStart(4, '0')}.`))}">Message us</a></p>
+      ${D.villas.map(villa).join('')}`;
+  }
   function render() {
+    $('sub').textContent = `${pl(D.nights, 'night')} · ${pl(D.guests, 'guest')}`;
+    if (D.booked) return renderBooked();
     $('h').textContent = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })}`;
     $('sub').textContent = `${pl(D.nights, 'night')} · ${pl(D.guests, 'guest')} · ${pl(D.villas.length, 'villa')} for you`;
     const until = new Date(D.valid_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
-    $('main').innerHTML = `<p class="note">Prices are valid until ${esc(until)}, as long as the villa is still free. Dates are held only after you pay the advance.</p>
+    $('main').innerHTML = `${D.refunded ? '<p class="warn">Your payment came in just after that villa was booked by someone else. The full amount is being refunded, usually within 5 to 7 working days.</p>' : ''}<p class="note">Prices are valid until ${esc(until)}, as long as the villa is still free. Pay the advance to book your dates.</p>
       ${D.villas.length > 1 ? `<nav class="pick" aria-label="Villas in this quote">${D.villas.map((v, i) => `<a href="#v${i}"><b>${esc(v.name)}</b><span>${v.available ? inr(v.total) : 'Not available'}</span></a>`).join('')}</nav>` : ''}
       ${D.villas.map(villa).join('')}`;
   }
 
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pay) return openPay(D.villas[b.dataset.pay]);
     if (b.dataset.nav) { const s = $('s' + b.dataset.nav); s.scrollBy({ left: b.dataset.d * s.clientWidth, behavior: 'smooth' }); }
     if (b.dataset.all) {
       const v = D.villas[b.dataset.all];
@@ -151,6 +189,56 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
     }
     if ('more' in b.dataset) { const open = !b.previousElementSibling.classList.toggle('cut'); b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open); }
   });
+  let PV = null;
+  const payBusy = (on, text) => { $('pay-go').disabled = on; $('pay-x').disabled = on; $('pay-go').textContent = text || `Pay ${inr(PV.advance)}`; };
+  function openPay(v) {
+    PV = v; $('pay-h').textContent = v.name;
+    $('pay-s').textContent = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })} · ${pl(D.guests, 'guest')} · Total ${inr(v.total)}. Pay ${inr(v.advance)} now, ${inr(v.total - v.advance)} later.`;
+    $('pay-e').textContent = ''; payBusy(false); $('pay').showModal();
+  }
+  $('pay-x').onclick = () => $('pay').close();
+  $('pay').addEventListener('cancel', e => { if ($('pay-go').disabled) e.preventDefault(); });
+  const script = () => (window.Razorpay ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    s.onload = ok; s.onerror = () => { s.remove(); no(new Error('Could not open the payment page. Check your internet and try again.')); }; document.head.appendChild(s);
+  }));
+  const post = async (path, body) => {
+    const r = await get('/quote/' + token + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status !== 200) throw Object.assign(new Error(r.body.error || 'Something went wrong. Please try again.'), { code: r.body.code });
+    return r.body;
+  };
+  async function reload() { const r = await get('/quote/' + token); if (r.status === 200 && !r.body.expired) { D = r.body; render(); scrollTo(0, 0); } return D; }
+  $('pay-f').addEventListener('submit', async e => {
+    e.preventDefault(); if ($('pay-go').disabled) return;
+    const name = $('pay-n').value.trim(); $('pay-e').textContent = '';
+    if (name.length < 2) { $('pay-e').textContent = 'Enter the name for the booking.'; return; }
+    payBusy(true, 'Opening payment…');
+    try {
+      const [o] = await Promise.all([post('/pay', { property_id: PV.id, name }), script()]);
+      const rz = new window.Razorpay({
+        key: o.key_id, amount: o.amount, currency: o.currency, order_id: o.order_id, name: 'StayDekho', description: o.name, prefill: { name }, theme: { color: '#8B1717' },
+        handler: done, modal: { ondismiss: () => { $('pay').showModal(); payBusy(false); $('pay-e').textContent = 'Payment not completed. If money was taken, wait a minute and open this page again.'; } },
+      });
+      // Our dialog sits in the browser's top layer and would cover Razorpay.
+      $('pay').close(); rz.open();
+    } catch (err) {
+      if (['gone', 'paid'].includes(err.code)) { $('pay').close(); await reload().catch(() => {}); if (err.code === 'gone') alert(err.message); return; }
+      payBusy(false); $('pay-e').textContent = err.message;
+    }
+  });
+  async function done(resp) {
+    box('Confirming your booking…', 'Please keep this page open.'); scrollTo(0, 0);
+    let msg = '';
+    for (let i = 0; i < 6; i++) {
+      try { await post('/confirm', resp); } catch (err) { msg = err.message; }
+      try { await reload(); if (D.booked || D.refunded) return; } catch (err) { /* offline for a moment */ }
+      box('Confirming your booking…', 'Please keep this page open.');
+      await new Promise(r => setTimeout(r, 2500));
+    }
+    box('We are checking your payment', `Do not pay again. ${msg ? msg + ' ' : ''}Message us and we will confirm it.`,
+      ask(D.reply_to, 'Message us', `Hi, I paid for my quote but it is not confirmed yet. Payment ID: ${resp.razorpay_payment_id}`));
+  }
+
   // Phone back button closes the photos, not the quote.
   addEventListener('popstate', () => { if ($('dlg').open) $('dlg').close(); });
   $('dlg').addEventListener('close', () => { $('dlg-p').innerHTML = ''; if (history.state && history.state.dlg) history.back(); });

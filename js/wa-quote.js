@@ -82,8 +82,8 @@ function waqPreview() {
       <textarea class="form-ctrl" id="wq-t${i}" rows="9" maxlength="1024" aria-label="Message for ${esc(it.v.name)}" oninput="WAQ.items[${i}].text=this.value;waqGrow(this)">${esc(it.text)}</textarea>
       ${admin ? `<label class="wq-disc">Discount ₹<input class="form-ctrl" type="number" min="0" step="100" inputmode="numeric" placeholder="0" value="${it.discount || ''}" oninput="waqDiscount(${i},this.value)"><span id="wq-n${i}">${waqNet(it)}</span></label>` : ''}
     </div>`).join('')}
-    <div class="wa-ar-note">🔗 The guest also gets one link with everything: all photos, amenities, rules and these prices. It works for 7 days.</div>
-    <div class="wa-ar-note">This doesn't hold the dates.${admin ? ' The website keeps showing the normal price, so take a discounted advance with a 💳 payment link.' : ''}</div>`;
+    <div class="wa-ar-note">🔗 The guest also gets one link with everything: all photos, amenities, rules, these prices and a button to pay the 30% advance. It works for 7 days.</div>
+    <div class="wa-ar-note">This doesn't hold the dates.${admin ? ' The pay button on the guest\'s link takes the discounted price.' : ''}</div>`;
   q$('wq-foot').innerHTML = `<div id="wq-err"></div><div style="display:flex;gap:8px"><button class="btn btn-outline" onclick="waqBack()">Back</button><button class="btn btn-primary" id="wq-go" style="flex:1;justify-content:center" onclick="waqSend()">Send quote</button></div>`;
   WAQ.items.forEach((_, i) => waqGrow(q$('wq-t' + i)));
 }
@@ -122,7 +122,7 @@ async function waqSend() {
 function waqOpened(k) {
   if (!k) return '';
   const when = k.opened_at ? new Date(k.opened_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-  const txt = k.opens ? `<span style="color:#15803d;font-weight:600">👁 Opened ${k.opens > 1 ? k.opens + ' times, last ' : ''}${when}</span>` : k.expired ? 'Link expired, never opened' : 'Not opened yet';
+  const txt = k.booked ? '<span style="color:#15803d;font-weight:600">✅ Booked, advance paid online</span>' : k.opens ? `<span style="color:#15803d;font-weight:600">👁 Opened ${k.opens > 1 ? k.opens + ' times, last ' : ''}${when}</span>` : k.expired ? 'Link expired, never opened' : 'Not opened yet';
   return `<small>${txt} · <a href="${esc(k.url)}" target="_blank" rel="noopener">View page</a></small>`;
 }
 // Details pane: what was quoted, by whom, and whether the guest looked at it.

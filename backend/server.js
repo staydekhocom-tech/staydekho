@@ -95,6 +95,8 @@ app.use('/api/auth',                 limit(15, 40));
 app.use('/api/staff/login',          limit(15, 20));
 app.use('/api/contact',              limit(60, 10, 'Too many messages. Please try again later or WhatsApp us.'));
 app.use('/api/payments/create-guest-order', limit(15, 20));
+const quotePayLimit = limit(15, 20);
+app.use('/api/quote', (req, res, next) => /\/pay\/?$/.test(req.path) ? quotePayLimit(req, res, next) : next());
 const reviewWriteLimit = limit(60, 15);
 app.use('/api/reviews', (req, res, next) => req.method === 'GET' ? next() : reviewWriteLimit(req, res, next));
 // Webhooks come from a handful of Meta/Interakt IPs in bursts — a 429 there

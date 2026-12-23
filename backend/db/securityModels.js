@@ -20,7 +20,12 @@ authAttemptSchema.index({ expires_at: 1 }, { expireAfterSeconds: 0 });
 // once, so one payment can only ever become one booking.
 const pendingOrderSchema = new Schema({
   order_id:       { type: String, required: true, unique: true },
-  user_id:        { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  // A logged-in website guest, or (without login) the quote link it was paid on.
+  user_id:        { type: Schema.Types.ObjectId, ref: 'User', default: null, required() { return !this.quote_link_id; } },
+  quote_link_id:  { type: Schema.Types.ObjectId, default: null, index: true },
+  guest_name:     { type: String, default: '' },
+  guest_phone:    { type: String, default: '' },
+  notes:          { type: String, default: '' },
   property_id:    { type: Schema.Types.ObjectId, ref: 'Property', required: true },
   checkin:        { type: String, required: true },   // YYYY-MM-DD
   checkout:       { type: String, required: true },

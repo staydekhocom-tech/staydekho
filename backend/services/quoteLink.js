@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { Property, WAQuoteLink } = require('../db/models');
 const stay = require('./stayQuote');
 const cat = require('./waCatalog');
+const qpay = require('./quotePay');
 
 const SITE = 'https://www.staydekho.com';
 const DAYS = 7;
@@ -35,7 +36,20 @@ const expired = l => l.expires_at < new Date() || l.checkin < today();
 // Public. Anyone holding the link sees this, so nothing about the guest, the
 // owner or our team goes in.
 async function page(token) {
-  const l = await find(token); if (!l) return null;
+  let l = await find(token); if (!l) return null;
+  if (!l.booking_id) { 
+    // Razorpay being slow must not keep the page from opening.
+    await Promise.race([qpay.settle(l), new Promise(r => setTimeout(r, 5000))]); l = await find(token);
+  }
+  const b = await qpay.activeBooking(l);
+  if (b && b.checkout >= today()) {
+    const p = await Property.findById(b.property_id).lean();
+    return {
+      checkin: b.checkin, checkout: b.checkout, nights: b.nights, guests: b.guests, reply_to: l.reply_to,
+      booked: { no: b.booking_no, paid: b.balance_paid ? b.total_amount : b.amount, balance: b.balance_paid ? 0 : b.balance_amount },
+      villas: p ? [{ name: l.items.find(i => String(i.property_id) === String(b.property_id))?.name || p.name, available: true, ...cat.details(p) }] : [],
+    };
+  }
   if (expired(l)) return { expired: true, reply_to: l.reply_to };
   const ids = l.items.map(i => i.property_id);
   const [props, busy] = await Promise.all([
@@ -45,10 +59,10 @@ async function page(token) {
   const by = new Map(props.map(p => [String(p._id), p]));
   return {
     checkin: l.checkin, checkout: l.checkout, nights: l.nights, guests: l.guests,
-    valid_until: l.expires_at, reply_to: l.reply_to,
+    valid_until: l.expires_at, reply_to: l.reply_to, refunded: !!l.refunded_at,
     villas: l.items.map(i => {
       const p = by.get(String(i.property_id));
-      const base = { name: i.name, total: i.total, discount: i.discount || 0, advance: Math.round(i.total * 0.30), per_person: Math.round(i.total / l.guests) };
+      const base = { id: String(i.property_id), name: i.name, total: i.total, discount: i.discount || 0, advance: Math.round(i.total * 0.30), per_person: Math.round(i.total / l.guests) };
       if (!p) return { ...base, available: false, images: [], amenities: [], rules: [], nearby: [] };
       return { ...base, available: !busy.has(String(p._id)), ...cat.details(p) };
     }),
@@ -65,4 +79,11 @@ async function opened(token) {
   return !!hit.modifiedCount;
 }
 
-module.exports = { create, page, opened, urlOf, replyNumber };
+// For paying: only a live link.
+async function live(token) {
+  const l = await find(token);
+  if (!l) throw Object.assign(new Error('Quote not found'), { status: 404 });
+  return l;
+}
+
+module.exports = { create, page, opened, urlOf, replyNumber, live, expired };

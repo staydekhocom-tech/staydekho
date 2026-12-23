@@ -71,7 +71,7 @@
         },
         {
           "key": "Referrer-Policy",
-          "value": "no-referrer"
+          "value": "strict-origin"
         },
         {
           "key": "Cache-Control",
