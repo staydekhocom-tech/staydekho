@@ -10,11 +10,13 @@ const CLOSED = ['converted', 'lost'];
 // Senders that are not a person, so they never count as an answer to the guest.
 const MACHINE = /^(ai$|auto|system$|broadcast)/;
 const TALKING_H = 24;
+const MAX_MOVES = 2;
 
 const DEFAULTS = {
   enabled: false,
   since: null,          // set on switch-on: only guests who write after this are split
   admin_alerts: false,  // admins also get pushes for chats an on-duty member owns
+  move_min: 15,         // no human reply in this many minutes → next member; 0 = never
   members: [],          // { id, weight 1-5, leave, start, end } — blank times = always on duty
 };
 
@@ -40,6 +42,11 @@ async function saveConfig(input = {}, now = new Date()) {
   const cur = await getConfig();
   const next = { ...cur };
   if ('admin_alerts' in input) next.admin_alerts = !!input.admin_alerts;
+  if ('move_min' in input) {
+    const n = Number(input.move_min);
+    if (!Number.isInteger(n) || (n !== 0 && (n < 5 || n > 240))) throw new Error('Minutes must be 5–240, or never');
+    next.move_min = n;
+  }
   if ('members' in input) {
     if (!Array.isArray(input.members)) throw new Error('Members must be a list');
     const ok = new Set((await eligibleUsers()).map(u => String(u._id)));
@@ -63,6 +70,10 @@ async function saveConfig(input = {}, now = new Date()) {
     if (next.enabled && !cur.enabled) next.since = now.toISOString();
   }
   if (next.enabled && !next.members.length) throw new Error('Select at least one team member');
+  // Switching this on must not move chats that were assigned before.
+  if (!(cur.enabled && cur.move_min) && next.enabled && next.move_min) {
+    await WhatsAppLead.updateMany({ assign_watch: true }, { $set: { assign_watch: false } });
+  }
   await writeJson(KEY, next);
   cache = next;
   return next;
@@ -127,9 +138,9 @@ async function alreadyTalking(lead, members) {
   return same.length === 1 ? same[0] : null;
 }
 
-const claim = (lead, m, now) => WhatsAppLead.findOneAndUpdate(
+const claim = (lead, m, now, watch = false) => WhatsAppLead.findOneAndUpdate(
   { _id: lead._id, assigned_to_id: null },
-  { $set: { assigned_to_id: m.id, assigned_to: m.name, assign_at: now, assign_auto: true } },
+  { $set: { assigned_to_id: m.id, assigned_to: m.name, assign_at: now, assign_auto: true, assign_watch: watch, assign_moves: 0, assign_alerted: false } },
   { new: true }
 );
 
@@ -174,11 +185,11 @@ async function assign(lead, now = new Date()) {
     const members = await activeMembers(cfg);
     if (!isFirstTime(fresh, cfg) && await WhatsAppMessage.exists({ lead_id: fresh._id, ...outsiderReply(members, now) })) return null;
     const known = await alreadyTalking(fresh, members.filter(m => !m.leave));
-    if (known) return claim(fresh, known, now);
+    if (known) return claim(fresh, known, now, !!cfg.move_min);
     const state = await readJson(STATE_KEY);
     const m = pick(members.filter(x => onDuty(x, now)), state);
     if (!m) return null;
-    const done = await claim(fresh, m, now);
+    const done = await claim(fresh, m, now, !!cfg.move_min);
     if (done) await writeJson(STATE_KEY, state);
     return done;
   });
@@ -212,6 +223,83 @@ function notifyAssigned(userId, leads) {
     tag: one ? `wa-${one._id}` : 'wa-assigned',
     url: one ? `/admin.html#wa=${one._id}` : '/admin.html',
   }).catch(e => console.error('WA assign push failed:', e.message));
+}
+
+// ── No reply in time → next member ────────────────────────
+// Only until the first human reply after the assignment: once a member is
+// talking to the guest, the chat is theirs. Auto-reply and AI don't count.
+async function moveLate(now = new Date()) {
+  const cfg = await getConfig();
+  if (!cfg.enabled || !cfg.move_min) return 0;
+  const cutoff = new Date(now.getTime() - cfg.move_min * 60e3);
+  const late = await WhatsAppLead.find({
+    line: 'leads', assign_watch: true, assigned_to_id: { $ne: null }, status: { $nin: CLOSED },
+    awaiting_since: { $ne: null, $lte: cutoff }, assign_at: { $lte: cutoff },
+  }).sort({ awaiting_since: 1 }).select('_id').limit(200).lean();
+  const got = new Map();
+  for (const { _id } of late) {
+    const r = await locked(() => moveOne(_id, now)).catch(e => { console.error('WA lead move failed:', e.message); return null; });
+    if (!r) continue;
+    emit(r.lead);
+    if (r.moved) { const k = String(r.lead.assigned_to_id); got.set(k, [...(got.get(k) || []), r.lead]); }
+    if (r.alert) await notifyMissed(r.lead, r.moved);
+  }
+  for (const [userId, leads] of got) await notifyAssigned(userId, leads);
+  return [...got.values()].reduce((n, l) => n + l.length, 0);
+}
+
+async function moveOne(id, now) {
+  const cfg = await getConfig();
+  const lead = await WhatsAppLead.findById(id).lean();
+  if (!cfg.enabled || !cfg.move_min || !lead?.assign_watch || !lead.assigned_to_id || !lead.awaiting_since) return null;
+  const owner = String(lead.assigned_to_id), set = cfg.members.find(m => m.id === owner);
+  let start = new Date(Math.max(lead.awaiting_since, lead.assign_at));
+  if (set && !set.leave) start = dutyStart(set, start);
+  if (now - start < cfg.move_min * 60e3) return null;
+
+  const answered = await WhatsAppMessage.exists({
+    lead_id: lead._id, direction: 'outbound', kind: { $nin: ['notification', 'broadcast'] }, status: { $ne: 'failed' },
+    created_at: { $gte: lead.assign_at }, sender: { $nin: ['', null], $not: MACHINE },
+  });
+  if (answered) { await WhatsAppLead.updateOne({ _id: id }, { $set: { assign_watch: false } }); return null; }
+
+  const missed = lead.assign_missed || [];
+  // Entries from before this assignment belong to an earlier enquiry.
+  const round = lead.assign_moves ? missed.slice(-lead.assign_moves).map(m => m.id) : [];
+  const noted = missed.some(m => m.id === owner && m.at >= lead.assign_at);
+  const push = noted ? {} : { $push: { assign_missed: { id: owner, name: lead.assigned_to, at: now } } };
+  // Same owner, still unanswered: loses to a reply or a manual change made meanwhile.
+  const still = { _id: id, assigned_to_id: lead.assigned_to_id, assign_at: lead.assign_at, assign_watch: true, awaiting_since: { $ne: null } };
+
+  const state = await readJson(STATE_KEY);
+  const next = lead.assign_moves >= MAX_MOVES ? null
+    : pick((await activeMembers(cfg)).filter(m => m.id !== owner && !round.includes(m.id) && onDuty(m, now)), state);
+  if (next) {
+    const alert = lead.assign_moves + 1 >= MAX_MOVES && !lead.assign_alerted;
+    const done = await WhatsAppLead.findOneAndUpdate(still, {
+      ...push, $inc: { assign_moves: 1 },
+      $set: { assigned_to_id: next.id, assigned_to: next.name, assign_at: now, ...(alert ? { assign_alerted: true } : {}) },
+    }, { new: true });
+    if (!done) return null;
+    await writeJson(STATE_KEY, state);
+    return { lead: done, moved: true, alert };
+  }
+  // Nobody left to take it. Keep watching: someone may come on duty later.
+  const over = lead.assign_moves >= MAX_MOVES, alert = !lead.assign_alerted;
+  if (noted && !over && !alert) return null;
+  const done = await WhatsAppLead.findOneAndUpdate(still, { ...push, $set: { assign_alerted: true, assign_watch: !over } }, { new: true });
+  return done && { lead: done, moved: false, alert };
+}
+
+async function notifyMissed(lead, moved) {
+  const admins = await User.find({ role: 'admin' }).select('_id').lean();
+  const names = [...new Set((lead.assign_missed || []).slice(-Math.max(1, lead.assign_moves + (moved ? 0 : 1))).map(m => m.name))].join(', ');
+  return require('./waPush').sendTo(admins.map(a => a._id), {
+    title: `⚠️ No reply yet: ${lead.name || '+' + lead.phone}`,
+    body: `${names} did not reply in time. ${moved ? `Now with ${lead.assigned_to}.` : 'Nobody else is free to take it.'}`,
+    tag: `wa-missed-${lead._id}`,
+    url: `/admin.html#wa=${lead._id}`,
+  }).catch(e => console.error('WA missed push failed:', e.message));
 }
 
 // ── Older unassigned chats, split once on purpose ─────────
@@ -279,7 +367,7 @@ async function overview(now = new Date()) {
   const count = new Map(today.map(t => [String(t._id), t.n]));
   const alerts = new Set(subs.map(String));
   return {
-    enabled: cfg.enabled, admin_alerts: cfg.admin_alerts, waiting,
+    enabled: cfg.enabled, admin_alerts: cfg.admin_alerts, move_min: cfg.move_min, waiting,
     people: users.map(u => {
       const id = String(u._id), m = cfg.members.find(x => x.id === id);
       return {
@@ -291,4 +379,4 @@ async function overview(now = new Date()) {
   };
 }
 
-module.exports = { MACHINE, getConfig, saveConfig, onDuty, dutyStart, pick, assign, run, oldCount, distributeOld, ownerHandlesAlerts, overview };
+module.exports = { MACHINE, getConfig, saveConfig, onDuty, dutyStart, pick, assign, run, moveLate, oldCount, distributeOld, ownerHandlesAlerts, overview };

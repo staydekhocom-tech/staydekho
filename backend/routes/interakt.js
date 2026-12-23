@@ -132,7 +132,7 @@ function present(req, lead) {
   const base = lead.toObject ? lead.toObject() : { ...lead };
   const o = base._id ? withId(base) : base;
   Object.assign(o, (({ score, temp, reasons }) => ({ score, temp, reasons }))(leadScore.score(o)));
-  if (!isAdmin(req)) delete o.quote_amount;
+  if (!isAdmin(req)) { delete o.quote_amount; delete o.assign_missed; }
   return o;
 }
 
@@ -517,7 +517,7 @@ router.put('/leads/:id/assign', protect, canWa, async (req, res) => {
     const u = await User.findById(target).select('name email role permissions').lean().catch(() => null);
     if (!u || !userLines(u).includes(lead.line || 'leads')) return res.status(400).json({ error: 'That user has no access to this inbox' });
     lead.assigned_to_id = u._id; lead.assigned_to = u.name || u.email;
-    lead.assign_at = new Date(); lead.assign_auto = false;
+    lead.assign_at = new Date(); lead.assign_auto = false; lead.assign_watch = false;
   } else if (req.body.assigned_to !== undefined && isAdmin(req) && !('user_id' in req.body)) {
     lead.assigned_to = String(req.body.assigned_to || ''); lead.assigned_to_id = null;
   } else {

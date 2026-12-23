@@ -824,6 +824,7 @@ function waRenderDetails() {
       <div style="font-weight:800;font-size:14px">Lead details</div>
       <button class="wa-ibtn wa-dp-close" onclick="waCloseDetails()">✕</button>
     </div>
+    ${l.assign_missed?.length ? `<div class="wa-missed">↪ No reply in time from ${esc([...new Set(l.assign_missed.map(m => m.name))].join(', '))}${l.assigned_to ? `. Now with ${esc(l.assigned_to)}` : ''}</div>` : ''}
     ${waCrmBox(l)}
     ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
     ${typeof waPayBox === 'function' ? waPayBox(l) : ''}

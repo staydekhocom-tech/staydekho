@@ -26,6 +26,9 @@ function waAsFill() {
   const d = WAS.data, $ = id => document.getElementById(id);
   $('was-enabled').checked = d.enabled;
   $('was-admin').checked = d.admin_alerts;
+  const mv = $('was-move'), v = String(d.move_min || 0);
+  if (![...mv.options].some(o => o.value === v)) mv.add(new Option(`${v} minutes`, v));
+  mv.value = v;
   $('was-people').innerHTML = d.people.map(p => `
     <div class="was-p ${p.selected ? 'on' : ''}" data-id="${esc(p.id)}">
       <label class="was-name"><input type="checkbox" class="was-sel" ${p.selected ? 'checked' : ''} onchange="waAsSync()">
@@ -53,6 +56,7 @@ function waAsBody() {
   return {
     enabled: document.getElementById('was-enabled').checked,
     admin_alerts: document.getElementById('was-admin').checked,
+    move_min: Number(document.getElementById('was-move').value),
     members: [...document.querySelectorAll('.was-p')].filter(r => r.querySelector('.was-sel').checked).map(r => ({
       id: r.dataset.id, weight: Number(r.querySelector('.was-w').value), leave: r.querySelector('.was-l').checked,
       start: r.querySelector('.was-s').value, end: r.querySelector('.was-e').value,
@@ -105,6 +109,7 @@ async function waTeamLoad() {
       ${cell('New', m.received)}${cell('Open', m.open)}
       ${cell('Waiting', m.waiting ? `${m.waiting} <i>${waDur(m.longest_wait_ms)}</i>` : '0', m.waiting ? 'bad' : '')}
       ${id === 'none' ? cell('Usual reply', '—') : cell('Usual reply', m.replies ? waDur(m.reply_ms).replace('just now', '&lt;1m') : '—')}
+      ${id === 'none' ? cell('Missed', '—') : cell('Missed', m.missed || 0, m.missed ? 'bad' : '')}
       ${cell('Won', m.won, m.won ? 'good' : '')}${cell('Lost', m.lost)}
     </div>`;
   const u = r.unassigned;

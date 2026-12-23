@@ -359,6 +359,12 @@ const whatsappLeadSchema = new Schema({
   // if handed back (services/waAutoAssign). assign_auto = by the rotation.
   assign_at:      { type: Date, default: null },
   assign_auto:    { type: Boolean, default: false },
+  // Moving on when the member doesn't answer. watch = still waiting for the
+  // first human reply after an automatic assignment.
+  assign_watch:   { type: Boolean, default: false },
+  assign_moves:   { type: Number, default: 0 },
+  assign_alerted: { type: Boolean, default: false },
+  assign_missed:  { type: [{ _id: false, id: String, name: String, at: Date }], default: [] },
   // Response tracking — awaiting_since is set on a guest message and cleared
   // by our reply, so "needs reply" and wait time are a single field lookup.
   first_inbound_at: { type: Date, default: null },

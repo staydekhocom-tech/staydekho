@@ -55,7 +55,7 @@ async function report(days, now = new Date()) {
   const [users, cfg, leads] = await Promise.all([
     User.find({ $or: [{ role: 'admin' }, { role: 'team', permissions: 'whatsapp' }] }).select('name email role').lean(),
     autoAssign.getConfig(),
-    WhatsAppLead.find({ line: 'leads' }).select('assigned_to assigned_to_id assign_at first_inbound_at created_at status awaiting_since').lean(),
+    WhatsAppLead.find({ line: 'leads' }).select('assigned_to assigned_to_id assign_at first_inbound_at created_at status awaiting_since assign_missed').lean(),
   ]);
   const settings = new Map(cfg.members.map(m => [m.id, m]));
   const people = users.map(u => ({ id: String(u._id), name: u.name || u.email, role: u.role }));
@@ -80,14 +80,18 @@ async function report(days, now = new Date()) {
   const owned = new Map();
   for (const l of leads) { const k = String(l.assigned_to_id || ''); if (!owned.has(k)) owned.set(k, []); owned.get(k).push(l); }
 
+  // Leads that were moved on (or stayed unanswered) because this member was late.
+  const missed = new Map();
+  for (const l of leads) for (const m of l.assign_missed || []) if (m.at >= since) missed.set(m.id, (missed.get(m.id) || 0) + 1);
+
   const rows = people.map(p => {
     const t = times.get(p.id) || [], set = settings.get(p.id);
     return {
       ...p, ...summarize(owned.get(p.id) || []),
-      reply_ms: median(t), replies: t.length,
+      reply_ms: median(t), replies: t.length, missed: missed.get(p.id) || 0,
       duty: !cfg.enabled || !set ? '' : set.leave ? 'leave' : autoAssign.onDuty(set, now) ? 'on' : 'off',
     };
-  }).filter(r => r.role === 'team' || r.received || r.open || r.replies)
+  }).filter(r => r.role === 'team' || r.received || r.open || r.replies || r.missed)
     .sort((a, b) => b.waiting - a.waiting || b.received - a.received || a.name.localeCompare(b.name));
   return { days, members: rows, unassigned: summarize(owned.get('') || []) };
 }
