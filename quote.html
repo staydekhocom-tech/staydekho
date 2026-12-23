@@ -50,6 +50,18 @@ header p{margin-top:6px;opacity:.92}
 .price div+div{color:var(--soft);font-size:14px;margin-top:2px}
 .price .off{color:var(--green);font-weight:600}
 .gone{margin:16px 0;padding:14px 16px;background:#fdecec;color:#8b1717;border-radius:12px;font-weight:600}
+.ads{border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.ads h3{margin:0;padding:12px 14px 4px}
+.ads>p{padding:0 14px 8px;font-size:14px;color:var(--soft)}
+.ad{border-top:1px solid var(--line);padding:4px 14px}
+.ad label{display:flex;gap:12px;align-items:center;min-height:52px;cursor:pointer}
+.ad input{width:22px;height:22px;accent-color:var(--green);flex:none}
+.ad .n{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.ad .n b{font-weight:600}.ad small{display:block;color:var(--soft);font-size:13px}
+.ad .r{text-align:right;font-weight:600;white-space:nowrap;line-height:1.35}.ad .r small{font-weight:400}
+.ad .q{display:flex;align-items:center;gap:6px;padding:0 0 10px 34px;font-size:14px}.ad .q[hidden]{display:none}
+.ad .q button{width:44px;height:44px;border:1px solid var(--line);border-radius:10px;font-size:20px;font-weight:600}.ad .q button:disabled{opacity:.35}
+.ad .q b{min-width:28px;text-align:center}.ad .q span{margin-left:auto;font-weight:600}
 .want{display:flex;width:100%;justify-content:center;align-items:center;min-height:50px;border-radius:12px;background:var(--green);color:#fff;font-weight:700;text-decoration:none;text-align:center;padding:10px 16px}
 .want.pay{background:var(--red)}
 .want[disabled]{opacity:.6}
@@ -127,6 +139,41 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
   const box = (t, p, btn) => { $('main').innerHTML = `<div class="box"><h2>${esc(t)}</h2><p>${esc(p)}</p>${btn || ''}</div>`; };
   const ask = (num, label, text) => `<a class="want" style="margin:0 auto" href="${esc(chat(num, text))}">${esc(label)}</a>`;
 
+  // ── Add-ons: picks per villa, priced here for display and again on the server ──
+  const UNIT = { booking: 'for the stay', night: 'per night', person: 'per person', person_night: 'per person, per night', item: 'each' };
+  const picks = {};
+  const of = v => (picks[v.id] = picks[v.id] || {});
+  const adTotal = (a, q) => a.price * q * (/night$/.test(a.unit) ? D.nights : 1);
+  const chosen = v => (v.addons || []).filter(a => of(v)[a.id]).map(a => ({ a, qty: of(v)[a.id], total: adTotal(a, of(v)[a.id]) }));
+  const sums = v => { const extra = chosen(v).reduce((s, x) => s + x.total, 0), total = v.total + extra; return { extra, total, advance: Math.round(total * 0.3) }; };
+  const adName = x => x.a.name + (/^person/.test(x.a.unit) ? ` (${x.qty} ${x.qty === 1 ? 'person' : 'people'})` : x.qty > 1 ? ` × ${x.qty}` : '');
+  const priceHtml = v => {
+    const s = sums(v);
+    return `<div class="t">${inr(s.total)}${v.discount ? `<s>${inr(s.total + v.discount)}</s>` : ''}</div>
+        ${v.discount ? `<div class="off">You save ${inr(v.discount)}</div>` : ''}
+        ${s.extra ? `<div>Stay ${inr(v.total)} + add-ons ${inr(s.extra)}</div>` : ''}
+        <div>Total for ${pl(D.nights, 'night')}, GST included · ${inr(Math.round(s.total / D.guests))} per person</div>
+        <div>Pay ${inr(s.advance)} now to book, ${inr(s.total - s.advance)} later</div>`;
+  };
+  const askHref = v => chat(D.reply_to, `Hi, I want to book *${v.name}*\n${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })}, ${pl(D.guests, 'guest')}\n${chosen(v).length ? `With: ${chosen(v).map(adName).join(', ')}\n` : ''}Total: ${inr(sums(v).total)}`);
+  const adRow = (v, i, a) => {
+    const q = of(v)[a.id] || 0, many = a.max > 1, n = q || (/^person/.test(a.unit) ? a.max : 1);
+    return `<div class="ad" data-row="${esc(a.id)}"><label><input type="checkbox" data-ad="${i}" data-id="${esc(a.id)}" ${q ? 'checked' : ''}><span class="n"><b>${esc(a.name)}</b>${a.note ? `<small>${esc(a.note)}</small>` : ''}</span><span class="r">${inr(a.price)}<small>${UNIT[a.unit] || ''}</small></span></label>
+      ${many ? `<div class="q" ${q ? '' : 'hidden'}><button type="button" data-step="-1" data-ad="${i}" data-id="${esc(a.id)}" aria-label="Fewer: ${esc(a.name)}" ${n <= 1 ? 'disabled' : ''}>−</button><b aria-live="polite">${n}</b><button type="button" data-step="1" data-ad="${i}" data-id="${esc(a.id)}" aria-label="More: ${esc(a.name)}" ${n >= a.max ? 'disabled' : ''}>+</button>${/^person/.test(a.unit) ? (n === 1 ? 'person' : 'people') : ''}<span>${inr(adTotal(a, n))}</span></div>` : ''}</div>`;
+  };
+  function setAd(i, id, qty, focus) {
+    const v = D.villas[i], a = v.addons.find(x => x.id === id); if (!a) return;
+    if (qty) of(v)[id] = Math.min(a.max, Math.max(1, qty)); else delete of(v)[id];
+    const row = $('v' + i).querySelector(`[data-row="${id}"]`); row.outerHTML = adRow(v, i, a);
+    // The row was redrawn: keep keyboard users where they were.
+    const now = $('v' + i).querySelector(`[data-row="${id}"]`), f = now.querySelector(focus); (f && !f.disabled ? f : now.querySelector('input')).focus({ preventScroll: true });
+    $('pr' + i).innerHTML = priceHtml(v);
+    $('v' + i).querySelector('[data-pay]').textContent = `Pay ${inr(sums(v).advance)} and book`;
+    $('ask' + i).href = askHref(v);
+    const p = document.querySelector(`.pick a[href="#v${i}"] span`); if (p) p.textContent = inr(sums(v).total);
+  }
+  document.addEventListener('change', e => { const c = e.target; if (c.dataset && c.dataset.ad && c.type === 'checkbox') { const a = D.villas[c.dataset.ad].addons.find(x => x.id === c.dataset.id); setAd(c.dataset.ad, c.dataset.id, c.checked ? (/^person/.test(a.unit) ? a.max : 1) : 0, 'input'); } });
+
   function villa(v, i) {
     const facts = [v.beds && pl(v.beds, 'bedroom'), v.bathrooms && pl(v.bathrooms, 'bathroom'), v.sleeps > 1 && 'sleeps ' + v.sleeps, v.location].filter(Boolean).join(' · ');
     const trip = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })}, ${pl(D.guests, 'guest')}`;
@@ -137,12 +184,10 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
         ${n > 1 ? `<button class="nav p" data-nav="${i}" data-d="-1" aria-label="Previous photo">‹</button><button class="nav n" data-nav="${i}" data-d="1" aria-label="Next photo">›</button>` : ''}
         <button class="all" data-all="${i}" data-k="0">See all ${pl(n, 'photo')}</button></div>` : ''}
       <div class="in"><h2>${esc(v.name)}</h2><p class="facts">${esc(facts)}</p>
-      ${D.booked ? '' : v.available ? `<div class="price"><div class="t">${inr(v.total)}${v.discount ? `<s>${inr(v.total + v.discount)}</s>` : ''}</div>
-        ${v.discount ? `<div class="off">You save ${inr(v.discount)}</div>` : ''}
-        <div>Total for ${pl(D.nights, 'night')}, GST included · ${inr(v.per_person)} per person</div>
-        <div>Pay ${inr(v.advance)} now to book, ${inr(v.total - v.advance)} later</div></div>
-        <button class="want pay" data-pay="${i}">Pay ${inr(v.advance)} and book</button>
-        <a class="want alt" href="${esc(chat(D.reply_to, `Hi, I want to book *${v.name}*\n${trip}\nTotal: ${inr(v.total)}`))}">Ask about this villa on WhatsApp</a>`
+      ${D.booked ? '' : v.available ? `<div class="price" id="pr${i}">${priceHtml(v)}</div>
+        ${v.addons && v.addons.length ? `<section class="ads"><h3>Add to your stay</h3><p>Optional. Prices include GST.</p>${v.addons.map(a => adRow(v, i, a)).join('')}</section>` : ''}
+        <button class="want pay" data-pay="${i}">Pay ${inr(sums(v).advance)} and book</button>
+        <a class="want alt" id="ask${i}" href="${esc(askHref(v))}">Ask about this villa on WhatsApp</a>`
       : `<div class="gone">No longer available for your dates</div>
         <a class="want alt" href="${esc(chat(D.reply_to, `Hi, *${v.name}* is no longer available for ${trip}. Can you suggest another villa?`))}">Ask for another villa</a>`}
       ${v.amenities.length ? `<h3>Amenities</h3><ul class="am">${list(v.amenities)}</ul>` : ''}
@@ -161,6 +206,8 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
       <dt>Booking no.</dt><dd>SD-${esc(String(b.no || 0).padStart(4, '0'))}</dd>
       <dt>Check-in</dt><dd>${day(D.checkin, { year: 'numeric' })}${v && v.checkin_time ? ', ' + esc(v.checkin_time) : ''}</dd>
       <dt>Check-out</dt><dd>${day(D.checkout, { year: 'numeric' })}${v && v.checkout_time ? ', ' + esc(v.checkout_time) : ''}</dd>
+      ${(b.addons || []).map(a => `<dt>${esc(a.name)}</dt><dd>${inr(a.total)}</dd>`).join('')}
+      ${b.total ? `<dt>Total</dt><dd>${inr(b.total)}</dd>` : ''}
       <dt>Paid</dt><dd>${inr(b.paid)}</dd><dt>Left to pay</dt><dd>${b.balance ? inr(b.balance) : 'Nothing'}</dd></dl></section>
       <p style="margin-bottom:22px"><a class="want" style="margin:0 auto" href="${esc(chat(D.reply_to, `Hi, I have a question about my booking SD-${String(b.no || 0).padStart(4, '0')}.`))}">Message us</a></p>
       ${D.villas.map(villa).join('')}`;
@@ -172,13 +219,14 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
     $('sub').textContent = `${pl(D.nights, 'night')} · ${pl(D.guests, 'guest')} · ${pl(D.villas.length, 'villa')} for you`;
     const until = new Date(D.valid_until).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
     $('main').innerHTML = `${D.refunded ? '<p class="warn">Your payment came in just after that villa was booked by someone else. The full amount is being refunded, usually within 5 to 7 working days.</p>' : ''}<p class="note">Prices are valid until ${esc(until)}, as long as the villa is still free. Pay the advance to book your dates.</p>
-      ${D.villas.length > 1 ? `<nav class="pick" aria-label="Villas in this quote">${D.villas.map((v, i) => `<a href="#v${i}"><b>${esc(v.name)}</b><span>${v.available ? inr(v.total) : 'Not available'}</span></a>`).join('')}</nav>` : ''}
+      ${D.villas.length > 1 ? `<nav class="pick" aria-label="Villas in this quote">${D.villas.map((v, i) => `<a href="#v${i}"><b>${esc(v.name)}</b><span>${v.available ? inr(sums(v).total) : 'Not available'}</span></a>`).join('')}</nav>` : ''}
       ${D.villas.map(villa).join('')}`;
   }
 
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pay) return openPay(D.villas[b.dataset.pay]);
+    if (b.dataset.step) return setAd(b.dataset.ad, b.dataset.id, (of(D.villas[b.dataset.ad])[b.dataset.id] || 1) + Number(b.dataset.step), `[data-step="${b.dataset.step}"]`);
     if (b.dataset.nav) { const s = $('s' + b.dataset.nav); s.scrollBy({ left: b.dataset.d * s.clientWidth, behavior: 'smooth' }); }
     if (b.dataset.all) {
       const v = D.villas[b.dataset.all];
@@ -190,10 +238,10 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
     if ('more' in b.dataset) { const open = !b.previousElementSibling.classList.toggle('cut'); b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open); }
   });
   let PV = null;
-  const payBusy = (on, text) => { $('pay-go').disabled = on; $('pay-x').disabled = on; $('pay-go').textContent = text || `Pay ${inr(PV.advance)}`; };
+  const payBusy = (on, text) => { $('pay-go').disabled = on; $('pay-x').disabled = on; $('pay-go').textContent = text || `Pay ${inr(sums(PV).advance)}`; };
   function openPay(v) {
     PV = v; $('pay-h').textContent = v.name;
-    $('pay-s').textContent = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })} · ${pl(D.guests, 'guest')} · Total ${inr(v.total)}. Pay ${inr(v.advance)} now, ${inr(v.total - v.advance)} later.`;
+    $('pay-s').textContent = `${day(D.checkin)} to ${day(D.checkout, { year: 'numeric' })} · ${pl(D.guests, 'guest')} · ${chosen(v).length ? `With ${chosen(v).map(adName).join(', ')} · ` : ''}Total ${inr(sums(v).total)}. Pay ${inr(sums(v).advance)} now, ${inr(sums(v).total - sums(v).advance)} later.`;
     $('pay-e').textContent = ''; payBusy(false); $('pay').showModal();
   }
   $('pay-x').onclick = () => $('pay').close();
@@ -214,7 +262,7 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
     if (name.length < 2) { $('pay-e').textContent = 'Enter the name for the booking.'; return; }
     payBusy(true, 'Opening payment…');
     try {
-      const [o] = await Promise.all([post('/pay', { property_id: PV.id, name }), script()]);
+      const [o] = await Promise.all([post('/pay', { property_id: PV.id, name, total: sums(PV).total, addons: chosen(PV).map(x => ({ id: x.a.id, qty: x.qty })) }), script()]);
       const rz = new window.Razorpay({
         key: o.key_id, amount: o.amount, currency: o.currency, order_id: o.order_id, name: 'StayDekho', description: o.name, prefill: { name }, theme: { color: '#8B1717' },
         handler: done, modal: { ondismiss: () => { $('pay').showModal(); payBusy(false); $('pay-e').textContent = 'Payment not completed. If money was taken, wait a minute and open this page again.'; } },
@@ -222,7 +270,7 @@ dialog .pics{max-width:900px;margin:0 auto;display:grid;gap:8px;padding-bottom:2
       // Our dialog sits in the browser's top layer and would cover Razorpay.
       $('pay').close(); rz.open();
     } catch (err) {
-      if (['gone', 'paid'].includes(err.code)) { $('pay').close(); await reload().catch(() => {}); if (err.code === 'gone') alert(err.message); return; }
+      if (['gone', 'paid', 'changed'].includes(err.code)) { $('pay').close(); await reload().catch(() => {}); if (err.code !== 'paid') alert(err.message); return; }
       payBusy(false); $('pay-e').textContent = err.message;
     }
   });

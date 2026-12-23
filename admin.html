@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/wa-inbox.css?v=20261223e"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/morning.css?v=20261223"/>
+  <link rel="stylesheet" href="css/quote-addons.css?v=20261223"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"/></noscript>
@@ -277,6 +278,7 @@
     <div class="sidebar-link" onclick="showPage('wa-guests');closeSidebar()"><span class="icon">🔔</span> Guest Messages <span id="wa-unread-badge-g" style="display:none;background:#dc2626;color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;margin-left:6px"></span></div>
     <div class="sidebar-link" onclick="showPage('wa-templates');closeSidebar()"><span class="icon">📝</span> WA Templates</div>
     <div class="sidebar-link" onclick="showPage('wa-broadcasts');closeSidebar()"><span class="icon">📣</span> Broadcasts</div>
+    <div class="sidebar-link" onclick="showPage('quote-addons');closeSidebar()"><span class="icon">🎁</span> Add-ons for Quotes</div>
     <div class="sidebar-link" onclick="showPage('wa-automations');closeSidebar()"><span class="icon">⚙️</span> Automations</div>
     <div class="sidebar-link" onclick="showPage('wa-ai');closeSidebar()"><span class="icon"><svg class="ai-burst" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.3 9.8L13.2 1.9M13.4 10.3L17.4 5.5M14.1 11.3L21.7 8.9M14.1 12.6L20.1 14.2M13.5 13.6L18.8 19.6M12.4 14.2L13.4 20.3M11.1 14.0L8.0 21.4M10.2 13.2L5.0 16.7M9.8 12.0L1.8 12.2M10.1 10.8L4.8 7.6M11.0 10.0L7.6 2.8" stroke="#D97757" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg></span> AI Assistant</div>
     <div class="nav-sec-lbl">People</div>
@@ -741,6 +743,13 @@
       <button class="btn btn-primary btn-sm" onclick="bcNew()">+ New broadcast</button>
     </div>
     <div id="bc-list" class="bc-list"></div>
+  </div>
+
+  <div class="page-view" id="page-quote-addons">
+    <div class="topbar">
+      <div><div class="page-title">🎁 Add-ons for Quotes</div><div class="page-subtitle">Extras a guest can add on the quote page before paying the advance</div></div>
+    </div>
+    <div id="qa-body"></div>
   </div>
 
   <div class="page-view" id="page-wa-automations">
@@ -1972,7 +1981,8 @@
 <script src="js/wa-ai.js?v=20261210" defer></script>
 <script src="js/wa-pay.js?v=20261211" defer></script>
 <script src="js/wa-quote.js?v=20261223d" defer></script>
-<script src="js/morning.js?v=20261223" defer></script>
+<script src="js/morning.js?v=20261223a" defer></script>
+<script src="js/quote-addons.js?v=20261223"></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -1991,6 +2001,7 @@ function teamHas(perm) { return currentUser().permissions?.includes(perm); }
 // Maps each sidebar page to the permission a 'team' account needs to see it.
 // null = never shown to team regardless of permissions (financial or sensitive-admin pages).
 const SIDEBAR_PERM_PAGES = {
+  'quote-addons': null,
   morning: null,     // whole business at a glance — admin only
   dashboard: null,   // financial stat cards — team never sees the overview page
   accounts:  null,
@@ -2054,6 +2065,7 @@ function showPage(name) {
   if(name === 'ical') loadIcalPage();
   if(name === 'guides') loadGuides();
   if(name === 'addons') loadAddons();
+  if(name === 'quote-addons') qaLoad();
   if(name === 'blog') loadBlogPosts();
   if(name === 'operations') { loadOpsProps().then(loadOperationsHub); }
   if(name === 'staff') loadStaffPage();
@@ -2196,7 +2208,7 @@ async function initAdmin() {
       propId: (b.property_id?._id || b.property_id || '').toString(),
       razorpay_payment_id: b.razorpay_payment_id || null,
       booked_by_name: b.booked_by_name || null,
-      guest_id_count: b.guest_id_count || 0,
+      guest_id_count: b.guest_id_count || 0, addons_text: b.addons_text || '',
     }));
 
     users = (usersRes.users || []).map(u => ({
@@ -3525,7 +3537,7 @@ async function refreshMainBookings() {
       guest_phone: b.guest_phone || '', nights: b.nights || 1,
       status: b.status || 'pending', propId: (b.property_id?._id || b.property_id || '').toString(),
       booked_by_name: b.booked_by_name || null,
-      guest_id_count: b.guest_id_count || 0,
+      guest_id_count: b.guest_id_count || 0, addons_text: b.addons_text || '',
     }));
     applyBookingFilters();
     renderRecentBookings(bookings.slice(0, 5));
@@ -3833,7 +3845,7 @@ async function loadToday() {
     const { date, checkins, checkouts } = await api.adminToday();
     document.getElementById('today-date').textContent = date;
     document.getElementById('today-checkins-count').textContent = checkins.length; document.getElementById('today-checkouts-count').textContent = checkouts.length;
-    const row = (b) => `<tr><td><strong>${esc(b.guest_name || '—')}</strong></td><td>${esc(b.guest_phone || '—')}</td><td>${esc(b.property_name)} <span style="color:var(--gray-400)">· ${esc(b.property_location || '')}</span></td><td>${b.guests}</td><td><span class="badge b-${b.status}">${b.status}</span></td><td>${b.guest_id_count ? `<button class="btn btn-sm" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:4px 8px" onclick="openGuestIds('${b.id}', ${esc(JSON.stringify(b.guest_name || ''))})">🪪 IDs (${b.guest_id_count})</button>` : '<span style="font-size:11px;color:var(--gray-400)">🪪 No ID</span>'}</td></tr>`;
+    const row = (b) => `<tr><td><strong>${esc(b.guest_name || '—')}</strong>${b.addons_text ? `<div style="font-size:11.5px;color:var(--gray-500)">🎁 ${esc(b.addons_text)}</div>` : ''}</td><td>${esc(b.guest_phone || '—')}</td><td>${esc(b.property_name)} <span style="color:var(--gray-400)">· ${esc(b.property_location || '')}</span></td><td>${b.guests}</td><td><span class="badge b-${b.status}">${b.status}</span></td><td>${b.guest_id_count ? `<button class="btn btn-sm" style="background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;padding:4px 8px" onclick="openGuestIds('${b.id}', ${esc(JSON.stringify(b.guest_name || ''))})">🪪 IDs (${b.guest_id_count})</button>` : '<span style="font-size:11px;color:var(--gray-400)">🪪 No ID</span>'}</td></tr>`;
     document.getElementById('today-checkins-tbody').innerHTML  = checkins.length ? checkins.map(row).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--gray-400)">No check-ins today</td></tr>`;
     document.getElementById('today-checkouts-tbody').innerHTML = checkouts.length ? checkouts.map(row).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--gray-400)">No check-outs today</td></tr>`;
     document.getElementById('m-today-in').textContent = checkins.length; document.getElementById('m-today-out').textContent = checkouts.length;
@@ -4272,7 +4284,7 @@ function renderBookings(list) { const rows = list.filter(b=>!b.isExternal); cons
     ? `<div style="font-size:10px;color:#16a34a;font-weight:600;margin-top:3px">✓ Online Paid</div>`
     : (st === 'pending' ? `<div style="font-size:10px;color:#854d0e;font-weight:600;margin-top:3px">⚠ Unpaid</div>` : '');
   cards.push(mBookingCard(b, st, platLbl, actions.join(''), totalAmt, remainingAmt));
-  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${esc(b.guest)}</b></td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join('');
+  return `<tr><td style="color:var(--gray-400);font-size:12px;font-weight:600;white-space:nowrap" title="${b.id}">#${bookingSeqNo(b.id)}</td><td><b>${esc(b.guest)}</b>${b.addons_text ? `<div style="font-size:11px;color:var(--gray-500)">🎁 ${esc(b.addons_text)}</div>` : ''}</td><td>${b.property}</td><td><span class="badge" style="font-size:10.5px">${platLbl}</span></td><td>${fmtDate(b.checkin)}</td><td>${fmtDate(b.checkout)}</td><td>${b.guests}</td><td>${amtDisplay}${payBadge}</td><td><span class="badge b-${st}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${actions.join('')}</div></td></tr>`; }).join('');
   const cardBox = document.getElementById('bookings-cards');
   if (cardBox) cardBox.innerHTML = cards.join('') || '<div class="m-empty">No bookings match</div>';
 }
@@ -4304,6 +4316,7 @@ function mBookingCard(b, st, platLbl, actionsHtml, totalAmt, remainingAmt) {
     <div class="m-card-top"><div class="m-card-name">${esc(b.guest)}</div><span class="m-st ${stCls}">${stLbl}</span></div>
     <div class="m-card-sub">#${bookingSeqNo(b.id)} · ${esc(platLbl)}</div>
     <div class="m-card-prop">🏡 ${esc(b.property)}</div>
+    ${b.addons_text ? `<div class="m-card-prop">🎁 ${esc(b.addons_text)}</div>` : ''}
     <div class="m-card-dates">${mDayTag(b.checkin)}<b>${mShortDate(b.checkin)}</b> → <b>${mShortDate(b.checkout)}</b><span>· ${b.nights || 1}N · 👥 ${b.guests}</span></div>
     ${money}
     <div class="m-card-acts">${mContactBtns(b.guest_phone, b.guest)}</div>
@@ -4315,6 +4328,7 @@ function mTodayCard(b, kind) {
   return `<div class="m-card st-${stCls}">
     <div class="m-card-top"><div class="m-card-name">${esc(b.guest_name || '—')}</div><span class="m-st ${stCls}">${stLbl}</span></div>
     <div class="m-card-prop">🏡 ${esc(b.property_name || '—')}${b.property_location ? ` <span class="m-muted">· ${esc(b.property_location)}</span>` : ''}</div>
+    ${b.addons_text ? `<div class="m-card-prop">🎁 ${esc(b.addons_text)}</div>` : ''}
     <div class="m-card-dates">${kind === 'in' ? '⬇️ Arriving' : '⬆️ Leaving'} today<span>· 👥 ${b.guests}</span></div>
     <div class="m-card-acts">${mContactBtns(b.guest_phone, b.guest_name)}${b.guest_id_count ? `<button class="m-act m-id" onclick="openGuestIds('${b.id}', ${esc(JSON.stringify(b.guest_name || ''))})">🪪 IDs (${b.guest_id_count})</button>` : '<span class="m-muted" style="align-self:center;font-size:12px">🪪 No ID yet</span>'}</div>
   </div>`;
@@ -5086,17 +5100,17 @@ function calcShares(b) {
   // GST extraction (inclusive pricing)
   let gstAmt = 0;
   if (isDirect && total > 0 && nights > 0) {
-    const perNight = total / nights;
+    const perNight = Math.max(0, total - Number(b.addons_total || 0)) / nights;
     const gstRate  = perNight > 7500 ? 18 : 5;
     gstAmt = Math.round(total * gstRate / (100 + gstRate));
   }
 
   // Split base: for direct = total; for OTA = net_payout if set, else total
-  const splitBase  = isDirect ? total : Number(b.net_payout != null ? b.net_payout : total);
+  const splitBase  = isDirect ? Math.max(0, total - Number(b.addons_total || 0)) : Number(b.net_payout != null ? b.net_payout : total);
   const remitted   = isDirect ? 0 : Number(b.remitted_tax || 0);
   const netRevenue = Math.max(0, splitBase - remitted);
   const ownerShare = Math.round(netRevenue * 0.70);
-  const sdShare    = netRevenue - ownerShare;
+  const sdShare    = netRevenue - ownerShare + (isDirect ? total - splitBase : 0);   // add-ons stay with us
 
   return { total, gstAmt, ownerShare, sdShare, splitBase, netRevenue };
 }

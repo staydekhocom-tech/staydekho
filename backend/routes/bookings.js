@@ -6,6 +6,8 @@ const { protect, adminOnly, teamOrAdmin, verifyJwt, userFromToken } = require('.
 const mongoose = require('mongoose');
 const { escDeep, setDocHeaders, isIsoDate, serverError } = require('../utils/security');
 const { withGuestIdCount } = require('../db/guestIds');
+const { stayOf } = require('../services/addons');
+const { addonLines } = require('../services/invoiceDoc');
 const { sendEmail, bookingCancelledHtml } = require('../services/email');
 const { blockCalendarForBooking, unblockCalendarIfFree, createCleaningTaskForCheckout, notifyGuestBookingCancelled } = require('../services/bookingAutomation');
 const { notifyTeamBookingCancelled, notifyGuestPaymentReceived } = require('../services/whatsapp');
@@ -314,13 +316,16 @@ router.get('/:id/invoice', async (req, res) => {
     const totalAmt   = row.total_amount || row.amount || 0;
     // Slab: try 5% first; if back-calculated per-night base > ₹7500 → 18%
     let gstRate = 0.05;
-    if ((totalAmt / nights_) / 1.05 > 7500) gstRate = 0.18;
+    const stayAmt    = stayOf(row);   // add-ons don't push the room into the 18% slab
+    if ((stayAmt / nights_) / 1.05 > 7500) gstRate = 0.18;
     const gstPct    = Math.round(gstRate * 100);
     const preGstAmt = Math.round(totalAmt / (1 + gstRate));
     // CGST aur SGST dono 2.5% (same rate) hain — isliye pehle half nikalo, phir usी se total GST banao
     // taaki CGST = SGST hamesha ho aur "Total GST" line se bhi exact match kare
     const halfGst   = Math.round(((totalAmt - preGstAmt) / 2) * 100) / 100;
     const gstAmt    = halfGst * 2;
+    const extras    = addonLines(row, gstRate, !(row.balance_paid || row.status === 'checked_out'));
+    const extrasAmt = extras.reduce((s, x) => s + x.shown, 0);
 
     // ── Payment info ──────────────────────────────────────
     const payment = await Payment.findOne({
@@ -507,10 +512,11 @@ router.get('/:id/invoice', async (req, res) => {
           <strong>${row.prop_name || 'Accommodation'}</strong>
           <div class="desc-sub">${row.prop_location || ''} · ${row.prop_beds || '—'} Beds · Up to ${row.prop_guests || '—'} Guests</div>
         </td>
-        <td>${INR(Math.round(totalAmt / nights_))}/night</td>
+        <td>${INR(Math.round(stayAmt / nights_))}/night</td>
         <td>${row.nights}</td>
-        <td>${INR(isProforma ? totalAmt : (totalAmt - gstAmt))}</td>
+        <td>${INR((isProforma ? totalAmt : (totalAmt - gstAmt)) - extrasAmt)}</td>
       </tr>
+      ${extras.map(x => `<tr><td>${x.label}</td><td>${INR(x.price)}${x.per}</td><td></td><td>${INR(x.shown)}</td></tr>`).join('')}
     </tbody>
   </table>
 
@@ -523,7 +529,7 @@ router.get('/:id/invoice', async (req, res) => {
     </div>
     ` : `
     <div class="tot-row subtotal">
-      <span class="lbl">Accommodation (${row.nights} night${row.nights > 1 ? 's' : ''})</span>
+      <span class="lbl">Accommodation (${row.nights} night${row.nights > 1 ? 's' : ''})${extras.length ? ' + add-ons' : ''}</span>
       <span>${INR(totalAmt - gstAmt)}</span>
     </div>
     <div class="tot-row gst-row">
@@ -625,8 +631,8 @@ router.get('/:id/owner-bill', protect, adminOnly, async (req, res) => {
     let base, baseLabel, gstCollected = 0, gstRate = 0;
     if (isDirect) {
       // Price is GST-inclusive — split full amount 70/30 directly (no separate GST deduction)
-      base      = totalAmt;
-      baseLabel = 'Guest Paid (Total)';
+      base      = stayOf(booking);
+      baseLabel = booking.addons_total ? 'Guest Paid for the Stay' : 'Guest Paid (Total)';
     } else {
       base = booking.net_payout != null ? booking.net_payout : totalAmt;
       baseLabel = `${PLATFORM_LABELS[platform]} Net Payout (after platform deductions)`;
@@ -711,7 +717,8 @@ router.get('/:id/owner-bill', protect, adminOnly, async (req, res) => {
     ${isDirect
       ? `<div class="info-row"><span class="lbl">Guest Paid (Total)</span><span class="val">${INR(totalAmt)}</span></div>
          <div class="info-row"><span class="lbl">Advance (Online)</span><span class="val">${INR(booking.amount || 0)}</span></div>
-         <div class="info-row"><span class="lbl">Balance (At Check-in)</span><span class="val">${INR(booking.balance_amount || 0)} ${booking.balance_paid ? '✓ Received' : '(Pending)'}</span></div>`
+         <div class="info-row"><span class="lbl">Balance (At Check-in)</span><span class="val">${INR(booking.balance_amount || 0)} ${booking.balance_paid ? '✓ Received' : '(Pending)'}</span></div>
+         ${booking.addons_total ? `<div class="info-row"><span class="lbl">Of this, add-ons by StayDekho</span><span class="val">${INR(booking.addons_total)} (not split)</span></div>` : ''}`
       : `<div class="info-row"><span class="lbl">Platform Net Payout</span><span class="val">${INR(base)}</span></div>`}
   </div>
 

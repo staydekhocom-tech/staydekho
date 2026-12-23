@@ -57,10 +57,10 @@ function teamOrAdmin(perm) {
 
 // Strips money fields from a lean booking doc/array for non-admin viewers —
 // call explicitly inside a teamOrAdmin('bookings') route before res.json().
-const BOOKING_MONEY_FIELDS = ['amount', 'total_amount', 'balance_amount', 'net_payout', 'remitted_tax', 'advance_amount'];
+const BOOKING_MONEY_FIELDS = ['amount', 'total_amount', 'balance_amount', 'net_payout', 'remitted_tax', 'advance_amount', 'addons_total'];
 function stripBookingMoney(data, role) {
   if (role === 'admin') return data;
-  const strip = (b) => { const c = { ...b }; BOOKING_MONEY_FIELDS.forEach(f => delete c[f]); return c; };
+  const strip = (b) => { const c = { ...b }; BOOKING_MONEY_FIELDS.forEach(f => delete c[f]); if (c.addons) c.addons = c.addons.map(({ name, unit, qty }) => ({ name, unit, qty })); return c; };
   return Array.isArray(data) ? data.map(strip) : strip(data);
 }
 

@@ -79,6 +79,8 @@ const bookingSchema = new Schema({
   amount:              { type: Number, required: true },  // advance paid (30%)
   total_amount:        { type: Number, default: null },   // full booking price
   balance_amount:      { type: Number, default: null },   // remaining 70%
+  addons:              { type: [{ _id: false, id: String, name: String, unit: String, price: Number, qty: Number, total: Number }], default: undefined },  // extras from the quote page (services/addons)
+  addons_total:        { type: Number, default: 0 },      // part of total_amount that is extras, not stay
   balance_paid:        { type: Boolean, default: false }, // collected at check-in
   balance_paid_at:     { type: Date, default: null },     // when full payment completed
   booking_no:          { type: Number, default: null },   // short sequential number (SD-0001)

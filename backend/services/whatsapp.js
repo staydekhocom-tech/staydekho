@@ -29,7 +29,7 @@ async function notifyTeamNewBooking(booking, property) {
 
   // Owner — template (payout breakdown)
   if (property?.owner_phone) {
-    const total      = Number(booking.total_amount || booking.amount || 0);
+    const total      = require('./addons').stayOf(booking);
     const remitted   = Number(booking.remitted_tax || 0);
     const net        = total - remitted;
     const ownerShare = Math.round(net * 0.7);

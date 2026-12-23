@@ -113,6 +113,8 @@ async function finalizePendingOrder(po, payment, guest = {}) {
     amount:         po.amount,
     total_amount:   po.total_amount,
     balance_amount: po.balance_amount,
+    addons:         po.addons,
+    addons_total:   po.addons_total || 0,
     payment_type:   'partial',
     balance_paid:   false,
     status:         'confirmed',

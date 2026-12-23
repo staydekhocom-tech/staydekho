@@ -305,9 +305,10 @@ router.get('/dashboard', adminOnly, async (req, res) => {
 
       const netPayout = b.net_payout != null ? b.net_payout : (b.total_amount || b.amount || 0);
       const remitted  = b.remitted_tax || 0;
-      const splittable = Math.max(0, netPayout - remitted);
+      const extras     = Number(b.addons_total) || 0;   // add-ons stay with StayDekho
+      const splittable = Math.max(0, netPayout - remitted - extras);
       const ownerShare = Math.round(splittable * 0.70);
-      const sdShare     = (splittable - ownerShare) + remitted;
+      const sdShare     = (splittable - ownerShare) + remitted + extras;
 
       byPlatform[p].bookings += 1;
       byPlatform[p].revenue  += (b.total_amount || b.amount || 0);

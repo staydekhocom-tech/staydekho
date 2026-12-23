@@ -3,13 +3,20 @@
 // routes/invoice.js — change it in one place only.
 const path = require('path');
 const { Booking, Property, Payment } = require('../db/models');
+const { stayOf, label } = require('./addons');
+
+// Add-on rows. A proforma shows prices with GST, a tax invoice without. Add-ons
+// are taxed at the stay's rate, since they are sold together with it.
+const PER = { night: '/night', person: '/person', person_night: '/person/night' };
+const addonLines = (b, gstRate, withGst) => (b.addons || []).map(a => ({ label: label(a), price: a.price, per: PER[a.unit] || '', shown: withGst ? a.total : Math.round(a.total / (1 + gstRate)) }));
 
 async function invoiceData(booking) {
   const nights_  = booking.nights || 1;
   const totalAmt = Number(booking.total_amount || booking.amount || 0);
   // Slab: try 5% first; if back-calculated per-night base > ₹7500 → 18%
   let gstRate = 0.05;
-  if ((totalAmt / nights_) / 1.05 > 7500) gstRate = 0.18;
+  const stayAmt = stayOf(booking);   // add-ons don't push the room into the 18% slab
+  if ((stayAmt / nights_) / 1.05 > 7500) gstRate = 0.18;
   const gstPct    = Math.round(gstRate * 100);
   const preGstAmt = Math.round(totalAmt / (1 + gstRate));
   const halfGst   = Math.round(((totalAmt - preGstAmt) / 2) * 100) / 100;
@@ -27,6 +34,8 @@ async function invoiceData(booking) {
   const balDue     = fullyPaid ? 0 : balanceAmt;
 
   const isProforma = !fullyPaid;
+  const extras     = addonLines(booking, gstRate, isProforma);
+  const extrasAmt  = extras.reduce((s, x) => s + x.shown, 0);
   const docType    = isProforma ? 'PROFORMA INVOICE' : 'TAX INVOICE';
   const docColor   = isProforma ? '#d97706' : '#8B1717';
 
@@ -49,7 +58,7 @@ async function invoiceData(booking) {
   const email = process.env.BUSINESS_EMAIL || 'info@staydekho.com';
   const gstin = process.env.BUSINESS_GSTIN || 'GSTIN: 08XXXXX0000X1ZX';
 
-  return { nights_, totalAmt, gstRate, gstPct, preGstAmt, halfGst, gstAmt, advanceAmt, balanceAmt, fullyPaid, amtPaid, balDue,
+  return { nights_, stayAmt, extras, extrasAmt, totalAmt, gstRate, gstPct, preGstAmt, halfGst, gstAmt, advanceAmt, balanceAmt, fullyPaid, amtPaid, balDue,
     isProforma, docType, docColor, bookingNo, code, invoiceNo, invoiceDate, statusColor, statusLabel, phone, email, gstin };
 }
 
@@ -137,16 +146,27 @@ function invoicePdfBuffer(booking, prop, d) {
   y += 30;
   t(prop.name || 'Accommodation', cols[0] + 10, y, { size: 10, bold: true });
   t(`${prop.location || ''} · ${prop.beds || '—'} Beds · Up to ${prop.guests || '—'} Guests`, cols[0] + 10, y + 15, { size: 8, color: '#888' });
-  t(`${rs(Math.round(d.totalAmt / n))}/night`, cols[1] + 10, y, { size: 9.5 });
+  t(`${rs(Math.round(d.stayAmt / n))}/night`, cols[1] + 10, y, { size: 9.5 });
   t(String(n), cols[2] + 10, y, { size: 9.5 });
-  t(rs(d.isProforma ? d.totalAmt : (d.totalAmt - d.gstAmt)), L, y, { size: 9.5, bold: true, align: 'right', width: CW - 10 });
-  y += 32; doc.save().moveTo(L, y).lineTo(R, y).lineWidth(0.5).stroke('#eee').restore(); y += 10;
+  t(rs((d.isProforma ? d.totalAmt : (d.totalAmt - d.gstAmt)) - d.extrasAmt), L, y, { size: 9.5, bold: true, align: 'right', width: CW - 10 });
+  y += 32;
+  for (const x of d.extras) {
+    // The terms need the rest of the page.
+    if (d.extras.length > 6 && d.extras.indexOf(x) === 5) {
+      const rest = d.extras.slice(5);
+      t(`${rest.length} more add-ons`, cols[0] + 10, y, { size: 9.5 });
+      t(rs(rest.reduce((s, r) => s + r.shown, 0)), L, y, { size: 9.5, bold: true, align: 'right', width: CW - 10 }); y += 16; break;
+    }
+    t(x.label, cols[0] + 10, y, { size: 9.5 }); t(`${rs(x.price)}${x.per}`, cols[1] + 10, y, { size: 9 });
+    t(rs(x.shown), L, y, { size: 9.5, bold: true, align: 'right', width: CW - 10 }); y += 16;
+  }
+  doc.save().moveTo(L, y).lineTo(R, y).lineWidth(0.5).stroke('#eee').restore(); y += 10;
 
   // Totals
   const tx = R - 230, tw = 230;
   const trow = (k, v, o = {}) => { t(k, tx, y, { size: o.size || 9.5, color: o.color || '#555', bold: o.bold }); t(v, tx, y, { size: o.size || 9.5, bold: true, align: 'right', width: tw, color: o.color || '#1a1a1a' }); y += 17; };
   if (!d.isProforma) {
-    trow(`Accommodation (${n} night${n > 1 ? 's' : ''})`, rs(d.totalAmt - d.gstAmt), { bold: true });
+    trow(`Accommodation (${n} night${n > 1 ? 's' : ''})${d.extras.length ? ' + add-ons' : ''}`, rs(d.totalAmt - d.gstAmt), { bold: true });
     trow(`CGST @ ${d.gstPct / 2}%`, rs(d.halfGst), { color: '#777', size: 8.5 });
     trow(`SGST @ ${d.gstPct / 2}%`, rs(d.halfGst), { color: '#777', size: 8.5 });
     trow(`Total GST (${d.gstPct}%)`, rs(d.gstAmt), { bold: true });
@@ -227,4 +247,4 @@ async function invoicePdf(bookingId) {
   return { buffer, filename: `StayDekho-${d.invoiceNo}.pdf`, data: d, booking };
 }
 
-module.exports = { invoiceData, invoicePdf, invoicePdfBuffer };
+module.exports = { addonLines, invoiceData, invoicePdf, invoicePdfBuffer };

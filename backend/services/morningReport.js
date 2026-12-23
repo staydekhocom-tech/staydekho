@@ -2,6 +2,7 @@
 // someone, and the empty nights of the next 10 days. One push a day opens it.
 const { Booking, Property, DatePrice, IcalSource, WhatsAppLead, WAQuote, WAQuoteLink, SiteSetting, User } = require('../db/models');
 const stay = require('./stayQuote');
+const { text: addonText } = require('./addons');
 
 const KEY = 'wa_morning', LAST = 'wa_morning_last';
 const DAYS = 10;
@@ -56,7 +57,7 @@ async function build(now = new Date()) {
   const today = istDate(now), yesterday = plus(today, -1), end = plus(today, DAYS);
   const y = { $gte: istStart(yesterday), $lt: istStart(today) };
   const stayRow = b => ({
-    id: String(b._id), guest: b.guest_name, phone: b.guest_phone || '', villa: short(b.property_id?.name) || '—', guests: b.guests, status: b.status, platform: b.platform || 'direct',
+    id: String(b._id), guest: b.guest_name, phone: b.guest_phone || '', villa: short(b.property_id?.name) || '—', guests: b.guests, status: b.status, platform: b.platform || 'direct', addons: addonText(b.addons),
     // OTA guests pay the platform, so there is nothing to collect from them.
     due: ['direct', 'walkin'].includes(b.platform || 'direct') && !b.balance_paid && b.balance_amount > 0 ? b.balance_amount : 0,
   });

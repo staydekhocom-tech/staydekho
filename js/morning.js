@@ -19,7 +19,7 @@ function mrRender() {
   const tile = (n, label, to, hot) => `<button class="mr-tile${hot && n ? ' hot' : ''}" onclick="document.getElementById('${to}').scrollIntoView({behavior:'smooth',block:'start'})"><b>${n}</b><span>${label}</span></button>`;
   const chat = (l, sub) => `<button class="mr-row" onclick="mrChat('${esc(l.id)}')"><span><b>${esc(l.name)}</b><small>${sub}${l.to ? ` · 👤 ${esc(l.to.split(' ')[0])}` : ''}</small></span><i>›</i></button>`;
   const list = (id, title, n, rows, empty, more) => `<section class="card mr-sec" id="${id}"><h3>${title}${n === null ? '' : ` <em>${n}</em>`}</h3>${rows.length ? rows.join('') : `<p class="mr-none">${empty}</p>`}${more || ''}</section>`;
-  const booking = b => `<div class="mr-row"><span><b>${esc(b.guest || '—')}</b><small>🏡 ${esc(b.villa)} · 👥 ${esc(String(b.guests || '?'))}</small></span>${b.due ? `<strong>${mrInr(b.due)} to collect</strong>` : ''}</div>`;
+  const booking = b => `<div class="mr-row"><span><b>${esc(b.guest || '—')}</b><small>🏡 ${esc(b.villa)} · 👥 ${esc(String(b.guests || '?'))}</small>${b.addons ? `<small>🎁 ${esc(b.addons)}</small>` : ''}</span>${b.due ? `<strong>${mrInr(b.due)} to collect</strong>` : ''}</div>`;
   const inbox = n => (n > 8 ? `<button class="btn btn-outline btn-sm" style="margin-top:10px" onclick="showPage('wa-inbox')">See all ${n}</button>` : '');
   document.getElementById('mr-body').innerHTML = `
     <div class="mr-tiles">${tile(r.checkins.length, 'Check-ins', 'mr-in')}${tile(r.checkouts.length, 'Check-outs', 'mr-out')}${tile(r.waiting.count, 'Chats waiting', 'mr-wait', 1)}${tile(r.followups.count, 'Follow-ups due', 'mr-fu', 1)}${tile(r.opened.count, 'Quotes opened', 'mr-open')}${tile(e.total, 'Empty nights', 'mr-empty')}</div>

@@ -8,6 +8,7 @@
 const router   = require('express').Router();
 const { Booking, Property, Payment } = require('../db/models');
 const { escDeep, setDocHeaders, verifyDocKey } = require('../utils/security');
+const { stayOf } = require('../services/addons');
 const mongoose = require('mongoose');
 
 // Public links carry ?k=<HMAC of the booking id>. Without the right key the
@@ -167,10 +168,11 @@ router.get('/invoice/:id', async (req, res) => {
           <strong>${prop.name || 'Accommodation'}</strong>
           <div class="desc-sub">${prop.location || ''} · ${prop.beds || '—'} Beds · Up to ${prop.guests || '—'} Guests</div>
         </td>
-        <td>${inr(Math.round(totalAmt / nights_))}/night</td>
+        <td>${inr(Math.round(d.stayAmt / nights_))}/night</td>
         <td>${nights_}</td>
-        <td>${inr(isProforma ? totalAmt : (totalAmt - gstAmt))}</td>
+        <td>${inr((isProforma ? totalAmt : (totalAmt - gstAmt)) - d.extrasAmt)}</td>
       </tr>
+      ${d.extras.map(x => `<tr><td>${x.label}</td><td>${inr(x.price)}${x.per}</td><td></td><td>${inr(x.shown)}</td></tr>`).join('')}
     </tbody>
   </table>
 
@@ -182,7 +184,7 @@ router.get('/invoice/:id', async (req, res) => {
     </div>
     ` : `
     <div class="tot-row subtotal">
-      <span class="lbl">Accommodation (${nights_} night${nights_ > 1 ? 's' : ''})</span>
+      <span class="lbl">Accommodation (${nights_} night${nights_ > 1 ? 's' : ''})${d.extras.length ? ' + add-ons' : ''}</span>
       <span>${inr(totalAmt - gstAmt)}</span>
     </div>
     <div class="tot-row gst-row">
@@ -284,8 +286,8 @@ router.get('/payout/:id', async (req, res) => {
 
     let base, baseLabel;
     if (isDirect) {
-      base = totalAmt;
-      baseLabel = 'Guest Paid (Total)';
+      base = stayOf(booking);
+      baseLabel = booking.addons_total ? 'Guest Paid for the Stay' : 'Guest Paid (Total)';
     } else {
       base = booking.net_payout != null ? booking.net_payout : totalAmt;
       baseLabel = `${PLATFORM_LABELS[platform] || platform} Net Payout`;
@@ -368,7 +370,8 @@ router.get('/payout/:id', async (req, res) => {
     ${isDirect
       ? `<div class="info-row"><span class="lbl">Guest Paid (Total)</span><span class="val">${inr(totalAmt)}</span></div>
          <div class="info-row"><span class="lbl">Advance (Online)</span><span class="val">${inr(booking.amount || 0)}</span></div>
-         <div class="info-row"><span class="lbl">Balance (At Check-in)</span><span class="val">${inr(booking.balance_amount || 0)} ${booking.balance_paid ? '✓ Received' : '(Pending)'}</span></div>`
+         <div class="info-row"><span class="lbl">Balance (At Check-in)</span><span class="val">${inr(booking.balance_amount || 0)} ${booking.balance_paid ? '✓ Received' : '(Pending)'}</span></div>
+         ${booking.addons_total ? `<div class="info-row"><span class="lbl">Of this, add-ons by StayDekho</span><span class="val">${inr(booking.addons_total)}</span></div>` : ''}`
       : `<div class="info-row"><span class="lbl">Platform Net Payout</span><span class="val">${inr(displayBase)}</span></div>`}
   </div>
 

@@ -4,6 +4,7 @@
 const { Property, Booking, WhatsAppLead, WAQuoteLink, User } = require('../db/models');
 const { PendingOrder } = require('../db/securityModels');
 const stay = require('./stayQuote');
+const addons = require('./addons');
 
 // Lazy: routes/payments also calls back into this file.
 const pay = () => require('../routes/payments');
@@ -26,21 +27,27 @@ async function start(l, input) {
   if (!p || (await stay.busyMap([item.property_id], l.checkin, l.checkout)).size)
     throw bad('Sorry, this villa was just booked for your dates.', 409, { code: 'gone' });
 
-  const advance = Math.round(item.total * 0.30), paise = advance * 100;
+  const extras = addons.price(await addons.list(), item.property_id, l, input.addons), extra = addons.sum(extras);
+  const total = item.total + extra;
+  // The guest must pay exactly what the page showed, even if we just changed a rate.
+  if (input.total !== undefined && Number(input.total) !== total) throw bad('The price of an add-on has changed. Please check the new total.', 409, { code: 'changed' });
+  const advance = Math.round(total * 0.30), paise = advance * 100;
   const lead = await WhatsAppLead.findById(l.lead_id).select('phone').lean();
   // A foreign number cut to 10 digits could be a stranger's, so it goes in the notes instead.
   const digits = String(lead?.phone || ''), indian = /^91[6-9]\d{9}$/.test(digits);
-  const guest = { guest_name: name, guest_phone: indian ? digits.slice(2) : '', notes: `Paid on the WhatsApp quote page. Quote by ${l.by || 'team'}.${!indian && digits ? ` WhatsApp: +${digits}` : ''}` };
+  const guest = { guest_name: name, guest_phone: indian ? digits.slice(2) : '', notes: `${extras.length ? `Add-ons: ${addons.text(extras)}. ` : ''}Paid on the WhatsApp quote page. Quote by ${l.by || 'team'}.${!indian && digits ? ` WhatsApp: +${digits}` : ''}` };
 
+  const addons_key = extras.map(x => `${x.id}:${x.qty}:${x.total}`).join(',');
   // Pressing the button again must not pile up orders.
   let po = await PendingOrder.findOneAndUpdate(
-    { quote_link_id: l._id, property_id: item.property_id, status: 'created', amount_paise: paise, created_at: { $gt: new Date(Date.now() - REUSE_MS) } }, guest, { new: true }).lean();
+    { quote_link_id: l._id, property_id: item.property_id, status: 'created', amount_paise: paise, total_amount: total, addons_key: addons_key || { $in: ['', null] }, created_at: { $gt: new Date(Date.now() - REUSE_MS) } }, guest, { new: true }).lean();
   if (!po) {
     const order = await pay().getRazorpay().orders.create({ amount: paise, currency: 'INR', receipt: `qt_${Date.now()}`, notes: { source: 'wa_quote', property_id: String(item.property_id), checkin: l.checkin, checkout: l.checkout } });
     po = (await PendingOrder.create({
       order_id: order.id, quote_link_id: l._id, property_id: item.property_id, ...guest,
       checkin: l.checkin, checkout: l.checkout, guests: l.guests, nights: l.nights,
-      total_amount: item.total, amount: advance, balance_amount: item.total - advance, amount_paise: paise,
+      total_amount: total, amount: advance, balance_amount: total - advance, amount_paise: paise,
+      addons: extras.length ? extras : undefined, addons_total: extra, addons_key,
     })).toObject();
   }
   return { order_id: po.order_id, amount: paise, currency: 'INR', key_id: process.env.RAZORPAY_KEY_ID, name: item.name };
@@ -94,7 +101,7 @@ async function onBooked(po, booking) {
   if (lead) require('./waInbox').events.emit('lead', { lead: lead.toJSON() });
   require('./crm').invalidate();
   const villa = l?.items.find(i => String(i.property_id) === String(po.property_id))?.name || 'Villa';
-  await push(lead, `🎉 Advance paid ${inr(po.amount)} · ${po.guest_name}`, `${villa}, ${po.checkin} to ${po.checkout}. Booking confirmed.`, `quote-paid-${po._id}`, `🎉 Your quote was booked · ${po.guest_name}`);
+  await push(lead, `🎉 Advance paid ${inr(po.amount)} · ${po.guest_name}`, `${villa}, ${po.checkin} to ${po.checkout}. Booking confirmed.${po.addons?.length ? ` 🎁 ${addons.text(po.addons)}` : ''}`, `quote-paid-${po._id}`, `🎉 Your quote was booked · ${po.guest_name}`);
 }
 async function onRefunded(po, paymentId, ok) {
   const l = await WAQuoteLink.findByIdAndUpdate(po.quote_link_id, { refunded_at: new Date() }, { new: true }).lean();

@@ -35,6 +35,9 @@ const pendingOrderSchema = new Schema({
   amount:         { type: Number, required: true },   // advance, rupees
   balance_amount: { type: Number, required: true },
   amount_paise:   { type: Number, required: true },
+  addons:         { type: [{ _id: false, id: String, name: String, unit: String, price: Number, qty: Number, total: Number }], default: undefined },
+  addons_total:   { type: Number, default: 0 },
+  addons_key:     { type: String, default: '' },
   status:         { type: String, default: 'created', enum: ['created', 'used', 'refunded'] },
   payment_id:     { type: String, default: null },
   created_at:     { type: Date, default: Date.now },

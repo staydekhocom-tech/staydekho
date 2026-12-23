@@ -5,6 +5,7 @@ const { Property, WAQuoteLink } = require('../db/models');
 const stay = require('./stayQuote');
 const cat = require('./waCatalog');
 const qpay = require('./quotePay');
+const addons = require('./addons');
 
 const SITE = 'https://www.staydekho.com';
 const DAYS = 7;
@@ -46,15 +47,16 @@ async function page(token) {
     const p = await Property.findById(b.property_id).lean();
     return {
       checkin: b.checkin, checkout: b.checkout, nights: b.nights, guests: b.guests, reply_to: l.reply_to,
-      booked: { no: b.booking_no, paid: b.balance_paid ? b.total_amount : b.amount, balance: b.balance_paid ? 0 : b.balance_amount },
+      booked: { no: b.booking_no, paid: b.balance_paid ? b.total_amount : b.amount, balance: b.balance_paid ? 0 : b.balance_amount, total: b.total_amount, addons: (b.addons || []).map(a => ({ name: addons.label(a), total: a.total })) },
       villas: p ? [{ name: l.items.find(i => String(i.property_id) === String(b.property_id))?.name || p.name, available: true, ...cat.details(p) }] : [],
     };
   }
   if (expired(l)) return { expired: true, reply_to: l.reply_to };
   const ids = l.items.map(i => i.property_id);
-  const [props, busy] = await Promise.all([
+  const [props, busy, extras] = await Promise.all([
     Property.find({ _id: { $in: ids }, status: 'Active' }).lean(),
     stay.busyMap(ids, l.checkin, l.checkout),
+    addons.list(),
   ]);
   const by = new Map(props.map(p => [String(p._id), p]));
   return {
@@ -64,7 +66,7 @@ async function page(token) {
       const p = by.get(String(i.property_id));
       const base = { id: String(i.property_id), name: i.name, total: i.total, discount: i.discount || 0, advance: Math.round(i.total * 0.30), per_person: Math.round(i.total / l.guests) };
       if (!p) return { ...base, available: false, images: [], amenities: [], rules: [], nearby: [] };
-      return { ...base, available: !busy.has(String(p._id)), ...cat.details(p) };
+      return { ...base, available: !busy.has(String(p._id)), addons: addons.forVilla(extras, p._id, l.guests), ...cat.details(p) };
     }),
   };
 }

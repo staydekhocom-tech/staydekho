@@ -5,6 +5,7 @@ const bcrypt   = require('bcryptjs');
 const { User, Property, Booking, Review } = require('../db/models');
 const { protect, adminOnly, teamOrAdmin, stripBookingMoney } = require('../middleware/auth');
 const { withGuestIdCount } = require('../db/guestIds');
+const { stayOf, text: addonText } = require('../services/addons');
 const { notifyStaffNewBooking } = require('../services/notify');
 const { blockCalendarForBooking, createCleaningTaskForCheckout } = require('../services/bookingAutomation');
 const { notifyTeamNewBooking, notifyGuestBookingConfirmed } = require('../services/whatsapp');
@@ -141,11 +142,11 @@ router.get('/stats', adminOnly, async (req, res) => {
     // Owner payable: sab confirmed/checked_in/checked_out bookings — owner_paid flag is source of truth
     const ownerRows = await Booking.find({
       status: { $in: ['confirmed', 'checked_in', 'checked_out'] },
-    }).select('total_amount amount nights platform net_payout owner_paid').lean();
+    }).select('total_amount amount addons_total nights platform net_payout owner_paid').lean();
 
     let ownerPending = 0, ownerPaidTotal = 0;
     for (const b of ownerRows) {
-      const totalAmt = b.total_amount || b.amount || 0;
+      const totalAmt = stayOf(b);
       const platform = b.platform || 'direct';
       const isDirect = platform === 'direct' || platform === 'walkin';
       let base;
@@ -236,6 +237,7 @@ router.get('/today', teamOrAdmin('bookings'), async (_req, res) => {
       property_name:     b.property_id?.name,
       property_location: b.property_id?.location,
       guest_id_count:    withGuestIdCount(b).guest_id_count,
+      addons_text:       addonText(b.addons),
     });
 
     res.json({
@@ -265,6 +267,7 @@ router.get('/bookings', teamOrAdmin('bookings'), async (req, res) => {
 
     const bookings = stripBookingMoney(docs.map(b => ({
       ...withGuestIdCount(b),
+      addons_text:   addonText(b.addons),
       user_name:     b.user_id?.name,
       property_name: b.property_id?.name,
     })), req.user.role);
