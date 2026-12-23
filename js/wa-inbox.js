@@ -346,6 +346,7 @@ function waRenderList() {
       lead && t && l.temp !== 'won' && l.temp !== 'lost' ? `<span class="wa-tag ${l.temp}">${t.icon} ${l.score}</span>` : '',
       lead ? `<span class="wa-tag ${l.status === 'converted' ? 'won' : l.status === 'lost' ? 'lost' : ''}" style="${['converted', 'lost'].includes(l.status) ? '' : `color:${st.color}`}">${st.label}</span>` : '',
       needs ? `<span class="wa-tag wait${wait < 30 * 60000 ? ' ok' : ''}">⏳ ${waDur(wait)}</span>` : '',
+      l.aq?.key && !l.aq.dismissed && l.aq.villas?.length && !['converted', 'lost'].includes(l.status) ? '<span class="wa-tag aq">🏡 Quote ready</span>' : '',
       l.follow_up_at ? `<span class="wa-tag fu">⏰ ${waFuDue(l) ? 'Due' : waListTime(l.follow_up_at)}</span>` : '',
       l.guests ? `<span class="wa-tag">👥 ${l.guests}</span>` : '',
       l.assigned_to ? `<span class="wa-tag">👤 ${esc(l.assigned_to.split(' ')[0])}</span>` : '',
@@ -492,6 +493,7 @@ function waRenderWindow() {
   waRenderQChips(closed);
   waRenderNextBar();
   if (typeof waAiRender === 'function') waAiRender();
+  if (typeof waqBar === 'function') waqBar(closed);
   if (input) { input.disabled = closed; input.placeholder = closed ? (waIsMobile() ? 'Window closed — use 📋' : 'Window closed — use 📋 template') : (waIsMobile() ? 'Message' : 'Type a message  ·  / for quick replies'); }
   if (send) send.disabled = closed;
 }

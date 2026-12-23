@@ -314,6 +314,7 @@ const api = {
   waSendInvoice:   (id, booking_id) => request('POST', `/wa/leads/${id}/send-invoice`, { booking_id }),
   waQuoteOptions:  (q) => request('GET', '/wa/quote/options?' + new URLSearchParams(q)),
   waQuotes:        (id) => request('GET', `/wa/leads/${id}/quotes`),
+  waQuoteDismiss:  (id) => request('POST', `/wa/leads/${id}/quote-ready/dismiss`),
   waQuoteSend:     (id, body) => request('POST', `/wa/leads/${id}/quote`, body),
   waPayLinks:      (id) => request('GET', `/wa/leads/${id}/pay-links`),
   waPayLinkCreate: (id, body) => request('POST', `/wa/leads/${id}/pay-link`, body),

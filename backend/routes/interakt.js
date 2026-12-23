@@ -441,6 +441,12 @@ router.get('/leads/:id/quotes', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;
   res.json((await waQuote.list(lead._id)).map(withId));
 });
+router.post('/leads/:id/quote-ready/dismiss', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  const l = await require('../services/waAutoQuote').dismiss(lead._id);
+  emitLead(l);
+  res.json(present(req, l));
+});
 router.post('/leads/:id/quote', protect, canWa, async (req, res) => {
   const lead = await loadLead(req, res); if (!lead) return;
   if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });

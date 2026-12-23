@@ -592,3 +592,9 @@
 .wq-disc input{width:96px;padding:7px 9px}.wq-disc span{color:#16a34a}
 @media(max-width:520px){.wq-trip{grid-template-columns:1fr 1fr}.wq-trip label:last-child{grid-column:1/-1;display:flex;align-items:center;gap:10px}.wq-trip label:last-child input{width:90px}}
 #wq-err{color:#dc2626;font-size:12.5px;margin-bottom:6px}
+
+/* Quote prepared from the chat */
+.wa-tag.aq{background:#ecfdf5;color:#047857}
+.wa-ai-bar.wq-bar{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.wq-bar span{min-width:0;line-height:1.45}
+.wq-bar .go{background:#047857!important;color:#fff!important;border-color:#047857!important}

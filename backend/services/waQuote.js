@@ -140,6 +140,7 @@ async function send({ lead, input, user }) {
     lead.guests = trip.guests;
     lead.travel_date = new Date(trip.checkin);
     lead.trip_text = `${day(trip.checkin)} – ${day(trip.checkout)}`;
+    if (lead.aq?.key) lead.set(require('./waAutoQuote').CLEAR);
     lead.quote_amount = Math.min(...rows.map(r => r.total));
     if (['new', 'contacted'].includes(lead.status || 'new')) lead.status = 'quoted';
     await lead.save();

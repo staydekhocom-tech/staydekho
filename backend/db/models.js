@@ -394,6 +394,13 @@ const whatsappLeadSchema = new Schema({
   channel:           { type: String, default: '', enum: ['', 'interakt', 'meta'] },
   business_phone_id: { type: String, default: '' },
   last_campaign:     { id: { type: Schema.Types.ObjectId, default: null }, name: String, at: Date },
+  // Quote prepared from the chat (services/waAutoQuote). key = dates|guests.
+  aq: {
+    seen_at: { type: Date, default: null },
+    key: { type: String, default: '' }, checkin: String, checkout: String, guests: Number, adults: Number, kids: Number,
+    villas: { type: [{ _id: false, id: String, name: String, total: Number }], default: [] },
+    free: Number, at: Date, dismissed: { type: Boolean, default: false },
+  },
   // AI auto-reply state. seen_at = the guest message the worker already handled.
   ai: {
     seen_at:    { type: Date, default: null },

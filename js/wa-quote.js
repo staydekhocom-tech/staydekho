@@ -5,6 +5,33 @@ const Q_WHY = { booked: 'Booked', blocked: 'Blocked in calendar', ota: 'Booked o
 const q$ = id => document.getElementById(id);
 const qDay = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
+// ── Quote prepared from the chat (backend: services/waAutoQuote) ──
+function waqBar(closed) {
+  const bar = q$('wa-quote-bar'), l = WA.byId[WA.active]; if (!bar) return;
+  const a = l?.aq, on = !closed && a?.key && !a.dismissed && !['converted', 'lost'].includes(l.status);
+  bar.className = `wa-ai-bar wq-bar${on ? ' on' : ''}`;
+  if (!on) { bar.innerHTML = ''; return; }
+  const n = a.villas.length, who = a.kids ? `${a.guests} guests (${a.adults ? a.adults + ' adults + ' : 'with '}${a.kids} kid${a.kids > 1 ? 's' : ''})` : `${a.guests} guest${a.guests > 1 ? 's' : ''}`;
+  bar.innerHTML = `<span><b>${n ? '🏡 Quote ready' : '📅 No villa free'}</b> · ${qDay(a.checkin)} – ${qDay(a.checkout)} · ${who}${n ? `<br><small>${a.villas.map(v => `${esc(v.name)} ${qInr(v.total)}`).join(' · ')}</small>` : '<br><small>Offer the guest other dates.</small>'}</span>
+    <div class="wa-ai-acts"><button class="${n ? 'go' : ''}" onclick="waqReady()">${n ? 'Check & send' : 'Try other dates'}</button><button class="x" aria-label="Hide" onclick="waqDismiss()">✕</button></div>`;
+}
+async function waqReady() {
+  const l = WA.byId[WA.active], a = l?.aq; if (!a?.key) return;
+  waQuoteOpen();
+  if (WAQ.lead !== l.id) return;
+  q$('wq-in').value = a.checkin; waqCheckin(); q$('wq-out').value = a.checkout; q$('wq-guests').value = a.guests;
+  await waqLoad();
+  if (!WAQ.data || WAQ.lead !== l.id || WAQ.step !== 1 || WAQ.picked.length) return;
+  // Loaded fresh, so a villa taken since then simply isn't picked.
+  WAQ.picked = a.villas.map(v => v.id).filter(id => WAQ.data.free.some(f => f.id === id));
+  if (WAQ.picked.length) waqNext(); else waqRender();
+}
+function waqDismiss() {
+  const l = WA.byId[WA.active]; if (!l?.aq) return;
+  l.aq.dismissed = true; waqBar(); waRenderList();
+  api.waQuoteDismiss(l.id).catch(e => showAdminToast(e.message, 'error'));
+}
+
 function waQuoteOpen() {
   waAttClose();
   const l = WA.byId[WA.active]; if (!l) return;
@@ -109,6 +136,7 @@ async function waqSend() {
       items: WAQ.items.map(it => ({ property_id: it.v.id, price: it.v.total, discount: it.discount, text: it.text })) });
     closeModal('wa-quote-modal'); add(r.messages);
     if (r.lead) waUpsertLead(r.lead);
+    if (WA.active === id) waqBar();
     delete WAQ.lists[id]; waRenderHeader(); waRenderDetails(); waRenderList();
     if (r.failed.length) showAdminToast(`${r.failed.map(f => f.name).join(', ')} not delivered. Use ↻ Send again in the chat.`, 'error');
     else showAdminToast('🏡 Quote sent', 'success');

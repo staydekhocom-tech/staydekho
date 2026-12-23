@@ -41,7 +41,7 @@ function auRender() {
       ${d.events.map(b => `<div class="au-row"><div><b>${esc(b.label)}</b><small>${esc(b.when)} · ${auWeek(b.week)}</small></div><span class="au-always">Always on</span></div>`).join('')}
     </div>
 
-    <div class="au-h">🏡 Quote follow-up <span>after you send a villa quote</span></div>
+    <div class="au-h">🏡 Villa quotes <span>preparing them and following up</span></div>
     <div id="au-quote">${auQuote()}</div>
 
     <div class="au-h">🔁 Journeys <span>approved template + timing; all start OFF</span></div>
@@ -64,7 +64,8 @@ const auQFill = t => esc(t.replace(/\{(name|dates|villa|link)\}/g, (_, k) => AU_
 function auQuote() {
   const q = AU.d.config.quote, w = AU.d.quote_week;
   if (!q) return '';
-  return `<div class="au-card au-list"><div class="au-row"><div><b>Tell us when a guest opens the quote</b><small>Alert on the phone of whoever has the chat, or admins if nobody does. At most once an hour per quote, not in quiet hours.</small></div>${auSw(q.alert, 'auQAlert(this.checked)')}</div></div>
+  return `<div class="au-card au-list"><div class="au-row"><div><b>Get the quote ready when a guest shares dates</b><small>Reads check-in, check-out and guests from the chat, picks up to 3 free villas and alerts whoever has the chat. Nothing goes to the guest until someone presses Send.</small></div>${auSw(q.auto, "auQFlag('auto',this.checked)")}</div>
+    <div class="au-row"><div><b>Tell us when a guest opens the quote</b><small>Alert on the phone of whoever has the chat, or admins if nobody does. At most once an hour per quote, not in quiet hours.</small></div>${auSw(q.alert, "auQFlag('alert',this.checked)")}</div></div>
     <div class="au-jlist" style="margin-top:12px">${Object.entries(AU_Q).map(([k, m]) => { const c = q[k], open = AU.open === 'q_' + k; return `<div class="au-card au-j ${c.enabled ? 'on' : ''}">
       <div class="au-row" style="border:0;padding:0"><div style="cursor:pointer" onclick="auQOpen('${k}')"><b>${m.label}</b><small>One message, ${c.hours} ${m.unit}</small><small>${auWeek(w[k])} · <a onclick="event.stopPropagation();auLog('quote_${k}','${m.label}')">log</a></small></div>
       <div style="display:flex;gap:10px;align-items:center"><button class="btn btn-outline btn-sm" onclick="auQOpen('${k}')">${open ? 'Close' : 'Set up'}</button>${auSw(c.enabled, `auQToggle('${k}',this)`)}</div></div>
@@ -86,7 +87,7 @@ function auQOpen(k) {
   if (AU.open && !AU.open.startsWith('q_')) { auReadEd(AU.open); AU.open = null; auRefresh(); }
   AU.open = AU.open === 'q_' + k ? null : 'q_' + k; auQDraw();
 }
-async function auQAlert(on) { await auPut({ quote: { alert: on } }, on ? 'Alerts on ✓' : 'Alerts off'); auQDraw(); }
+async function auQFlag(k, on) { await auPut({ quote: { [k]: on } }, on ? 'Switched on ✓' : 'Switched off'); auQDraw(); }
 async function auQSave(k) { if (await auPut({ quote: { [k]: auQRead(k) } }, 'Saved ✓')) auQDraw(); }
 async function auQToggle(k, el) {
   const on = el.checked;

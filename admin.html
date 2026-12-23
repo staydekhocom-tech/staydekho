@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223c"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223d"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1211,6 +1211,7 @@
           <button id="wa-att-inv" onclick="waPickInvoice()"><i style="background:#8B1717">🧾</i>Invoice</button>
           <button id="wa-att-pay" onclick="waPayOpen()"><i style="background:#0f766e">💳</i>Payment link</button>
         </div>
+        <div id="wa-quote-bar" class="wa-ai-bar"></div>
         <div id="wa-ai-bar" class="wa-ai-bar"></div>
         <div id="wa-batch" class="wa-batch"></div>
         <div id="wa-replying" class="wa-replying"></div>
@@ -1926,16 +1927,16 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261223c"></script>
-<script src="js/wa-inbox.js?v=20261223d" defer></script>
+<script src="js/api.js?v=20261223d"></script>
+<script src="js/wa-inbox.js?v=20261223e" defer></script>
 <script src="js/wa-assign.js?v=20261223a" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>
-<script src="js/wa-automations.js?v=20261223" defer></script>
+<script src="js/wa-automations.js?v=20261223b" defer></script>
 <script src="js/wa-ai.js?v=20261210" defer></script>
 <script src="js/wa-pay.js?v=20261211" defer></script>
-<script src="js/wa-quote.js?v=20261223c" defer></script>
+<script src="js/wa-quote.js?v=20261223d" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 

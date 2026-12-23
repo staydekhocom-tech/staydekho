@@ -103,4 +103,4 @@ async function notifyAiHandoff(lead) {
   });
 }
 
-module.exports = { publicKey, subscribe, unsubscribe, notifyNewMessage, notifyFollowUp, notifyAiHandoff, sendTo };
+module.exports = { recipientIds, publicKey, subscribe, unsubscribe, notifyNewMessage, notifyFollowUp, notifyAiHandoff, sendTo };

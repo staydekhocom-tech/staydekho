@@ -35,7 +35,7 @@ const JOURNEYS = {
 // Sending lives in services/quoteFollow.js.
 const QUOTE_RULES = { opened: { min: 1, max: 20 }, unopened: { min: 1, max: 20 } };
 const QUOTE_DEFAULTS = {
-  alert: true,
+  alert: true, auto: true,
   opened:   { enabled: false, hours: 3, since: null, text: 'Hi {name}, did you get a chance to look at the villas? 😊\n{dates} is still open right now. If you have any question, just reply here.\n\nYou can see everything and book here:\n{link}' },
   unopened: { enabled: false, hours: 4, since: null, text: 'Hi {name}, your villa quote for {dates} is ready 😊\nAll photos and the total price are on one page:\n{link}\n\nTell me if you want other dates or a different number of guests.' },
 };
@@ -60,6 +60,7 @@ async function getConfig() {
     keywords: Array.isArray(saved.keywords) ? saved.keywords : [],
     quote: {
       alert: saved.quote?.alert !== false,
+      auto: saved.quote?.auto !== false,
       opened: { ...QUOTE_DEFAULTS.opened, ...(saved.quote?.opened || {}) },
       unopened: { ...QUOTE_DEFAULTS.unopened, ...(saved.quote?.unopened || {}) },
     },
@@ -94,7 +95,7 @@ async function saveConfig(input = {}) {
     }
   }
   if (input.quote) {
-    if ('alert' in input.quote) next.quote.alert = !!input.quote.alert;
+    for (const k of ['alert', 'auto']) if (k in input.quote) next.quote[k] = !!input.quote[k];
     for (const [k, r] of Object.entries(QUOTE_RULES)) {
       const v = input.quote[k], o = next.quote[k]; if (!v) continue;
       if ('hours' in v) { const n = Number(v.hours); if (!(n >= r.min && n <= r.max)) throw bad(`Quote follow-up: hours must be ${r.min}–${r.max}`); o.hours = Math.round(n); }
