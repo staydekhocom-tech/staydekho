@@ -88,6 +88,18 @@ router.get('/villas/:slug', async (req, res) => {
   res.send(render(html, p, seoFor(p, reviews)));
 });
 
+// GET /seo/whatsapp-catalog.csv — fetched by Meta Commerce Manager on a schedule.
+router.get('/whatsapp-catalog.csv', async (req, res) => {
+  try {
+    const csv = await require('../services/waCatalog').feed();
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex' }).send(csv);
+  } catch (e) {
+    // An empty 200 would make Meta remove every villa from the catalogue.
+    console.error('Catalogue feed failed:', e.message);
+    res.status(503).type('text/plain').send('Try again later');
+  }
+});
+
 module.exports = router;
 module.exports._setFetcher = f => { fetcher = f; tpl = { html: '', at: 0 }; };
 module.exports.seoFor = seoFor;
