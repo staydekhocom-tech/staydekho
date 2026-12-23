@@ -1019,7 +1019,7 @@ function waRenderDetails() {
     ${l.assign_missed?.length ? `<div class="wa-missed">↪ No reply in time from ${esc([...new Set(l.assign_missed.map(m => m.name))].join(', '))}${l.assigned_to ? `. Now with ${esc(l.assigned_to)}` : ''}</div>` : ''}
     ${waCrmBox(l)}
     ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
-    ${typeof waPayBox === 'function' ? waPayBox(l) : ''}
+    ${typeof waQuoteBox === 'function' ? waQuoteBox(l) : ''}${typeof waPayBox === 'function' ? waPayBox(l) : ''}
     <div class="wa-sec">
       <div class="wa-score">
         <div class="wa-ring" style="background:conic-gradient(${t.color} ${score * 3.6}deg,#f1f1f1 0)"><b>${score}</b></div>
@@ -1133,7 +1133,7 @@ function waRenderGuestDetails(box, l) {
     </div>
     ${waCrmBox(l)}
     ${typeof waAiDetailsBox === 'function' ? waAiDetailsBox(l) : ''}
-    ${typeof waPayBox === 'function' ? waPayBox(l) : ''}
+    ${typeof waQuoteBox === 'function' ? waQuoteBox(l) : ''}${typeof waPayBox === 'function' ? waPayBox(l) : ''}
     <div class="wa-sec">
       <h4>Bookings</h4>
       ${bk == null ? '<div class="wa-empty" style="padding:10px">Loading…</div>'

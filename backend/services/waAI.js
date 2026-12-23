@@ -3,7 +3,7 @@
 // auto-reply worker is the one place the AI sends by itself, and it is OFF
 // by default, has a test mode, and hands money/booking topics to the team.
 // Never sent to the model: phone numbers, ID photos, payments, quote amounts.
-const { SiteSetting, WhatsAppLead, WhatsAppMessage, Property, Booking, IcalBlock, WAAIUsage } = require('../db/models');
+const { SiteSetting, WhatsAppLead, WhatsAppMessage, Property, WAAIUsage } = require('../db/models');
 const crm = require('./crm');
 
 const KEY = 'wa_ai';
@@ -155,11 +155,8 @@ async function villasFor(lead) {
   const busy = new Set();
   if (day) {
     const ids = list.map(p => p._id);
-    const [bks, blocks] = await Promise.all([
-      Booking.find({ property_id: { $in: ids }, status: { $in: ['pending', 'confirmed', 'checked_in'] }, checkin: { $lte: day }, checkout: { $gt: day } }).select('property_id').lean(),
-      IcalBlock.find({ property_id: { $in: ids }, start_date: { $lte: day }, end_date: { $gt: day } }).select('property_id').lean(),
-    ]);
-    [...bks, ...blocks].forEach(b => busy.add(String(b.property_id)));
+    const next = new Date(new Date(day + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
+    for (const id of (await require('./stayQuote').busyMap(ids, day, next)).keys()) busy.add(id);
   }
   return list.map(p => {
     const rules = parseList(p.rules).map(r => (typeof r === 'string' ? r : r?.text || '')).filter(Boolean).slice(0, 6);

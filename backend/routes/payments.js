@@ -27,36 +27,13 @@ function rzpErrMsg(err) {
 }
 
 // ── Helpers ───────────────────────────────────────────────
-const MAX_NIGHTS = 30;
+const { MAX_NIGHTS, quoteStay } = require('../services/stayQuote');
 
 function validRzpSignature(orderId, paymentId, signature) {
   if (typeof orderId !== 'string' || typeof paymentId !== 'string' || typeof signature !== 'string') return false;
   const expected = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
     .update(`${orderId}|${paymentId}`).digest('hex');
   return safeEqual(expected, signature);
-}
-
-// Server-side price for a stay — the ONLY place booking money is calculated.
-async function quoteStay(property, checkin, checkout) {
-  const cin  = new Date(checkin  + 'T12:00:00');
-  const cout = new Date(checkout + 'T12:00:00');
-  const nights = Math.round((cout - cin) / 86400000);
-  const dpRows = await DatePrice.find({
-    property_id: property._id, date: { $gte: checkin, $lt: checkout },
-    blocked: false, price: { $ne: null },
-  }).lean();
-  const dpMap = new Map(dpRows.map(dp => [dp.date, dp.price]));
-  let base = 0;
-  for (let i = 0; i < nights; i++) {
-    const d = new Date(cin); d.setDate(d.getDate() + i);
-    const price = Number(dpMap.get(d.toISOString().split('T')[0]) ?? property.price);
-    if (!Number.isFinite(price) || price <= 0) throw new Error('Invalid nightly price configured');
-    base += price;
-  }
-  const gstRate = (base / nights) > 7500 ? 0.18 : 0.05;
-  const total   = base + Math.round(base * gstRate);
-  const advance = Math.round(total * 0.30);
-  return { nights, total, advance, balance: total - advance };
 }
 
 async function datesTaken(propertyId, checkin, checkout, excludeId) {

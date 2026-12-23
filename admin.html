@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223b"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261223c"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/wa-templates.css?v=20261211"/>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.rel='stylesheet'"/>
@@ -1207,6 +1207,7 @@
           <button onclick="waPickFile('audio')"><i style="background:#ea580c">🎵</i>Audio</button>
           <button onclick="waAttClose();waToggleQr()"><i style="background:#ca8a04">⚡</i>Quick reply</button>
           <button onclick="waAttClose();waOpenTemplate()"><i style="background:#16a34a">📋</i>Template</button>
+          <button onclick="waQuoteOpen()"><i style="background:#0891b2">🏡</i>Send quote</button>
           <button id="wa-att-inv" onclick="waPickInvoice()"><i style="background:#8B1717">🧾</i>Invoice</button>
           <button id="wa-att-pay" onclick="waPayOpen()"><i style="background:#0f766e">💳</i>Payment link</button>
         </div>
@@ -1437,6 +1438,19 @@
   <div class="modal" style="max-width:620px;width:620px">
     <div class="modal-hdr"><div class="modal-title" id="au-log-title">Log</div><button class="modal-close" onclick="closeModal('au-log-modal')">✕</button></div>
     <div id="au-log-body"></div>
+  </div>
+</div>
+
+<div class="modal-bd" id="wa-quote-modal">
+  <div class="modal wq-modal">
+    <div class="modal-hdr"><div class="modal-title" id="wq-title">🏡 Quote</div><button class="modal-close" onclick="closeModal('wa-quote-modal')">✕</button></div>
+    <div id="wq-trip"><div class="wq-trip">
+      <label class="form-lbl">Check-in<input type="date" id="wq-in" class="form-ctrl" onchange="waqCheckin();waqLoad()"></label>
+      <label class="form-lbl">Check-out<input type="date" id="wq-out" class="form-ctrl" onchange="waqLoad()"></label>
+      <label class="form-lbl">Guests<input type="number" id="wq-guests" class="form-ctrl" min="1" max="200" inputmode="numeric" onchange="waqLoad()"></label>
+    </div><div id="wq-hint"></div></div>
+    <div id="wq-body"></div>
+    <div id="wq-foot"></div>
   </div>
 </div>
 
@@ -1912,8 +1926,8 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261223b"></script>
-<script src="js/wa-inbox.js?v=20261223c" defer></script>
+<script src="js/api.js?v=20261223c"></script>
+<script src="js/wa-inbox.js?v=20261223d" defer></script>
 <script src="js/wa-assign.js?v=20261223a" defer></script>
 <script src="js/crm.js?v=20261210c" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
@@ -1921,6 +1935,7 @@
 <script src="js/wa-automations.js?v=20261210" defer></script>
 <script src="js/wa-ai.js?v=20261210" defer></script>
 <script src="js/wa-pay.js?v=20261211" defer></script>
+<script src="js/wa-quote.js?v=20261223a" defer></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 

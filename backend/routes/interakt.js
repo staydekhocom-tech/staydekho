@@ -428,6 +428,29 @@ router.post('/leads/:id/send-invoice', protect, canWa, async (req, res) => {
   } catch (e) { console.error('Invoice PDF send failed:', e.message); res.status(e.status || 500).json({ error: e.message }); }
 });
 
+// ── Villa quotes (website prices, which are public; discounts admin only) ──
+const waQuote = require('../services/waQuote');
+const quoteErr = (res, e) => {
+  if (!e.status) console.error('Quote failed:', e.message);
+  res.status(e.status || 500).json({ error: e.status ? e.message : 'Could not make the quote', code: e.code, messages: e.messages });
+};
+router.get('/quote/options', protect, canWa, async (req, res) => {
+  try { res.json(await waQuote.options(req.query)); } catch (e) { quoteErr(res, e); }
+});
+router.get('/leads/:id/quotes', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  res.json((await waQuote.list(lead._id)).map(withId));
+});
+router.post('/leads/:id/quote', protect, canWa, async (req, res) => {
+  const lead = await loadLead(req, res); if (!lead) return;
+  if (windowClosed(lead)) return res.status(409).json({ error: '24-hour window closed — send a template instead.', code: 'window_closed' });
+  try {
+    const r = await waQuote.send({ lead, input: req.body || {}, user: req.user });
+    emitLead(lead);
+    res.json({ ...r, lead: present(req, lead) });
+  } catch (e) { quoteErr(res, e); }
+});
+
 // ── Razorpay payment links (admin only: money) ─────────────
 const payLink = require('../services/waPayLink');
 router.get('/leads/:id/pay-links', protect, adminOnly, async (req, res) => {

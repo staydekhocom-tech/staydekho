@@ -502,6 +502,22 @@ const waPayLinkSchema = new Schema({
   created_by:  String,
 }, { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 
+// One row per villa quoted from the WhatsApp inbox (services/waQuote.js).
+const waQuoteSchema = new Schema({
+  lead_id:       { type: Schema.Types.ObjectId, ref: 'WhatsAppLead', index: true },
+  property_id:   { type: Schema.Types.ObjectId, ref: 'Property' },
+  property_name: String,
+  checkin:       String,
+  checkout:      String,
+  nights:        Number,
+  guests:        Number,
+  total:         Number,              // rupees, GST included, after discount
+  discount:      { type: Number, default: 0 },
+  sent:          { type: Boolean, default: true },
+  by:            String,
+  by_id:         { type: Schema.Types.ObjectId, default: null },
+}, { timestamps: { createdAt: 'created_at', updatedAt: false }, toJSON });
+
 // One row per Claude API call, for the monthly spend limit and the AI log.
 const waAiUsageSchema = new Schema({
   kind:     { type: String, required: true },  // suggest | extract | summary | auto | auto_test | compare | teach
@@ -605,6 +621,7 @@ module.exports = {
   WACampaign:      mongoose.model('WACampaign',      waCampaignSchema),
   WAAutoLog:       mongoose.model('WAAutoLog',       waAutoLogSchema),
   WAAIUsage:       mongoose.model('WAAIUsage',       waAiUsageSchema),
+  WAQuote:         mongoose.model('WAQuote',         waQuoteSchema),
   WAPayLink:       mongoose.model('WAPayLink',       waPayLinkSchema),
   WACampaignRecipient: mongoose.model('WACampaignRecipient', waCampaignRecipientSchema),
 };
