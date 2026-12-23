@@ -135,7 +135,8 @@ async function send({ lead, input, user }) {
     const res = await inbox.deliver({ lead, kind: 'chat', sender }, { type: 'text',
       text: `📋 *Your full quote in one place*\nAll photos, amenities, house rules and total price:\n${quoteLink.urlOf(link)}` });
     if (res.message) messages.push(res.message);
-    if (!res.ok) failed.push({ name: 'Quote link', error: res.error?.detail || 'Not sent' });
+    if (res.ok) await link.updateOne({ sent_at: new Date() });
+    else failed.push({ name: 'Quote link', error: res.error?.detail || 'Not sent' });
     lead.guests = trip.guests;
     lead.travel_date = new Date(trip.checkin);
     lead.trip_text = `${day(trip.checkin)} – ${day(trip.checkout)}`;

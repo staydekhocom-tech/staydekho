@@ -534,6 +534,8 @@ const waQuoteLinkSchema = new Schema({
   opened_at:  { type: Date, default: null },
   last_opened_at: { type: Date, default: null },
   opens:      { type: Number, default: 0 },
+  sent_at:    { type: Date, default: null },   // when the link message reached the chat
+  alerted_at: { type: Date, default: null },   // last "guest is looking" push
   booking_id:         { type: Schema.Types.ObjectId, ref: 'Booking', default: null },   // advance paid on the page
   booked_property_id: { type: Schema.Types.ObjectId, default: null },
   paid_at:     { type: Date, default: null },

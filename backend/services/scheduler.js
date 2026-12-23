@@ -125,6 +125,7 @@ function startScheduler() {
   cron.schedule('* * * * *', runWaAutoReply);
   cron.schedule('* * * * *', () => require('./waAutoAssign').run().then(() => require('./waAutoAssign').moveLate()).catch(e => console.error('❌ WA auto-assign error:', e.message)));
   require('./waBroadcast').startWorker();
+  cron.schedule('*/5 * * * *', () => require('./quoteFollow').run().catch(e => console.error('❌ Quote follow-up:', e.message)));
   // Advances paid on a quote page whose browser never came back to us.
   cron.schedule('*/2 * * * *', () => require('./quotePay').sweep(3).catch(e => console.error('❌ Quote payment sweep:', e.message)));
   cron.schedule('17 * * * *', () => require('./quotePay').sweep(48).catch(e => console.error('❌ Quote payment sweep:', e.message)));

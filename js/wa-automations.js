@@ -41,14 +41,57 @@ function auRender() {
       ${d.events.map(b => `<div class="au-row"><div><b>${esc(b.label)}</b><small>${esc(b.when)} · ${auWeek(b.week)}</small></div><span class="au-always">Always on</span></div>`).join('')}
     </div>
 
+    <div class="au-h">🏡 Quote follow-up <span>after you send a villa quote</span></div>
+    <div id="au-quote">${auQuote()}</div>
+
     <div class="au-h">🔁 Journeys <span>approved template + timing; all start OFF</span></div>
-    <div class="au-jlist">${d.journeys.map(auJourney).join('')}</div>
+    <div class="au-jlist" id="au-journeys">${d.journeys.map(auJourney).join('')}</div>
 
     <div class="au-h">💬 Keyword replies <span>instant text reply when a guest's message contains a word</span></div>
     <div class="au-card">
       <div id="au-kw">${auKwRows()}</div>
       <div class="bc-foot" style="margin-top:10px"><button class="btn btn-outline btn-sm" onclick="auKwAdd()">+ Add reply</button><div style="display:flex;gap:8px;align-items:center"><span class="tpl-help">${auWeek(d.keyword_week)}</span><button class="btn btn-primary btn-sm" onclick="auKwSave()">Save replies</button></div></div>
     </div>`;
+}
+
+// ── Quote follow-up ──
+const AU_Q = {
+  opened: { label: 'Opened, but not booked', unit: 'hours after the guest opened the quote' },
+  unopened: { label: 'Not opened yet', unit: 'hours after the quote was sent' },
+};
+const AU_Q_SAMPLE = { name: 'Asha', dates: '14 Jan – 16 Jan', villa: 'Karni Nivvas, Indra Valley', link: 'https://www.staydekho.com/q/…' };
+const auQFill = t => esc(t.replace(/\{(name|dates|villa|link)\}/g, (_, k) => AU_Q_SAMPLE[k]));
+function auQuote() {
+  const q = AU.d.config.quote, w = AU.d.quote_week;
+  if (!q) return '';
+  return `<div class="au-card au-list"><div class="au-row"><div><b>Tell us when a guest opens the quote</b><small>Alert on the phone of whoever has the chat, or admins if nobody does. At most once an hour per quote, not in quiet hours.</small></div>${auSw(q.alert, 'auQAlert(this.checked)')}</div></div>
+    <div class="au-jlist" style="margin-top:12px">${Object.entries(AU_Q).map(([k, m]) => { const c = q[k], open = AU.open === 'q_' + k; return `<div class="au-card au-j ${c.enabled ? 'on' : ''}">
+      <div class="au-row" style="border:0;padding:0"><div style="cursor:pointer" onclick="auQOpen('${k}')"><b>${m.label}</b><small>One message, ${c.hours} ${m.unit}</small><small>${auWeek(w[k])} · <a onclick="event.stopPropagation();auLog('quote_${k}','${m.label}')">log</a></small></div>
+      <div style="display:flex;gap:10px;align-items:center"><button class="btn btn-outline btn-sm" onclick="auQOpen('${k}')">${open ? 'Close' : 'Set up'}</button>${auSw(c.enabled, `auQToggle('${k}',this)`)}</div></div>
+      ${open ? `<div class="au-ed"><div class="tpl-d-grid"><div>
+        <label class="tpl-lbl">When<div class="bc-row au-when"><input id="auq-h" type="number" class="tpl-in" style="max-width:90px" min="1" max="20" value="${c.hours}"><span class="tpl-help">${m.unit}</span></div></label>
+        <label class="tpl-lbl" style="margin-top:10px">Message<textarea id="auq-t" class="tpl-in" rows="8" maxlength="1000" oninput="document.getElementById('auq-p').innerHTML=auQFill(this.value)">${esc(c.text)}</textarea></label>
+        <div class="tpl-help">Filled in for each guest: {name} {dates} {villa} {link}</div>
+        <div class="tpl-help" style="margin-top:8px">Not sent if the guest or your team has written since the quote, it is booked, the villas are gone, a newer quote went out, or the 24h reply window has closed. No template needed.</div>
+      </div><div><div class="tpl-lbl">Preview</div><div class="tpl-phone"><div class="tpl-bubble" id="auq-p" style="white-space:pre-line;overflow-wrap:anywhere">${auQFill(c.text)}</div></div></div></div>
+      <div class="bc-foot" style="justify-content:flex-end"><button class="btn btn-primary btn-sm" onclick="auQSave('${k}')">Save</button></div></div>` : ''}
+    </div>`; }).join('')}</div>`;
+}
+const auQDraw = () => { document.getElementById('au-quote').innerHTML = auQuote(); };
+function auQRead(k) {
+  if (AU.open !== 'q_' + k || !document.getElementById('auq-t')) return {};
+  return { hours: Number(document.getElementById('auq-h').value), text: document.getElementById('auq-t').value };
+}
+function auQOpen(k) {
+  if (AU.open && !AU.open.startsWith('q_')) { auReadEd(AU.open); AU.open = null; auRefresh(); }
+  AU.open = AU.open === 'q_' + k ? null : 'q_' + k; auQDraw();
+}
+async function auQAlert(on) { await auPut({ quote: { alert: on } }, on ? 'Alerts on ✓' : 'Alerts off'); auQDraw(); }
+async function auQSave(k) { if (await auPut({ quote: { [k]: auQRead(k) } }, 'Saved ✓')) auQDraw(); }
+async function auQToggle(k, el) {
+  const on = el.checked;
+  if (on && !confirm(`Switch on “${AU_Q[k].label}”?\n\nGuests who get a quote from now on will be messaged automatically (quiet hours and the daily limit apply).`)) { el.checked = false; return; }
+  if (await auPut({ quote: { [k]: { ...auQRead(k), enabled: on } } }, on ? 'Switched on ✓' : 'Switched off')) auQDraw(); else el.checked = !on;
 }
 
 function auJourney(j) {
@@ -102,8 +145,9 @@ function auReadEd(id) {
   if (v('au-q')) c.only_quoted = v('au-q').checked;
   return c;
 }
-function auRefresh() { document.querySelector('.au-jlist').innerHTML = AU.d.journeys.map(auJourney).join(''); }
+function auRefresh() { document.getElementById('au-journeys').innerHTML = AU.d.journeys.map(auJourney).join(''); }
 function auOpen(id) {
+  if (AU.open?.startsWith('q_')) { AU.open = null; auQDraw(); }
   if (AU.open) auReadEd(AU.open);
   AU.open = AU.open === id ? null : id;
   auRefresh();

@@ -76,6 +76,7 @@ async function opened(token) {
   const hit = await WAQuoteLink.updateOne(
     { _id: l._id, $or: [{ last_opened_at: null }, { last_opened_at: { $lt: new Date(now - REOPEN_MS) } }] },
     { $set: { last_opened_at: now, ...(l.opened_at ? {} : { opened_at: now }) }, $inc: { opens: 1 } });
+  if (hit.modifiedCount) require('./quoteFollow').onOpened(l._id).catch(e => console.error('Quote open alert:', e.message));
   return !!hit.modifiedCount;
 }
 

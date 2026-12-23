@@ -32,6 +32,14 @@ const JOURNEYS = {
   occasion:        { label: 'Birthday & anniversary wish', desc: 'From the dates saved in Contacts', param: null },
 };
 
+// Sending lives in services/quoteFollow.js.
+const QUOTE_RULES = { opened: { min: 1, max: 20 }, unopened: { min: 1, max: 20 } };
+const QUOTE_DEFAULTS = {
+  alert: true,
+  opened:   { enabled: false, hours: 3, since: null, text: 'Hi {name}, did you get a chance to look at the villas? 😊\n{dates} is still open right now. If you have any question, just reply here.\n\nYou can see everything and book here:\n{link}' },
+  unopened: { enabled: false, hours: 4, since: null, text: 'Hi {name}, your villa quote for {dates} is ready 😊\nAll photos and the total price are on one page:\n{link}\n\nTell me if you want other dates or a different number of guests.' },
+};
+
 const DEFAULTS = {
   quiet_start: '21:00', quiet_end: '09:00', daily_cap: 1,
   builtins: Object.fromEntries(Object.keys(BUILTINS).map(k => [k, true])),
@@ -50,6 +58,11 @@ async function getConfig() {
     builtins: { ...DEFAULTS.builtins, ...(saved.builtins || {}) },
     journeys: Object.fromEntries(Object.keys(JOURNEYS).map(k => [k, { ...DEFAULTS.journeys[k], ...((saved.journeys || {})[k] || {}) }])),
     keywords: Array.isArray(saved.keywords) ? saved.keywords : [],
+    quote: {
+      alert: saved.quote?.alert !== false,
+      opened: { ...QUOTE_DEFAULTS.opened, ...(saved.quote?.opened || {}) },
+      unopened: { ...QUOTE_DEFAULTS.unopened, ...(saved.quote?.unopened || {}) },
+    },
   };
   return cache;
 }
@@ -78,6 +91,22 @@ async function saveConfig(input = {}) {
         if (j.leadsOnly && t.provider !== wa.active().name) throw bad(`${j.label}: use a template from the Leads number — follow-ups go out in the lead's own chat`);
         if (t.header && !t.header.text && t.header.format !== 'TEXT') throw bad(`${j.label}: templates with an image/video header aren't supported yet`);
       }
+    }
+  }
+  if (input.quote) {
+    if ('alert' in input.quote) next.quote.alert = !!input.quote.alert;
+    for (const [k, r] of Object.entries(QUOTE_RULES)) {
+      const v = input.quote[k], o = next.quote[k]; if (!v) continue;
+      if ('hours' in v) { const n = Number(v.hours); if (!(n >= r.min && n <= r.max)) throw bad(`Quote follow-up: hours must be ${r.min}–${r.max}`); o.hours = Math.round(n); }
+      if ('text' in v) {
+        const t = String(v.text || '').trim();
+        if (!t) throw bad('Quote follow-up: write the message');
+        if (t.length > 1000) throw bad('Quote follow-up: max 1000 characters');
+        const odd = (t.match(/\{[^}]*\}/g) || []).find(x => !/^\{(name|dates|villa|link)\}$/.test(x));
+        if (odd) throw bad(`Quote follow-up: ${odd} is not a known field`);
+        o.text = t;
+      }
+      if ('enabled' in v) { if (v.enabled && !o.enabled) o.since = new Date().toISOString(); o.enabled = !!v.enabled; }
     }
   }
   if (Array.isArray(input.keywords)) {
@@ -309,6 +338,7 @@ async function overview() {
     events: Object.entries(EVENT_TEMPLATES).map(([id, b]) => ({ id, ...b, week: statFor(b.templates) })),
     journeys: Object.entries(JOURNEYS).map(([id, j]) => ({ id, ...j, week: logStat(id) })),
     keyword_week: logStat('keyword'),
+    quote_week: { opened: logStat('quote_opened'), unopened: logStat('quote_unopened') },
   };
 }
 
