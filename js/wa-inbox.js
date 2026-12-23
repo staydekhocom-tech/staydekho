@@ -763,20 +763,29 @@ function waFilesPicked(inp) {
   else waSendFile(files[0]);
 }
 
-// Phone photos are 3-10 MB and WhatsApp takes JPG/PNG up to 5 MB, so big ones
-// are resized here first. If the browser can't read it, send it as it is.
+// WhatsApp takes JPG/PNG up to 5 MB: those go out untouched. Bigger ones (and
+// WebP) become the sharpest JPG that fits. If the browser can't read the file,
+// send it as it is.
+const WA_IMG_MAX = 5 * 1024 * 1024;
+const WA_IMG_STEPS = [[4096, 0.92], [4096, 0.85], [3200, 0.88], [2560, 0.86], [2048, 0.82]];
 async function waPrepImage(file) {
-  const okType = /^image\/(jpeg|png)$/.test(file.type);
-  if (!/^image\//.test(file.type) || (okType && file.size < 1.2e6)) return file;
+  if (!/^image\//.test(file.type) || (/^image\/(jpeg|png)$/.test(file.type) && file.size <= WA_IMG_MAX)) return file;
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url; await img.decode();
-    const k = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-    if (!blob || (okType && blob.size >= file.size)) return file;
+    let blob = null, side = 0;
+    for (const [max, q] of WA_IMG_STEPS) {
+      if (side !== max) {
+        const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); side = max;
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      }
+      blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+      if (blob && blob.size <= WA_IMG_MAX) break;
+    }
+    if (!blob) return file;
     return new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
   } catch { return file; } finally { URL.revokeObjectURL(url); }
 }
