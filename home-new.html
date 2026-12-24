@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>StayDekho | New home page (preview)</title>
+  <meta name="robots" content="noindex, nofollow"/>
+  <link rel="icon" type="image/png" href="images/favicon.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,800&display=swap"/>
+  <link rel="stylesheet" href="css/style.css?v=20260922"/>
+  <link rel="stylesheet" href="css/cards.css?v=20261224b"/>
+  <link rel="stylesheet" href="css/home-new.css?v=3"/>
+</head>
+<body class="hn">
+<div id="nav-placeholder"></div>
+
+<header class="hn-top"><div class="wrap">
+  <h1 class="hn-h1 serif">Udaipur villas, <em>all yours</em></h1>
+  <div class="hn-tabs">
+    <button class="hn-tab on" data-open="search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span><b>Search stays</b><small>Pick dates and guests</small></span></button>
+    <button class="hn-tab" data-open="offer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span><b>Your price <i class="hn-new">NEW</i></b><small>Tell us your budget</small></span></button>
+  </div>
+  <form class="hn-bar" id="bar" data-dates>
+    <label>Where<input name="q" placeholder="Udaipur or villa name" autocomplete="off"/></label>
+    <label>Check-in<input type="date" name="checkin"/></label>
+    <label>Check-out<input type="date" name="checkout"/></label>
+    <label>Guests<select name="guests"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option></select></label>
+    <button class="hn-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Search</button>
+  </form>
+</div></header>
+
+<main>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-7h6v7"/></svg> Top picks for you</h2><a class="hn-all" href="listings.html">View all →</a></div>
+  <div class="hn-chips" role="group" aria-label="Filter villas">
+    <button class="hn-chip on" data-f="all" aria-pressed="true">All villas</button><button class="hn-chip" data-f="pool" aria-pressed="false">With a pool</button><button class="hn-chip" data-f="big" aria-pressed="false">10+ guests</button><button class="hn-chip" data-f="party" aria-pressed="false">Party friendly</button><button class="hn-chip" data-f="small" aria-pressed="false">Under ₹7,000</button>
+  </div>
+  <div class="properties-grid swipe-wrap hn-row" id="row-top"><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div></div>
+</div></section>
+
+<section class="hn-sec" id="sec-rev"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6H4v7h5v5M20 6h-6v7h5v5"/></svg> From our guests</h2></div>
+  <div class="properties-grid swipe-wrap hn-row hn-revs" id="row-rev"><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div></div>
+</div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17c2 0 2-1.5 4-1.5S8 17 10 17s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M2 21c2 0 2-1.5 4-1.5S8 21 10 21s2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5M8 13V5a2 2 0 0 1 4 0M16 13V5a2 2 0 0 1 4 0M8 9h8"/></svg> Stays with a pool</h2><a class="hn-all" href="listings.html?type=pool">View all →</a></div>
+  <div class="properties-grid swipe-wrap hn-row" id="row-pool"><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div></div>
+</div></section>
+
+<section class="hn-sec"><div class="wrap"><div class="hn-panel hn-wa">
+  <div style="padding-bottom:34px">
+    <div class="hn-kick">Book on WhatsApp</div>
+    <h2>Send your dates.<br/>Get your villa in one link.</h2>
+    <p>Tell us when you are coming and how many you are. We send you villas that are free, with photos and the full price. Pay 30% on the same link and the dates are yours.</p>
+    <ul class="hn-ticks"><li>No login needed</li><li>Full price, GST included</li><li>Talk to a real person</li></ul>
+    <a class="hn-btn wa" data-wa="Hi StayDekho! Please send me villas for my dates." href="#" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg> Start on WhatsApp</a>
+  </div>
+  <div class="hn-phone" aria-hidden="true">
+    <div class="hn-msg me">Hi! 12 to 14 July, 10 people. Pool chahiye 🙂</div>
+    <div class="hn-msg" id="chat-villa">Here is a villa for your group</div>
+    <div class="hn-msg">Photos, price and booking are all in this link 👆</div>
+    <div class="hn-msg me">Booked! Thank you 🎉</div>
+  </div>
+</div></div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M17 4a4 4 0 0 1 0 8M22 21v-1a6 6 0 0 0-4-5.6"/></svg> Big groups, 10+</h2><a class="hn-all" href="listings.html?guests=10">View all →</a></div>
+  <div class="properties-grid swipe-wrap hn-row" id="row-big"><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div></div>
+</div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/></svg> Easy on the pocket</h2><a class="hn-all" href="listings.html">View all →</a></div>
+  <div class="properties-grid swipe-wrap hn-row" id="row-small"><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div><div class="hn-skel"></div></div>
+</div></section>
+
+<section class="hn-sec"><div class="wrap"><div class="hn-panel hn-how">
+  <div class="hn-kick">Simple from start to end</div>
+  <h2>How StayDekho works</h2>
+  <div class="hn-steps">
+    <div><i>01</i><b>Pick</b><span>Choose dates and a villa, or ask us</span></div>
+    <div><i>02</i><b>Pay 30%</b><span>Your dates are booked, pay the rest later</span></div>
+    <div><i>03</i><b>Arrive</b><span>Our caretaker is there to help</span></div>
+  </div>
+  <div class="hn-nums">
+    <div><b id="n-villas">–</b><span>Stays</span></div>
+    <div><b id="n-guests">–</b><span>Guests in one villa</span></div>
+    <div><b id="n-from">–</b><span>A night, from</span></div>
+  </div>
+</div></div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 3v4M16 3v4M4 10h16"/></svg> What is the plan?</h2></div>
+  <div class="hn-moods">
+    <a class="hn-mood" data-type="pool" href="listings.html?type=pool"><span>Pool days<small>Swim, float, repeat</small></span></a>
+    <a class="hn-mood" data-type="family" href="listings.html?type=family"><span>Family trip<small>Space for every generation</small></span></a>
+    <a class="hn-mood" data-type="party" href="listings.html?type=party"><span>Birthday<small>Room to celebrate</small></span></a>
+    <a class="hn-mood" data-type="bachelor" href="listings.html?type=bachelor"><span>Friends trip<small>The whole gang together</small></span></a>
+  </div>
+</div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Plan your Udaipur trip</h2></div>
+  <div class="hn-guides">
+    <a class="hn-guide" href="udaipur-travel-guide.html"><b>Udaipur travel guide</b><span>What to see, where to eat and how many days you need.</span></a>
+    <a class="hn-guide" href="udaipur-private-pool-villas.html"><b>Private pool villas compared</b><span>Our pool villas side by side, with real prices.</span></a>
+    <a class="hn-guide" href="blog.html"><b>Stories and tips</b><span>Ideas for groups, families and celebrations.</span></a>
+  </div>
+</div></section>
+
+<section class="hn-sec" style="padding-bottom:46px"><div class="wrap">
+  <div class="hn-head" style="justify-content:center"><h2>Good to know</h2></div>
+  <div class="hn-faq"><details open><summary>Do I get the whole villa?</summary><p>Yes. You book the full property or the full floor shown on its page. You do not share it with other guests.</p></details><details><summary>How much do I pay to book?</summary><p>30% now, the rest later. Your booking number and details come to you on WhatsApp.</p></details><details><summary>Can we celebrate a birthday or bachelorette?</summary><p>Yes, many of our villas are good for parties. Tell us your plan first so we can suggest the right one and explain the music timings.</p></details><details><summary>What are the check-in and check-out times?</summary><p>Check-in is usually 12 noon and check-out 10 am. Each villa's page shows its own times. Ask us for early check-in or late check-out.</p></details><details><summary>What does “Name your price” mean?</summary><p>You tell us your dates, group size and the price you have in mind. We reply on WhatsApp with what is possible. It is free and you are not booking anything yet.</p></details></div>
+</div></section>
+</main>
+
+<div id="footer-placeholder"></div>
+
+<button class="hn-pill" id="pill" data-open="search">Where and when?<i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></i></button>
+<nav class="hn-dock" aria-label="Main">
+  <a class="on" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-7h6v7"/></svg>Home</a>
+  <a href="listings.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Villas</a>
+  <button class="big" data-open="offer"><i>₹</i>Your price</button>
+  <a data-wa="Hi StayDekho! I want to enquire about your properties." href="#" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>WhatsApp</a>
+  <a id="dock-me" href="login.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>Login</a>
+</nav>
+
+<dialog class="hn-sheet" id="sheet-search" aria-labelledby="t-search"><form id="form-search" data-dates>
+  <button type="button" class="hn-x" aria-label="Close">×</button>
+  <h2 id="t-search">When are you coming?</h2><p class="sub">Dates are optional. You can look around first.</p>
+  <label class="hn-f">Where<input name="q" placeholder="Udaipur or villa name" autocomplete="off"/></label>
+  <div class="hn-two"><label class="hn-f">Check-in<input type="date" name="checkin"/></label><label class="hn-f">Check-out<input type="date" name="checkout"/></label></div>
+  <label class="hn-f">Guests<select name="guests"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option></select></label>
+  <button class="hn-go"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Show villas</button>
+</form></dialog>
+
+<dialog class="hn-sheet" id="sheet-offer" aria-labelledby="t-offer"><form id="form-offer" data-dates novalidate>
+  <button type="button" class="hn-x" aria-label="Close">×</button>
+  <h2 id="t-offer">Name your price</h2><p class="sub">Tell us what you want to spend. We reply on WhatsApp with what is possible.</p>
+  <div class="hn-two"><label class="hn-f">Check-in<input type="date" name="checkin"/></label><label class="hn-f">Check-out<input type="date" name="checkout"/></label></div>
+  <label class="hn-f">Guests<select name="guests"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option></select></label>
+  <div class="hn-price serif"><span id="offer-price">₹12,000</span> <small>per night, whole place</small></div>
+  <input type="range" name="budget" min="3000" max="50000" step="500" value="12000" aria-label="Your price per night"/>
+  <div class="hn-fit" id="offer-fit" aria-live="polite"></div>
+  <p class="hn-err" id="offer-err" role="alert"></p>
+  <button class="hn-btn wa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg> Send on WhatsApp</button>
+</form></dialog>
+
+<script src="js/config.js?v=20261223"></script>
+<script src="js/api.js?v=20261209s"></script>
+<script src="js/components.js?v=20261223"></script>
+<script src="js/card-photos.js?v=20261224b"></script>
+<script src="js/home-new.js?v=3"></script>
+</body>
+</html>
