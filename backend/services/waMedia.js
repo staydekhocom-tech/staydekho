@@ -2,6 +2,8 @@
 // token, Interakt's links expire. Copy every file to Cloudinary once, so the
 // inbox can show it forever and it survives the provider switch.
 const axios = require('axios');
+const crypto = require('crypto');
+const { Readable } = require('stream');
 const wa = require('./waProvider');
 
 let cloudinary = null;
@@ -14,6 +16,10 @@ try {
 } catch { /* optional */ }
 
 const MAX_BYTES = 25 * 1024 * 1024;
+// Our Cloudinary plan refuses raw files over 10 MB, so a bigger document is
+// stored in pieces: "<url>?parts=3" is that file plus <public_id>.p2 and .p3.
+const PART_BYTES = 9.5 * 1024 * 1024;
+const MAX_PARTS = Math.ceil(MAX_BYTES / PART_BYTES);
 
 function upload(buffer, media_type, filename) {
   // Audio counts as "video" in Cloudinary; documents go up as raw so PDF
@@ -22,9 +28,18 @@ function upload(buffer, media_type, filename) {
     : media_type === 'document' ? 'raw' : 'video';
   const opts = { folder: 'staydekho/whatsapp', resource_type };
   if (resource_type === 'raw' && filename) { opts.public_id = `${Date.now()}-${filename.replace(/[^\w.-]+/g, '_')}`; }
-  return new Promise((resolve, reject) => {
-    cloudinary.uploader.upload_stream(opts, (err, r) => err ? reject(err) : resolve(r.secure_url)).end(buffer);
-  });
+  if (resource_type === 'raw' && buffer.length > PART_BYTES) return uploadParts(buffer, opts);
+  return put(buffer, opts);
+}
+const put = (buffer, opts) => new Promise((resolve, reject) => {
+  cloudinary.uploader.upload_stream(opts, (err, r) => err ? reject(err) : resolve(r.secure_url)).end(buffer);
+});
+async function uploadParts(buffer, opts) {
+  const id = opts.public_id || `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const n = Math.ceil(buffer.length / PART_BYTES);
+  const urls = await Promise.all(Array.from({ length: n }, (_, i) =>
+    put(buffer.subarray(i * PART_BYTES, (i + 1) * PART_BYTES), { ...opts, public_id: i ? `${id}.p${i + 1}` : id })));
+  return `${urls[0]}?parts=${n}`;
 }
 
 async function rehost(msg) {
@@ -66,6 +81,8 @@ function parseCloudinaryUrl(url) {
 // through the signed download API instead of their res.cloudinary.com URL.
 async function openFile(url) {
   const p = cloudinary && parseCloudinaryUrl(url);
+  const parts = p?.resource_type === 'raw' ? Number(String(url).match(/\?parts=(\d{1,2})$/)?.[1] || 1) : 1;
+  if (parts > 1) return openParts(p, parts);
   const tries = [];
   if (p) tries.push(cloudinary.utils.private_download_url(p.public_id, p.format, { resource_type: p.resource_type, type: 'upload', expires_at: Math.floor(Date.now() / 1000) + 300 }));
   tries.push(url);
@@ -77,6 +94,19 @@ async function openFile(url) {
     } catch (e) { lastErr = e; }
   }
   throw new Error(`File not available (${lastErr?.response?.status || lastErr?.message || 'error'})`);
+}
+
+// Joined in memory (25 MB at most) so a missing piece is an error up front,
+// never a cut-off file for the guest.
+async function openParts(p, n) {
+  if (n > MAX_PARTS) throw new Error('File not available (parts)');
+  try {
+    const bufs = await Promise.all(Array.from({ length: n }, (_, i) => axios.get(
+      cloudinary.utils.private_download_url(i ? `${p.public_id}.p${i + 1}` : p.public_id, undefined, { resource_type: 'raw', type: 'upload', expires_at: Math.floor(Date.now() / 1000) + 300 }),
+      { responseType: 'arraybuffer', timeout: 30000, maxContentLength: MAX_BYTES }).then(r => Buffer.from(r.data))));
+    const all = Buffer.concat(bufs);
+    return { stream: Readable.from([all]), contentType: '', length: all.length };
+  } catch (e) { throw new Error(`File not available (${e.response?.status || e.message})`); }
 }
 
 // What the inbox may send, by extension. WhatsApp itself caps video/audio at
@@ -107,13 +137,12 @@ async function uploadForSend(buffer, originalname) {
 }
 
 // Short-lived public link for the provider to fetch a stored file from us.
-const crypto = require('crypto');
 const sig = s => crypto.createHmac('sha256', process.env.JWT_SECRET || 'dev').update('wa-file:' + s).digest('base64url');
 // Interakt reads the file type from the end of the link, so it must end in
 // the real file name ("….pdf"), never in the signature.
 function signFileLink(base, url, mime, filename, hours = 12) {
   const payload = Buffer.from(JSON.stringify({ u: url, m: mime || '', e: Date.now() + hours * 3600e3 })).toString('base64url');
-  const ext = [filename, url].map(x => String(x || '').match(/\.([a-z0-9]{2,5})$/i)?.[1]).find(Boolean) || 'pdf';
+  const ext = [filename, url].map(x => String(x || '').replace(/\?parts=\d+$/, '').match(/\.([a-z0-9]{2,5})$/i)?.[1]).find(Boolean) || 'pdf';
   const name = String(filename || '').replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'file';
   return `${base}/api/wa/f/${payload}.${sig(payload)}/${name}.${ext.toLowerCase()}`;
 }
