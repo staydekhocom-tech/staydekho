@@ -1650,6 +1650,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
       .prop-skel { flex: 0 0 78%; min-width: 260px; }
     }
   </style>
+  <link rel="stylesheet" href="css/cards.css?v=20261224"/>
 </head>
 <body>
 
@@ -2054,7 +2055,9 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 <!-- ── SCRIPTS ────────────────────────────────────────────── -->
 <script src="js/config.js?v=20261223"></script>
 <script src="js/api.js?v=20261209s" onerror="void(0)"></script>
-<script src="js/components.js?v=20261223" onerror="void(0)"></script><script>
+<script src="js/components.js?v=20261223" onerror="void(0)"></script>
+<script src="js/card-photos.js?v=20261224" onerror="void(0)"></script>
+<script>
   /* ── Footer social links from config ── */
   (function wireFooterSocial() {
     const cfg = window.SD || {};
@@ -2469,17 +2472,17 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 
     const renderCards = (props) => props.map(p => `
       <a href="${p.slug ? '/villas/' + p.slug : 'property.html?id=' + p.id}" class="property-card">
-        <div class="card-img-wrap">
-          <img src="${cldUrl(p.main_image, 800)}" alt="${esc(p.title)}" loading="lazy"/>
+        <div class="card-img-wrap" ${window.cardPhotos ? cardPhotos(p) : ''}>
+          <img src="${cldUrl(p.main_image, window.cardImgWidth ? cardImgWidth() : 800)}" alt="${esc(p.title)}" loading="lazy"/>
           ${p.badge ? `<span class="card-badge">${p.badge}</span>` : ''}
         </div>
         <div class="card-body">
           <div class="card-location">${PIN} ${esc(p.location)}</div>
           <div class="card-title">${esc(p.title)}</div>
           <div class="card-meta">
-            <span>${BED} ${p.beds} Beds</span>
-            <span>${BATH} ${p.baths} Baths</span>
-            <span>${USR} Up to ${p.guests}</span>
+            <span>${BED} ${p.beds}<b> Beds</b></span>
+            <span>${BATH} ${p.baths}<b> Baths</b></span>
+            <span>${USR} <b>Up to </b>${p.guests}</span>
           </div>
           <div class="card-footer">
             <div class="card-price">₹${Number(p.price).toLocaleString('en-IN')} <span>/ night</span></div>

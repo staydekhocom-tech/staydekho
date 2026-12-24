@@ -69,6 +69,9 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 ## Public data rule
 - `GET /api/properties*` and the wishlist are public: `forViewer()` in `routes/properties.js` drops `PRIVATE_FIELDS` (owner/caretaker/manager contacts, ical ids) unless the viewer is admin or team with `properties`; `date-prices` returns only date/price/blocked to others. Add any new private Property field to `PRIVATE_FIELDS`. The iCal export link is public too: never put guest names in it.
 
+## Villa cards (website)
+- `js/card-photos.js` + `css/cards.css` (home `#featured-grid`, `listings.html`): up to 6 photos per card, changing by themselves while on screen (phones) or on hover (desktop); off for reduced motion / data saver. Phones show 2 cards side by side. In the home row a swipe moves the row; on listings a swipe on the photo changes the photo.
+
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages
 - **Villa URLs** (2026-12-11): `www.staydekho.com/villas/<slug>`. Vercel rewrite proxies it to `api.staydekho.com/seo/villas/<slug>` (`routes/seo.js`), which fetches the live `property.html` (cached 10 min) and writes that villa's title/description/canonical/LodgingBusiness schema + `<base href="/">` into the HTML, so Google doesn't need JS. `Property.slug` is created once (boot `propertySlug.ensureAll()` + on create) and NEVER changed on rename (links/rankings). `property.html?id=` JS-redirects to the slug URL on the live site; sitemap lists slug URLs. Don't add a static canonical back to property.html.

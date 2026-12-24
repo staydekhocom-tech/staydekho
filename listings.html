@@ -291,6 +291,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
       #scroll-top { bottom: 170px; right: 16px; width: 40px; height: 40px; }
     }
   </style>
+  <link rel="stylesheet" href="css/cards.css?v=20261224"/>
 </head>
 <body>
 
@@ -513,6 +514,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 <script src="js/config.js?v=20261223"></script>
 <script src="js/api.js?v=20261209s"></script>
 <script src="js/components.js?v=20261223"></script>
+<script src="js/card-photos.js?v=20261224"></script>
 <script>
   let currentSort   = 'recommended';
   let allProperties = [];
@@ -553,8 +555,8 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 
     return `
       <a href="${bookUrl}" class="property-card">
-        <div class="card-img-wrap">
-          <img src="${cldUrl(p.main_image, 800) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}" alt="${esc(p.title)}" loading="lazy"
+        <div class="card-img-wrap" ${window.cardPhotos ? cardPhotos(p) : ''}>
+          <img src="${cldUrl(p.main_image, window.cardImgWidth ? cardImgWidth() : 800) || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'}" alt="${esc(p.title)}" loading="lazy"
             onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80'"/>
           <button class="card-wishlist ${wished?'active':''}" data-id="${p.id}"
             onclick="event.preventDefault();toggleWish(this,${p.id})">
@@ -566,9 +568,9 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
           <div class="card-location">${PIN_S} ${esc(p.location)}</div>
           <div class="card-title">${esc(p.title)}</div>
           <div class="card-meta">
-            <span>${BED} ${p.beds} Beds</span>
-            <span>${BATH} ${p.baths} Baths</span>
-            <span>${GUESTS} Upto ${guestMax}</span>
+            <span>${BED} ${p.beds}<b> Beds</b></span>
+            <span>${BATH} ${p.baths}<b> Baths</b></span>
+            <span>${GUESTS} <b>Up to </b>${guestMax}</span>
           </div>
           <div class="card-footer">
             <div class="card-price">₹${Number(p.today_price || p.price).toLocaleString('en-IN')} <span>/ night</span></div>

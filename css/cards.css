@@ -1,0 +1,29 @@
+/* Villa cards: photos that change on their own, and a compact size on phones.
+   Load after the page's own styles. */
+.cp-next { position: absolute; inset: 0; animation: cp-in .7s ease both; }
+@keyframes cp-in { from { opacity: 0; } }
+.cp-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+.cp-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 0 0 2px rgba(0,0,0,.45); transition: background .3s, transform .3s; }
+.cp-dots i.on { background: #fff; transform: scale(1.35); }
+.properties-grid:not(.swipe-wrap) .cp-on { touch-action: pan-y; }
+
+@media (max-width: 700px) {
+  .properties-grid:not(.swipe-wrap) { grid-template-columns: 1fr 1fr !important; gap: 12px; }
+  .properties-grid.swipe-wrap { gap: 12px; margin: 0 -16px; padding: 4px 16px 16px; scroll-padding-left: 16px; }
+  .properties-grid.swipe-wrap > * { flex: 0 0 44vw; min-width: 0; max-width: 210px; scroll-snap-align: start; }
+  .properties-grid .property-card { min-width: 0; border-radius: 14px; }
+  .properties-grid .card-img-wrap { aspect-ratio: 1/1; }
+  .properties-grid .card-body { padding: 10px 11px 12px; gap: 5px; }
+  .properties-grid .card-location { font-size: .7rem; }
+  .properties-grid .card-title { font-size: .84rem; line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .properties-grid .card-meta { gap: 10px; font-size: .74rem; flex-wrap: nowrap; white-space: nowrap; }
+  .properties-grid .card-meta b { display: none; }
+  .properties-grid .card-footer { padding-top: 8px; gap: 4px; }
+  .properties-grid .card-price { font-size: .88rem; white-space: nowrap; }
+  .properties-grid .card-price span { font-size: .68rem; }
+  .properties-grid .card-rating { font-size: .72rem; gap: 3px; white-space: nowrap; }
+  .properties-grid .card-wishlist { top: 7px; right: 7px; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; }
+  .properties-grid .card-badge { top: 8px; left: 8px; font-size: .62rem; padding: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .cp-next { animation: none; } }
+.card-meta b { font-weight: inherit; }
