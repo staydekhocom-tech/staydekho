@@ -70,7 +70,7 @@ Group-stay villa/homestay booking platform, Udaipur, Rajasthan. Read this file a
 - `GET /api/properties*` and the wishlist are public: `forViewer()` in `routes/properties.js` drops `PRIVATE_FIELDS` (owner/caretaker/manager contacts, ical ids) unless the viewer is admin or team with `properties`; `date-prices` returns only date/price/blocked to others. Add any new private Property field to `PRIVATE_FIELDS`. The iCal export link is public too: never put guest names in it.
 
 ## Villa cards (website)
-- `js/card-photos.js` + `css/cards.css` (home `#featured-grid`, `listings.html`): up to 6 photos per card, changing by themselves while on screen (phones) or on hover (desktop); off for reduced motion / data saver. Phones show 2 cards side by side. In the home row a swipe moves the row; on listings a swipe on the photo changes the photo.
+- `js/card-photos.js` + `css/cards.css` (home `#featured-grid`, `listings.html`): up to 7 photos per card, played like a reel while on screen (1.3-1.5s each, slow zoom/drift, 0.35s fade; modelled on thestayeasy.com at Sanskar's request), mixed by photo category, bathrooms left out; off for reduced motion / data saver. Phones show 2 cards side by side. In the home row a swipe moves the row; on listings a swipe on the photo changes the photo.
 
 ## SEO
 - Per-page meta/titles, JSON-LD (LodgingBusiness/FAQPage/TouristDestination), `sitemap-static.xml`, canonical tags already done for main pages

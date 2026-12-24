@@ -1,10 +1,6 @@
 /* Villa cards: photos that change on their own, and a compact size on phones.
    Load after the page's own styles. */
-.cp-next { position: absolute; inset: 0; animation: cp-in .7s ease both; }
-@keyframes cp-in { from { opacity: 0; } }
-.cp-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
-.cp-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.6); box-shadow: 0 0 2px rgba(0,0,0,.45); transition: background .3s, transform .3s; }
-.cp-dots i.on { background: #fff; transform: scale(1.35); }
+.cp-next { position: absolute; inset: 0; }
 .properties-grid:not(.swipe-wrap) .cp-on { touch-action: pan-y; }
 
 @media (max-width: 700px) {
@@ -25,5 +21,4 @@
   .properties-grid .card-wishlist { top: 7px; right: 7px; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0; }
   .properties-grid .card-badge { top: 8px; left: 8px; font-size: .62rem; padding: 4px 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .cp-next { animation: none; } }
 .card-meta b { font-weight: inherit; }
