@@ -161,8 +161,18 @@
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = SD.waUrl(a.dataset.wa); });
   if (typeof isLoggedIn === 'function' && isLoggedIn()) { $('dock-me').href = isAdmin() ? 'admin.html' : 'guest-dashboard.html'; $('dock-me').lastChild.textContent = 'Account'; }
 
-  const pill = () => { const on = scrollY > 330 && innerWidth <= 700; $('pill').classList.toggle('on', on); document.body.classList.toggle('pill', on); };
+  // Phones: the bars leave while someone reads down the page and come back on the first scroll up
+  let lastY = scrollY;
+  const pill = () => {
+    const y = Math.max(0, scrollY), phone = innerWidth <= 768, set = (c, on) => document.body.classList.toggle(c, on);
+    $('pill').classList.toggle('on', y > 330 && innerWidth <= 700); set('pill', y > 330 && innerWidth <= 700);
+    if (!phone || y < 90 || y + innerHeight > document.documentElement.scrollHeight - 40) set('away', false);
+    else if (Math.abs(y - lastY) < 8) return;   // a resting thumb is not a scroll
+    else set('away', y > lastY);
+    lastY = y;
+  };
   addEventListener('scroll', pill, { passive: true }); pill();
+
 
   // ── The chat: the same messages guests get from us (auto-reply, waQuote.buildText, quote link,
   // booking confirmation), for a villa that is really free on those dates, at its real total ──

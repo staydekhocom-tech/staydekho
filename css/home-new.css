@@ -152,9 +152,10 @@
   .hn #scroll-top { display:none !important; }
   .hn-sheet { margin:auto 0 0; width:100vw; border-radius:26px 26px 0 0; }
   .hn-sheet form { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
-  .hn-pill { display:flex; position:fixed; z-index:990; left:14px; right:14px; top:8px; align-items:center; justify-content:space-between; background:#fff; border:1px solid var(--line); border-radius:99px; padding:5px 5px 5px 20px; min-height:52px; font-size:.93rem; color:var(--gray-500); box-shadow:0 8px 26px rgba(74,13,13,.2); transform:translateY(-80px); visibility:hidden; transition:transform .3s, visibility .3s; }
+  .hn-pill { display:block; position:fixed; z-index:990; left:0; right:0; top:0; padding:8px 122px 8px 14px; border:0; background:var(--cream); box-shadow:0 1px 0 var(--line),0 6px 18px rgba(74,13,13,.08); transform:translateY(-110%); visibility:hidden; transition:transform .25s, visibility .25s; }
+  .hn-pill > span { display:flex; align-items:center; justify-content:space-between; background:#fff; border:1px solid var(--line); border-radius:99px; padding:3px 3px 3px 18px; min-height:46px; box-sizing:border-box; font-size:.93rem; color:var(--gray-500); white-space:nowrap; }
   .hn-pill.on { transform:none; visibility:visible; }
-  .hn-pill i { width:42px; height:42px; border-radius:50%; background:var(--red); color:#fff; display:grid; place-items:center; }
+  .hn-pill i { width:38px; height:38px; border-radius:50%; background:var(--red); color:#fff; display:grid; place-items:center; }
   .hn.pill #navbar { transform:translateY(-110%); }
   .hn-dock { display:grid; grid-template-columns:repeat(5,1fr); align-items:end; position:fixed; z-index:980; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.97); border:1px solid var(--line); border-radius:24px; padding:8px 4px; box-shadow:0 10px 34px rgba(74,13,13,.2); }
   .hn-dock > * { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:.68rem; font-weight:600; color:var(--gray-500); text-decoration:none; background:none; border:0; padding:3px 0; min-height:44px; justify-content:flex-end; }
@@ -213,6 +214,10 @@
 .hn .hn-row.gliding { scroll-snap-type:none; }
 /* 15 villas fill four rows without a repeat only if this one opens with three, so its cards are wider */
 @media (min-width:1001px) { .hn #row-top > * { flex-basis:calc((100% - 36px)/3); } }
-@media (max-width:700px) {
-  .hn-pill { right:120px; } .hn.pill #sd-float-cta { top:11px !important; right:12px !important; } .hn.pill #sd-float-cta .sd-fab { width:46px; height:46px; box-shadow:0 8px 26px rgba(74,13,13,.2); }
+@media (max-width:700px) { .hn.pill #sd-float-cta { top:10px !important; right:14px !important; } }
+@media (max-width:768px) {
+  .hn #navbar, .hn #sd-float-cta, .hn-dock { transition:transform .25s, visibility .25s; }
+  .hn.away #navbar, .hn.away #sd-float-cta, .hn.away .hn-pill { transform:translateY(-130%); visibility:hidden; }
+  .hn.away #sd-float-cta { transform:translateY(-70px); } .hn.away .hn-dock { transform:translateY(150%); visibility:hidden; }
 }
+@media (prefers-reduced-motion:reduce) { .hn #navbar, .hn #sd-float-cta, .hn-dock { transition:none; } }
