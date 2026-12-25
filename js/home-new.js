@@ -152,27 +152,75 @@
   const pill = () => { const on = scrollY > 330 && innerWidth <= 700; $('pill').classList.toggle('on', on); document.body.classList.toggle('pill', on); };
   addEventListener('scroll', pill, { passive: true }); pill();
 
-  // ── The sample chat: a different villa each visit, always for a weekend that is still to come ──
-  function chat() {
-    const able = all.filter(p => ownPhoto(p) && cap(p) >= 4); if (!able.length) return;
-    const p = able[Math.floor(Math.random() * able.length)], n = Math.min(10, cap(p)), d = new Date();
-    d.setDate(d.getDate() + 7 + (12 - d.getDay()) % 7);   // a Friday, one to two weeks away
-    const say = x => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), end = new Date(d); end.setDate(d.getDate() + 2);
-    const net = price(p) * 2, total = net + Math.round(net * (price(p) > 7500 ? .18 : .05));   // same GST slab as services/stayQuote.js
-    $('chat-ask').textContent = `Hi StayDekho! ${say(d)} to ${say(end)}, ${n} people. ${pool(p) ? 'Pool chahiye 🙂' : 'Kya free hai? 🙂'}`;
-    $('chat-villa').innerHTML = `<img src="${esc(cldUrl(p.main_image, 480))}" alt=""/>${esc(name(p))}<br/><b>${inr(total)}</b> for 2 nights, GST included`;
-    const box = $('chat'), msgs = [...box.querySelectorAll('.hn-msg')];
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
-    box.classList.add('live');
-    const wait = ms => new Promise(r => setTimeout(r, ms));
-    new IntersectionObserver(async (es, io) => {
-      if (!es.some(e => e.isIntersecting)) return; io.disconnect();
-      for (const m of msgs) {
-        if (!m.classList.contains('me')) { m.classList.add('typing'); await wait(900); m.classList.remove('typing'); }
-        m.classList.add('in'); await wait(m.id === 'chat-villa' ? 1200 : 700);
-      }
-    }, { threshold: .35 }).observe(box);
+  // ── The chat: the same messages guests get from us (auto-reply, waQuote.buildText, quote link,
+  // booking confirmation), for a villa that is really free on those dates, at its real total ──
+  const GOOD = [[/pool/i, 'Private pool', /private/i, 'Swimming pool'], [/jacuzzi/i, 'Jacuzzi'], [/bonfire/i, 'Bonfire'], [/garden|lawn/i, 'Garden'], [/rooftop/i, 'Rooftop'], [/kitchen/i, 'Kitchen'], [/air condition|\bac\b/i, 'AC'], [/wi-?fi/i, 'WiFi']];
+  const perks = p => GOOD.map(([re, label, strict, other]) => {
+    const hit = (p.amenities || []).filter(x => re.test(x));
+    return !hit.length ? '' : strict && !hit.some(x => strict.test(x)) ? other : label;
+  }).filter(Boolean).slice(0, 4);
+  const until = n => { const d = new Date(); d.setDate(d.getDate() + n); return day(0, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); };
+
+  async function freeTrip(p) {
+    const id = p._id || p.id, [{ booked = [] }, { date_prices = [] }] = await Promise.all([get(`/properties/${id}/availability`), get(`/properties/${id}/date-prices`)]);
+    const rate = new Map(date_prices.map(r => [r.date, r]));
+    for (let n = 7 + (12 - new Date().getDay()) % 7; n < 60; n += 7) {   // Fridays, from next week on
+      const nights = [until(n), until(n + 1)], out = until(n + 2);
+      if (booked.some(b => b.checkin < out && b.checkout > nights[0]) || nights.some(d => rate.get(d)?.blocked)) continue;
+      const base = nights.reduce((t, d) => t + Number(rate.get(d)?.price || p.price), 0);
+      return { from: nights[0], to: out, total: base + Math.round(base * (base / 2 > 7500 ? .18 : .05)) };   // GST as in stayQuote.js
+    }
+    return null;
   }
+
+  async function chat() {
+    const box = $('chat'), feed = $('chat-feed');
+    const able = all.filter(p => ownPhoto(p) && cap(p) >= 5).sort(() => Math.random() - .5);
+    let p, t;
+    for (p of able.slice(0, 4)) { t = await freeTrip(p).catch(() => null); if (t) break; }
+    if (!t) return;
+    const on = d => new Date(d + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const guests = Math.min(cap(p), 10), villa = `<b>${esc(name(p))}</b>`, img = shots(p).main_image;
+    const msgs = [
+      [1, 'Hi StayDekho! I want to enquire about your properties.'],
+      [0, 'Thank you for contacting StayDekho 😊<br/>Kindly share<br/><br/>Check-in date:<br/>Check-out date:<br/>Number of adults:<br/>Kids (if any):<br/>Group type: Family / Friends<br/><br/>So I can check availability'],
+      [1, `Check-in ${on(t.from)}<br/>Check-out ${on(t.to)}<br/>${guests} adults, family`],
+      [0, `<img src="${esc(cldUrl(img, 480))}" alt=""/>${villa} 🏡<br/>📅 ${on(t.from)} – ${on(t.to)} · 2 nights · ${guests} guests<br/>🛏️ ${[`${p.beds} bedroom${p.beds == 1 ? '' : 's'}`, ...perks(p).map(esc)].join(' · ')}<br/><br/>💰 Total: <b>${inr(t.total)}</b> (GST included)<br/>Advance to book: ${inr(Math.round(t.total * .3))}`],
+      [0, '📋 <b>Your full quote in one place</b><br/>All photos, amenities, house rules and total price:<span class="hn-link">www.staydekho.com/q/…</span>'],
+      [1, 'Looks good, paid the advance 👍'],
+      [0, `Your booking at ${villa} is confirmed! 🏠<br/><br/>📅 Check-in: ${on(t.from)}<br/>📅 Check-out: ${on(t.to)}<br/>🌙 2 nights | ${guests} guests<br/><br/>Thank you for choosing StayDekho!`],
+    ];
+    const at = ['11:02', '11:03', '11:06', '11:09', '11:09', '11:21', '11:22'];
+    const tick = '<svg width="15" height="10" viewBox="0 0 18 11" fill="none" stroke="#3b9fd8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m1 6 3.500 3.500L11 2M8 8.500l1 1L15.500 2"/></svg>';
+    feed.innerHTML = '<span class="hn-day">Today</span>' + msgs.map(([me, html], i) => `<div class="hn-msg${me ? ' me' : ''}">${html}<time>${at[i]} am${me ? tick : ''}</time></div>`).join('');
+    const items = [...feed.querySelectorAll('.hn-msg')];
+    if (calm.matches || !('IntersectionObserver' in window)) { feed.scrollTop = items[3].offsetTop - 12; return; }
+
+    box.classList.add('live');
+    let seen = false, wake = () => {};
+    new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; if (seen) wake(); }, { threshold: .3 }).observe(box);
+    const wait = async ms => { await new Promise(r => setTimeout(r, ms)); if (!seen) await new Promise(r => { wake = r; }); };
+    const down = to => feed.scrollTo({ top: to, behavior: 'smooth' });
+    await wait(0);
+    for (;;) {
+      for (const [i, m] of items.entries()) {
+        if (!msgs[i][0]) { box.classList.add('typing'); await wait(1300); box.classList.remove('typing'); }
+        m.classList.add('in'); down(m.offsetTop + m.offsetHeight + 12 - feed.clientHeight);
+        await wait(msgs[i][0] ? 1100 : i === 3 ? 4200 : 2600);
+      }
+      await wait(5000);
+      items.forEach(m => m.classList.remove('in')); feed.scrollTop = 0; await wait(600);
+    }
+  }
+
+  // ── Call and WhatsApp live in the header, so they are always at hand and never cover the page ──
+  (function contact(tries = 0) {
+    const cta = $('sd-float-cta'), slot = document.querySelector('.nav-auth-desktop');
+    if (!cta || !slot) { if (tries < 40) setTimeout(contact, 100, tries + 1); return; }
+    const small = matchMedia('(max-width:768px)');
+    const place = () => (small.matches ? document.body.append(cta) : slot.prepend(cta));
+    small.addEventListener('change', place); place();
+  })();
 
   // ── Data ──
   get('/reviews/featured').then(({ reviews = [] }) => {
