@@ -11,13 +11,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,800;1,800&display=swap"/>
   <link rel="stylesheet" href="css/style.css?v=20260922"/>
   <link rel="stylesheet" href="css/cards.css?v=20261224b"/>
-  <link rel="stylesheet" href="css/home-new.css?v=3"/>
+  <link rel="stylesheet" href="css/home-new.css?v=71"/>
 </head>
 <body class="hn">
 <div id="nav-placeholder"></div>
 
 <header class="hn-top"><div class="wrap">
-  <h1 class="hn-h1 serif">Udaipur villas, <em>all yours</em></h1>
+  <h1 class="hn-h1 serif">One villa. <em>All your people.</em></h1>
+  <p class="hn-under">Private villas and homestays in Udaipur, for family and friends</p>
   <div class="hn-tabs">
     <button class="hn-tab on" data-open="search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span><b>Search stays</b><small>Pick dates and guests</small></span></button>
     <button class="hn-tab" data-open="offer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1"/></svg><span><b>Your price <i class="hn-new">NEW</i></b><small>Tell us your budget</small></span></button>
@@ -59,11 +60,16 @@
     <ul class="hn-ticks"><li>No login needed</li><li>Full price, GST included</li><li>Talk to a real person</li></ul>
     <a class="hn-btn wa" data-wa="Hi StayDekho! Please send me villas for my dates." href="#" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg> Start on WhatsApp</a>
   </div>
-  <div class="hn-phone" aria-hidden="true">
-    <div class="hn-msg me">Hi! 12 to 14 July, 10 people. Pool chahiye 🙂</div>
-    <div class="hn-msg" id="chat-villa">Here is a villa for your group</div>
-    <div class="hn-msg">Photos, price and booking are all in this link 👆</div>
-    <div class="hn-msg me">Booked! Thank you 🎉</div>
+  <div class="hn-phone" id="chat" role="img" aria-label="Example WhatsApp chat with StayDekho: a guest sends dates and gets a villa with its full price">
+    <div class="hn-chathead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><img src="images/icons/admin-180.png" alt="" width="38" height="38"/><div><b>StayDekho</b><small>Business account</small></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.900v3a2 2 0 0 1-2.200 2A19.800 19.800 0 0 1 2.100 4.200 2 2 0 0 1 4.100 2h3a2 2 0 0 1 2 1.700c.1 1 .4 1.900.7 2.800a2 2 0 0 1-.5 2.100L8.100 9.900a16 16 0 0 0 6 6l1.300-1.300a2 2 0 0 1 2.100-.4c.9.3 1.800.6 2.800.7a2 2 0 0 1 1.700 2z"/></svg></div>
+    <div class="hn-chat">
+      <div class="hn-msg">Namaste 🙏 Welcome to <b>StayDekho</b>! Private villas in Udaipur, booked directly with the host.</div>
+      <div class="hn-msg me" id="chat-ask">Hi StayDekho! We are 10 people 🙂</div>
+      <div class="hn-msg" id="chat-villa">Here is a villa for your group</div>
+      <div class="hn-msg">See photos and book here 👇<span class="hn-link">www.staydekho.com</span></div>
+      <div class="hn-msg me">Booked! Thank you StayDekho 🎉</div>
+    </div>
+    <div class="hn-type"><span>Message StayDekho</span><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></i></div>
   </div>
 </div></div></section>
 
@@ -85,12 +91,19 @@
     <div><i>02</i><b>Pay 30%</b><span>Your dates are booked, pay the rest later</span></div>
     <div><i>03</i><b>Arrive</b><span>Our caretaker is there to help</span></div>
   </div>
-  <div class="hn-nums">
-    <div><b id="n-villas">–</b><span>Stays</span></div>
-    <div><b id="n-guests">–</b><span>Guests in one villa</span></div>
-    <div><b id="n-from">–</b><span>A night, from</span></div>
-  </div>
 </div></div></section>
+
+<section class="hn-sec"><div class="wrap">
+  <div class="hn-whyhead"><div class="hn-kick">Why StayDekho</div><h2>We are the host.<br/><em>Not just the middleman.</em></h2></div>
+  <div class="hn-why">
+    <div><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></i><h3>Directly managed</h3><p>We run every stay ourselves, so you always know who you are dealing with.</p></div>
+    <div><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></i><h3>Built for groups</h3><p>Your whole family or group stays together under one roof.</p></div>
+    <div><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></i><h3>Clean and ready</h3><p>What you see is what you get, spotless when you arrive.</p></div>
+    <div><i>₹</i><h3>One clear price</h3><p>You see the full amount before you pay. No surprise bill at the end.</p></div>
+    <div><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></i><h3>Personal care</h3><p>Udaipur hospitality. Every booking is a promise from us, not a transaction.</p></div>
+    <div><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></i><h3>Always reachable</h3><p>Call or WhatsApp us before and during your stay.</p></div>
+  </div>
+</div></section>
 
 <section class="hn-sec"><div class="wrap">
   <div class="hn-head"><h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM8 3v4M16 3v4M4 10h16"/></svg> What is the plan?</h2></div>
@@ -124,7 +137,7 @@
   <a class="on" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-7h6v7"/></svg>Home</a>
   <a href="listings.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Villas</a>
   <button class="big" data-open="offer"><i>₹</i>Your price</button>
-  <a data-wa="Hi StayDekho! I want to enquire about your properties." href="#" target="_blank" rel="noopener"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.1-5.4A8.5 8.5 0 1 1 21 11.5z"/></svg>WhatsApp</a>
+  <a href="udaipur-travel-guide.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>Guide</a>
   <a id="dock-me" href="login.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>Login</a>
 </nav>
 
@@ -153,6 +166,6 @@
 <script src="js/api.js?v=20261209s"></script>
 <script src="js/components.js?v=20261223"></script>
 <script src="js/card-photos.js?v=20261224b"></script>
-<script src="js/home-new.js?v=3"></script>
+<script src="js/home-new.js?v=70"></script>
 </body>
 </html>

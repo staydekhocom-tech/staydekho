@@ -84,6 +84,28 @@
   const pill = () => { const on = scrollY > 330 && innerWidth <= 700; $('pill').classList.toggle('on', on); document.body.classList.toggle('pill', on); };
   addEventListener('scroll', pill, { passive: true }); pill();
 
+  // ── The sample chat: a different villa each visit, always for a weekend that is still to come ──
+  function chat() {
+    const able = all.filter(p => ownPhoto(p) && cap(p) >= 4); if (!able.length) return;
+    const p = able[Math.floor(Math.random() * able.length)], n = Math.min(10, cap(p)), d = new Date();
+    d.setDate(d.getDate() + 7 + (12 - d.getDay()) % 7);   // a Friday, one to two weeks away
+    const say = x => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), end = new Date(d); end.setDate(d.getDate() + 2);
+    const net = price(p) * 2, total = net + Math.round(net * (price(p) > 7500 ? .18 : .05));   // same GST slab as services/stayQuote.js
+    $('chat-ask').textContent = `Hi StayDekho! ${say(d)} to ${say(end)}, ${n} people. ${pool(p) ? 'Pool chahiye 🙂' : 'Kya free hai? 🙂'}`;
+    $('chat-villa').innerHTML = `<img src="${esc(cldUrl(p.main_image, 480))}" alt=""/>${esc(name(p))}<br/><b>${inr(total)}</b> for 2 nights, GST included`;
+    const box = $('chat'), msgs = [...box.querySelectorAll('.hn-msg')];
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    box.classList.add('live');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    new IntersectionObserver(async (es, io) => {
+      if (!es.some(e => e.isIntersecting)) return; io.disconnect();
+      for (const m of msgs) {
+        if (!m.classList.contains('me')) { m.classList.add('typing'); await wait(900); m.classList.remove('typing'); }
+        m.classList.add('in'); await wait(m.id === 'chat-villa' ? 1200 : 700);
+      }
+    }, { threshold: .35 }).observe(box);
+  }
+
   // ── Data ──
   get('/reviews/featured').then(({ reviews = [] }) => {
     $('row-rev').innerHTML = reviews.filter(r => r.text).map(r => `<article class="hn-rev">
@@ -101,16 +123,12 @@
     fill('row-pool', all.filter(pool));
     fill('row-big', all.filter(p => cap(p) >= 10).sort((a, b) => cap(b) - cap(a)));
     fill('row-small', all.filter(p => price(p) < 7000 && ownPhoto(p)).sort((a, b) => price(a) - price(b)));
-    $('n-villas').textContent = all.length;
-    $('n-guests').textContent = Math.max(...all.map(cap));
-    $('n-from').textContent = inr(Math.min(...all.map(price)));
     const used = new Set();
     document.querySelectorAll('.hn-mood').forEach(m => {
       const p = all.find(x => ownPhoto(x) && (m.dataset.type === 'pool' ? pool(x) : has(x, m.dataset.type)) && !used.has(x._id));
       if (p) { used.add(p._id); m.insertAdjacentHTML('afterbegin', `<img src="${esc(cldUrl(p.main_image, 480))}" alt="" loading="lazy"/>`); }
     });
-    const demo = all.find(p => pool(p) && ownPhoto(p));
-    if (demo) $('chat-villa').innerHTML = `<img src="${esc(cldUrl(demo.main_image, 480))}" alt=""/>${esc(name(demo))}<br/><b>${inr(price(demo))} / night</b>`;
+    chat();
     fit();
   } catch {
     document.querySelectorAll('.hn-skel').forEach(s => s.remove());
