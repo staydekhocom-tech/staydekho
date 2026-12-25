@@ -32,12 +32,14 @@
         <div class="card-footer"><div class="card-price">${inr(price(p))} <span>/ night</span></div>${Number(p.rating) ? `<div class="card-rating">★ ${Number(p.rating).toFixed(1)}</div>` : ''}</div>
       </div></a>`;
   }
-  const fill = (id, list) => { const el = $(id); el.innerHTML = list.map(card).join(''); el.closest('.hn-sec').hidden = !list.length; };
+  // Each villa shows once on the page, in this one row; the end card leads to the full list.
+  const more = n => `<a class="hn-more" href="listings.html"><b>${n}</b><span>villas in all</span><i>See all →</i></a>`;
+  const fill = (id, list) => { const el = $(id); el.innerHTML = list.map(card).join('') + (list.length ? more(all.length) : '<p class="hn-none">No villa fits this filter yet. <a href="listings.html">See all villas</a></p>'); };
 
   const FILTERS = { all: () => true, pool, big: p => cap(p) >= 10, party: p => has(p, 'party'), small: p => price(p) < 7000 };
   document.querySelectorAll('.hn-chip').forEach(b => b.onclick = () => {
     document.querySelectorAll('.hn-chip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    $('row-top').innerHTML = all.filter(FILTERS[b.dataset.f]).map(card).join(''); $('row-top').scrollLeft = 0;
+    fill('row-top', all.filter(FILTERS[b.dataset.f])); $('row-top').scrollLeft = 0;
   });
 
   // ── Sheets ──
@@ -84,6 +86,20 @@
   const pill = () => { const on = scrollY > 330 && innerWidth <= 700; $('pill').classList.toggle('on', on); document.body.classList.toggle('pill', on); };
   addEventListener('scroll', pill, { passive: true }); pill();
 
+  // ── Where we are: live cities come from the villas, the rest from the admin list ──
+  const city = l => String(l || '').split(',')[0].trim();
+  function places(props, listed) {
+    const live = [...new Set(props.map(p => city(p.location)).filter(Boolean))];
+    const isLive = c => live.some(l => l.toLowerCase().includes(c.toLowerCase()) || c.toLowerCase().includes(l.toLowerCase()));
+    $('dest-live').innerHTML = live.map(c => `<a class="hn-city on" href="listings.html?q=${encodeURIComponent(c)}">${esc(c)}</a>`).join('');
+    const soon = listed.filter(c => c && !isLive(c));
+    $('dest-soon').innerHTML = [...soon, ...soon].map((c, i) => `<span class="hn-city"${i >= soon.length ? ' aria-hidden="true"' : ''}>${esc(c)}</span>`).join('');
+  }
+  const listedCities = get('/site-settings').then(r => {
+    let d = r.settings?.marquee_destinations; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
+    return Array.isArray(d) && d.length ? d : (window.SD?.destinations || []);
+  }).catch(() => window.SD?.destinations || []);
+
   // ── Data ──
   get('/reviews/featured').then(({ reviews = [] }) => {
     $('row-rev').innerHTML = reviews.filter(r => r.text).map(r => `<article class="hn-rev">
@@ -98,10 +114,10 @@
     all = ((await get('/properties')).properties || []).filter(p => p.main_image);
     all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || pool(b) - pool(a));   // real photos first, then pools
     fill('row-top', all);
-    fill('row-pool', all.filter(pool));
-    fill('row-big', all.filter(p => cap(p) >= 10).sort((a, b) => cap(b) - cap(a)));
-    fill('row-small', all.filter(p => price(p) < 7000 && ownPhoto(p)).sort((a, b) => price(a) - price(b)));
+    // Chips that would show nothing are hidden rather than left empty.
+    document.querySelectorAll('.hn-chip').forEach(b => { b.hidden = !all.some(FILTERS[b.dataset.f]); });
     $('n-villas').textContent = all.length;
+    $('n-host').textContent = all.length + '+';
     $('n-guests').textContent = Math.max(...all.map(cap));
     $('n-from').textContent = inr(Math.min(...all.map(price)));
     const used = new Set();
@@ -109,6 +125,7 @@
       const p = all.find(x => ownPhoto(x) && (m.dataset.type === 'pool' ? pool(x) : has(x, m.dataset.type)) && !used.has(x._id));
       if (p) { used.add(p._id); m.insertAdjacentHTML('afterbegin', `<img src="${esc(cldUrl(p.main_image, 480))}" alt="" loading="lazy"/>`); }
     });
+    places(all, await listedCities);
     const demo = all.find(p => pool(p) && ownPhoto(p));
     if (demo) $('chat-villa').innerHTML = `<img src="${esc(cldUrl(demo.main_image, 480))}" alt=""/>${esc(name(demo))}<br/><b>${inr(price(demo))} / night</b>`;
     fit();
