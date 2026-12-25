@@ -161,7 +161,7 @@
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = SD.waUrl(a.dataset.wa); });
   if (typeof isLoggedIn === 'function' && isLoggedIn()) { $('dock-me').href = isAdmin() ? 'admin.html' : 'guest-dashboard.html'; $('dock-me').lastChild.textContent = 'Account'; }
 
-  // Phones: the bars leave while someone reads down the page and come back on the first scroll up
+  // Phones: search, call and WhatsApp stay on top all the way; only the bottom bar leaves while someone reads down the page
   let lastY = scrollY;
   const pill = () => {
     const y = Math.max(0, scrollY), phone = innerWidth <= 768, set = (c, on) => document.body.classList.toggle(c, on);
