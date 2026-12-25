@@ -125,8 +125,8 @@
 .hn-sheet .hn-go, .hn-sheet .hn-btn { width:100%; }
 .hn-err { color:#b42318; font-size:.84rem; font-weight:600; min-height:1.2em; margin:0 0 6px; }
 
-/* Phone: search pill that follows the scroll, and the bottom bar */
-.hn-pill, .hn-dock { display:none; }
+/* Phone: the bottom bar */
+.hn-dock { display:none; }
 
 @media (max-width:1000px) { .hn .hn-row > *, .hn .hn-rev { flex-basis:calc((100% - 36px)/3); } }
 @media (max-width:700px) {
@@ -152,18 +152,13 @@
   .hn #scroll-top { display:none !important; }
   .hn-sheet { margin:auto 0 0; width:100vw; border-radius:26px 26px 0 0; }
   .hn-sheet form { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
-  .hn-pill { display:block; position:fixed; z-index:990; left:0; right:0; top:0; padding:8px 122px 8px 14px; border:0; background:var(--cream); box-shadow:0 1px 0 var(--line),0 6px 18px rgba(74,13,13,.08); visibility:hidden; transition:visibility 0s .25s; }
-  .hn-pill > span { display:flex; align-items:center; justify-content:space-between; background:#fff; border:1px solid var(--line); border-radius:99px; padding:3px 3px 3px 18px; min-height:46px; box-sizing:border-box; font-size:.93rem; color:var(--gray-500); white-space:nowrap; }
-  .hn-pill.on { visibility:visible; transition-delay:0s; }
-  .hn-pill i { width:38px; height:38px; border-radius:50%; background:var(--red); color:#fff; display:grid; place-items:center; }
-  .hn.pill #navbar { transform:translateY(-110%); }
   .hn-dock { display:grid; grid-template-columns:repeat(5,1fr); align-items:end; position:fixed; z-index:980; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.97); border:1px solid var(--line); border-radius:24px; padding:8px 4px; box-shadow:0 10px 34px rgba(74,13,13,.2); }
   .hn-dock > * { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:.68rem; font-weight:600; color:var(--gray-500); text-decoration:none; background:none; border:0; padding:3px 0; min-height:44px; justify-content:flex-end; }
   .hn-dock .on { color:var(--red); }
   .hn-dock .big { color:var(--red); font-weight:800; }
   .hn-dock .big i { width:58px; height:58px; margin-top:-34px; border-radius:50%; border:4px solid #fff; background:linear-gradient(145deg,#b32a2a,var(--red-dark)); color:#fff; font:800 1.5rem Inter,sans-serif; display:grid; place-items:center; box-shadow:0 8px 20px rgba(139,23,23,.4); }
 }
-@media (prefers-reduced-motion:reduce) { .hn-skel { animation:none; } .hn-pill, .hn-mood img { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .hn-skel { animation:none; } .hn-mood img { transition:none; } }
 .hn-who { text-transform:capitalize; }
 
 .hn-under { text-align:center; margin:-8px 0 18px; color:var(--gray-600); font-size:1rem; line-height:1.45; }
@@ -190,16 +185,16 @@
 .live .hn-msg { visibility:hidden; } .live .hn-msg.in { visibility:visible; animation:msgin .3s ease-out; } @keyframes msgin { from { opacity:0; transform:translateY(10px); } }
 
 /* Call and WhatsApp sit in the header, not over the page */
+.hn > #sd-float-cta { display:none; }   /* until it is in the header */
 .hn #sd-float-cta { position:static; flex-direction:row; gap:8px !important; } .hn .nav-auth-desktop { display:flex; align-items:center; gap:10px; }
 .hn #sd-float-cta .sd-fab { width:auto; height:42px; padding:0 16px; gap:7px; border-radius:99px; box-shadow:none; justify-content:center; font-size:.86rem; box-sizing:border-box; transition:background .2s; } .hn #sd-float-cta .sd-fab svg { width:18px; height:18px; }
 .hn #sd-float-cta .sd-fab-label { max-width:none; opacity:1; } .hn #sd-float-cta .sd-fab::after { display:none; }
 .hn #sd-float-cta .sd-fab-wa { background:#138a49; color:#fff; } .hn #sd-float-cta .sd-fab-wa:hover { background:#0f733c; }
 .hn #sd-float-cta .sd-fab-call { background:#fff; color:var(--red); border:1px solid #e6c3ba; } .hn #sd-float-cta .sd-fab-call:hover { background:#fdeee9; }
 @media (max-width:768px) {
-  .hn #sd-float-cta { position:fixed; z-index:1001; top:10px !important; right:64px !important; bottom:auto !important; }
+  .hn #sd-float-cta { margin-left:auto; } .hn #navbar .nav-inner, .hn #navbar.nav-scrolled .nav-inner { box-sizing:border-box; height:62px; padding:0 18px 0 24px; }
   .hn #sd-float-cta .sd-fab { width:42px; padding:0; } .hn #sd-float-cta .sd-fab-label { display:none; }
   .hn #sd-float-cta .sd-fab svg { width:20px; height:20px; }
-  .hn:has(.mobile-nav-drawer.open) #sd-float-cta { display:none; }
 }
 
 /* Footer with our name written large across the end */
@@ -214,9 +209,8 @@
 .hn .hn-row.gliding { scroll-snap-type:none; }
 /* 15 villas fill four rows without a repeat only if this one opens with three, so its cards are wider */
 @media (min-width:1001px) { .hn #row-top > * { flex-basis:calc((100% - 36px)/3); } }
-@media (max-width:700px) { .hn.pill #sd-float-cta { top:10px !important; right:14px !important; } }
 @media (max-width:768px) {
-  .hn #navbar, .hn #sd-float-cta, .hn-dock { transition:transform .25s, visibility .25s; }
+  .hn-dock { transition:transform .25s, visibility .25s; }
   .hn.away .hn-dock { transform:translateY(150%); visibility:hidden; }
 }
-@media (prefers-reduced-motion:reduce) { .hn #navbar, .hn #sd-float-cta, .hn-dock { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .hn-dock { transition:none; } }

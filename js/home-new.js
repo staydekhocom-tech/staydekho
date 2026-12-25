@@ -161,17 +161,16 @@
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = SD.waUrl(a.dataset.wa); });
   if (typeof isLoggedIn === 'function' && isLoggedIn()) { $('dock-me').href = isAdmin() ? 'admin.html' : 'guest-dashboard.html'; $('dock-me').lastChild.textContent = 'Account'; }
 
-  // Phones: search, call and WhatsApp stay on top all the way; only the bottom bar leaves while someone reads down the page
+  // Phones: the header stays on top; only the bottom bar leaves while someone reads down the page
   let lastY = scrollY;
-  const pill = () => {
-    const y = Math.max(0, scrollY), phone = innerWidth <= 768, set = (c, on) => document.body.classList.toggle(c, on);
-    $('pill').classList.toggle('on', y > 330 && innerWidth <= 700); set('pill', y > 330 && innerWidth <= 700);
-    if (!phone || y < 90 || y + innerHeight > document.documentElement.scrollHeight - 40) set('away', false);
+  const dock = () => {
+    const y = Math.max(0, scrollY), phone = innerWidth <= 768, away = on => document.body.classList.toggle('away', on);
+    if (!phone || y < 90 || y + innerHeight > document.documentElement.scrollHeight - 40) away(false);
     else if (Math.abs(y - lastY) < 8) return;   // a resting thumb is not a scroll
-    else set('away', y > lastY);
+    else away(y > lastY);
     lastY = y;
   };
-  addEventListener('scroll', pill, { passive: true }); pill();
+  addEventListener('scroll', dock, { passive: true }); dock();
 
 
   // ── The chat: the same messages guests get from us (auto-reply, waQuote.buildText, quote link,
@@ -240,7 +239,7 @@
     const cta = $('sd-float-cta'), slot = document.querySelector('.nav-auth-desktop');
     if (!cta || !slot) { if (tries < 40) setTimeout(contact, 100, tries + 1); return; }
     const small = matchMedia('(max-width:768px)');
-    const place = () => (small.matches ? document.body.append(cta) : slot.prepend(cta));
+    const place = () => (small.matches ? slot.after(cta) : slot.prepend(cta));
     small.addEventListener('change', place); place();
   })();
 
