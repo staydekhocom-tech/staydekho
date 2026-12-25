@@ -21,15 +21,27 @@
   const ownPhoto = p => /res\.cloudinary\.com/.test(p.main_image || '');
   const name = p => String(p.title || p.name).split('|')[0].replace(/\s+by staydekho\s*$/i, '').trim();
 
-  // The Kanhaiya listings share a building and a cover photo, so each one shows its own photos here
+  // Card photos picked by eye, because most photos carry the category "Exterior" in admin: the pool first,
+  // then the best interiors and bedrooms. One deleted in admin is skipped; a villa not listed keeps its own order.
   const SHOTS = {
-    'kanhaiya-homestay-4bhk-entire-ground-floor-udaipur': ['rahwbm3wjeskdq2d0mgz', 'vsirguecs4dqylyq0ckh', 'opgn27rj9f28lk3yozfj', 'uyjvg2tdewoybnifspej'],
-    'kanhaiya-homestay-4bhk-first-floor-suite-udaipur': ['fcfiggzpkkc4xforyna3', 'haunvlsu0k0fgcien9ey', 'xgoaegchzjpy2dxfstnk', 's05dv7ryhnceqm5kmkvn'],
-    'kanhaiya-homestay-8bhk-entire-villa-udaipur': ['avbml161wrwyjhbykaiv', 'dztftykzsoa7z6iiu2lt', 'a587g4w3mzpv1mljahbh', 'uoqkdntsrw1kmawgyqib'],
+    '2-bhk-private-pool-villa-in-badi-udaipur': ['szwwsmykhgzfrw8yhiac', 'iilhc8m25rv4yfnu6guc', 'xocitom9fue84m6brzwz', 'dzmggopgjuqtp3kr0jv2', 'iygwh0fbqmvtkum2ckd4'],
+    '4bhk-jungle-escape-udaipur': ['w7tpslx4ueck01ttx37f', 'druvriweduystbbdviqt', 'stamb8wpepazeupprhc3', 'bnrmnvvh5udgpfaodbzk', 'lfy5frp25mdh6dniz8ng'],
+    'rooftop-reserve-udaipur': ['qk9vqubld7ab2jywa0vs', 'zowiuhhfcng3lsx34acf', 'zj9zdhiuixvfl72qyzlx', 'yt4rjsn1e83zzlm37sho', 'twvtgcgjrs0ejvx51trw'],
+    'hilltop-haven-udaipur': ['nmxojwash8ofascxtyrr', 'iuu31ysu0oztgxzdiahe', 'mdnfoxeppbfnagxsg4dw', 'yf33gh9vjcr6uc0o7jxo', 'wrmfiwxfl0cpvyypmfeb', 'mobkcigxyx9lxqmccdmn', 'ts4cjdfxymj0cjs4dek8'],
+    'indra-valley-udaipur': ['tsviyw7evj821dgmqeqq', 'tz353njfzqhcud0wjxff', 'j6u9bztlawwnur30eubm'],
+    'jawai-dam-stay': ['j6dl9q9zpibyxzb2aw0n', 'lyfeqdnakoojf3ymj0sn', 'ybtnzqdzocuzx0twcw3j', 'yczm7g009rlsanoq644o'],
+    'gruham-stays-udaipur': ['ht06iwtfvqrjmhu0kfuz', 'u1gadrgzt0fl6mfvnwk3', 'y2ulr9lkhavcus8qh7wr', 'smcgqipym0mi8muis1xc'],
+    'karni-nivvas-udaipur': ['qhhla9kravwie8uykkdb', 'p2aj8fh98jj9vxz3guom', 'jefxhhk593newdc6aen8', 'gvin9xgpqqzedfd5zxtj'],
+    'kanhaiya-homestay-4bhk-entire-ground-floor-udaipur': ['rahwbm3wjeskdq2d0mgz', 'vsirguecs4dqylyq0ckh', 'uyjvg2tdewoybnifspej', 'jw85kpmce3t6g0q50zrv'],
+    'kanhaiya-homestay-4bhk-first-floor-suite-udaipur': ['fcfiggzpkkc4xforyna3', 'tolxqzntlzs2shxhcg93', 'xgoaegchzjpy2dxfstnk', 'haunvlsu0k0fgcien9ey', 's05dv7ryhnceqm5kmkvn'],
+    'kanhaiya-homestay-8bhk-entire-villa-udaipur': ['avbml161wrwyjhbykaiv', 'a587g4w3mzpv1mljahbh', 'rkmxdqoiyteapmwptdco', 'uhpatxxz9lpyhhtgvrbf', 'idmkephaswydgbik7q95', 'gxkgkdgmyt8lcrxocwiu'],
+    '2bhk-city-centre-private-floor-udaipur': ['gdoha171rrljif4ehzuu', 'kxm5jjh0itlqdnyjp3bf', 'dcoj6gldzhb4hhtvwoc0', 'e00p0qkpm6ng2hnhqrjz'],
+    'saptlata-villa-2bhk-udaipur': ['wqnevbszexp5e1sqfncd', 'ekzi6jixurdyqpz90szn', 'vlatpqwwb96qwrc4kdwk', 'udz5eqxy3ssjoxz3au1b'],
+    'amloak-house-udaipur': ['spj4npceksqse4umrll3', 'a64xk4jecagyoioahfi0', 'omlt1hmktzohagkf1zzy', 'qyi28pdd8mpw4zxxah09'],
   };
   function shots(p) {
     const list = (SHOTS[p.slug] || []).map(id => (p.images || []).find(u => String(u).includes(id))).filter(Boolean);
-    return list.length > 1 ? { ...p, main_image: list[0], images: list } : p;
+    return list.length > 1 ? { ...p, main_image: list[0], images: list, categorized_images: [] } : p;
   }
   function card(q) {
     const p = shots(q);
