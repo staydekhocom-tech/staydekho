@@ -200,3 +200,6 @@
   .hn #sd-float-cta { bottom:calc(122px + env(safe-area-inset-bottom)) !important; right:12px !important; padding:5px; } .hn #sd-float-cta .sd-fab { width:44px; height:44px; }
 }
 @media (min-width:701px) { .hn-wa > div:first-child { align-self:center; } .hn-wa h2 { font-size:clamp(1.8rem,3.2vw,2.7rem); } .hn-wa p { font-size:1.05rem; } }
+.hn .hn-row.gliding { scroll-snap-type:none; }
+/* 15 villas fill four rows without a repeat only if this one opens with three, so its cards are wider */
+@media (min-width:1001px) { .hn #row-top > * { flex-basis:calc((100% - 36px)/3); } }

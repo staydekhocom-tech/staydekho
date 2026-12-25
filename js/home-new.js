@@ -12,7 +12,7 @@
   const BATH = svg('<path d="M9 6 6.5 3.5C5 2.5 4 3.3 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M2 12h20"/>');
   const USR = svg('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>');
 
-  let all = [];
+  let all = [], top = [];
   const price = p => Number(p.today_price || p.price);
   const cap = p => Number(p.max_guests || p.guests) || 0;
   const has = (p, t) => (p.property_types || []).includes(t);
@@ -21,7 +21,18 @@
   const ownPhoto = p => /res\.cloudinary\.com/.test(p.main_image || '');
   const name = p => String(p.title || p.name).split('|')[0].replace(/\s+by staydekho\s*$/i, '').trim();
 
-  function card(p) {
+  // The Kanhaiya listings share a building and a cover photo, so each one shows its own photos here
+  const SHOTS = {
+    'kanhaiya-homestay-4bhk-entire-ground-floor-udaipur': ['rahwbm3wjeskdq2d0mgz', 'vsirguecs4dqylyq0ckh', 'opgn27rj9f28lk3yozfj', 'uyjvg2tdewoybnifspej'],
+    'kanhaiya-homestay-4bhk-first-floor-suite-udaipur': ['fcfiggzpkkc4xforyna3', 'haunvlsu0k0fgcien9ey', 'xgoaegchzjpy2dxfstnk', 's05dv7ryhnceqm5kmkvn'],
+    'kanhaiya-homestay-8bhk-entire-villa-udaipur': ['avbml161wrwyjhbykaiv', 'dztftykzsoa7z6iiu2lt', 'a587g4w3mzpv1mljahbh', 'uoqkdntsrw1kmawgyqib'],
+  };
+  function shots(p) {
+    const list = (SHOTS[p.slug] || []).map(id => (p.images || []).find(u => String(u).includes(id))).filter(Boolean);
+    return list.length > 1 ? { ...p, main_image: list[0], images: list } : p;
+  }
+  function card(q) {
+    const p = shots(q);
     const tag = ownPool(p) ? 'Private pool' : pool(p) ? 'Pool' : cap(p) >= 12 ? 'Big group' : '';
     return `<a class="property-card" href="${p.slug ? (local ? 'https://www.staydekho.com' : '') + '/villas/' + esc(p.slug) : 'property.html?id=' + esc(p.id || p._id)}">
       <div class="card-img-wrap" ${cardPhotos(p)}><img src="${esc(cldUrl(p.main_image, cardImgWidth()))}" alt="${esc(name(p))}" loading="lazy"/>${tag ? `<span class="hn-tag">${tag}</span>` : ''}</div>
@@ -32,12 +43,69 @@
         <div class="card-footer"><div class="card-price">${inr(price(p))} <span>/ night</span></div>${Number(p.rating) ? `<div class="card-rating">★ ${Number(p.rating).toFixed(1)}</div>` : ''}</div>
       </div></a>`;
   }
-  const fill = (id, list) => { const el = $(id); el.innerHTML = list.map(card).join(''); el.closest('.hn-sec').hidden = !list.length; };
+  const fill = (id, list) => { const el = $(id); el.innerHTML = list.map(card).join(''); el.closest('.hn-sec').hidden = !list.length; glide(el); };
+
+  // Rows may share villas, but what you see first in each row is not in any other row.
+  // The rows with the fewest choices pick first, starting with villas that fit nowhere else.
+  function openings(rows, show = 4) {
+    const used = new Set(), out = {}, fits = p => rows.filter(r => r.list.includes(p)).length;
+    [...rows].sort((a, b) => a.list.length - b.list.length).forEach(r => {
+      const own = new Set(r.list.filter(p => !used.has(p)).sort((a, b) => fits(a) - fits(b)).slice(0, show));
+      own.forEach(p => used.add(p));
+      out[r.id] = [...r.list.filter(p => own.has(p)), ...r.list.filter(p => !own.has(p))];
+    });
+    return out;
+  }
+
+  // ── Rows that move on their own: a slow, endless line. It waits while someone touches, hovers or tabs through it ──
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const lines = new Map();
+  const near = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
+    const l = lines.get(e.target); if (!l) return;
+    if (e.isIntersecting && !l.on) l.hold = Math.max(l.hold, performance.now() + 2500);   // let the first view be seen
+    l.on = e.isIntersecting;
+  }), { threshold: .4 });
+  function glide(el) {
+    el.scrollLeft = 0; el.classList.remove('gliding');
+    const l = lines.get(el) || { on: false, over: false, tab: false };
+    l.x = 0; l.hold = performance.now() + 2500; l.w = 0;
+    if (calm.matches || !near || el.scrollWidth <= el.clientWidth + 8) { lines.delete(el); near && near.unobserve(el); return; }
+    const first = [...el.children];
+    first.forEach(c => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.tabIndex = -1; el.append(k); });
+    el.classList.add('gliding');
+    l.w = () => el.children[first.length].offsetLeft - el.children[0].offsetLeft;
+    if (!lines.has(el)) {
+      lines.set(el, l); near.observe(el);
+      if (!el.dataset.wired) {
+        el.dataset.wired = 1;
+        const me = () => lines.get(el) || {}, wait = () => { me().hold = performance.now() + 3500; };
+        ['touchstart', 'touchmove', 'touchend', 'wheel'].forEach(t => el.addEventListener(t, wait, { passive: true }));
+        el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') me().over = true; });
+        el.addEventListener('pointerleave', () => { me().over = false; });
+        el.addEventListener('focusin', e => { me().tab = e.target.matches(':focus-visible'); });
+        el.addEventListener('focusout', () => { me().tab = false; });
+      }
+    }
+  }
+  let last = 0;
+  requestAnimationFrame(function step(now) {
+    const dt = Math.min(50, now - last); last = now;
+    lines.forEach((l, el) => {
+      if (!l.on) return;
+      const at = el.scrollLeft, w = l.w();
+      if (Math.abs(at - l.x) > 2) { l.x = at; l.hold = Math.max(l.hold, now + 1500); }   // someone moved it, or it is still coasting
+      if (l.x >= w) { l.x -= w; el.scrollLeft = l.x; }
+      if (l.over || l.tab || now < l.hold) return;
+      l.x += dt * (innerWidth <= 700 ? .024 : .032);
+      el.scrollLeft = l.x;
+    });
+    requestAnimationFrame(step);
+  });
 
   const FILTERS = { all: () => true, pool, big: p => cap(p) >= 10, party: p => has(p, 'party'), small: p => price(p) < 7000 };
   document.querySelectorAll('.hn-chip').forEach(b => b.onclick = () => {
     document.querySelectorAll('.hn-chip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    $('row-top').innerHTML = all.filter(FILTERS[b.dataset.f]).map(card).join(''); $('row-top').scrollLeft = 0;
+    fill('row-top', b.dataset.f === 'all' ? top : all.filter(FILTERS[b.dataset.f]));
   });
 
   // ── Sheets ──
@@ -118,11 +186,15 @@
 
   try {
     all = ((await get('/properties')).properties || []).filter(p => p.main_image);
-    all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || pool(b) - pool(a));   // real photos first, then pools
-    fill('row-top', all);
-    fill('row-pool', all.filter(pool));
-    fill('row-big', all.filter(p => cap(p) >= 10).sort((a, b) => cap(b) - cap(a)));
-    fill('row-small', all.filter(p => price(p) < 7000 && ownPhoto(p)).sort((a, b) => price(a) - price(b)));
+    all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || (cap(b) > 3) - (cap(a) > 3) || pool(b) - pool(a));   // real photos first, group stays, then pools
+    const by = f => all.filter(FILTERS[f]), show = openings([
+      { id: 'top', list: all },
+      { id: 'pool', list: by('pool') },
+      { id: 'big', list: by('big').sort((a, b) => cap(b) - cap(a)) },
+      { id: 'small', list: by('small').sort((a, b) => ownPhoto(b) - ownPhoto(a) || price(a) - price(b)) },
+    ]);
+    top = show.top;
+    for (const id in show) fill('row-' + id, show[id]);
     const used = new Set();
     document.querySelectorAll('.hn-mood').forEach(m => {
       const p = all.find(x => ownPhoto(x) && (m.dataset.type === 'pool' ? pool(x) : has(x, m.dataset.type)) && !used.has(x._id));
