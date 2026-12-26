@@ -168,7 +168,8 @@ const api = {
     return request('POST', '/bookings', b);
   },
   bookingClash: (property_id, checkin, checkout) => request('GET', '/admin/booking-clash?' + new URLSearchParams({ property_id, checkin, checkout })),
-  updateBookingStatus: (id, status) => request('PUT',    `/bookings/${id}/status`, { status }),
+  updateBookingStatus: (id, status, opts) => request('PUT', `/bookings/${id}/status`, { ...opts, status }),
+  cancelInfo:          (id)         => request('GET',    `/bookings/${id}/cancel-info`),
   markBalancePaid:     (id)         => request('PUT',    `/bookings/${id}/balance-paid`, {}),
   cancelBooking:       (id)         => request('DELETE', `/bookings/${id}`),
 

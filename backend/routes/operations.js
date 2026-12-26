@@ -6,7 +6,7 @@ const {
   blockCalendarForBooking, unblockCalendarIfFree,
   createCleaningTaskForCheckout, notifyGuestBookingCreated, notifyGuestBookingCancelled,
 } = require('../services/bookingAutomation');
-const { notifyTeamNewBooking, notifyTeamBookingCancelled } = require('../services/whatsapp');
+const { notifyTeamNewBooking, notifyTeamBookingCancelled, notifyGuestCancelledWA } = require('../services/whatsapp');
 const { bookingClash } = require('../services/stayQuote');
 
 // Auth is checked per-route below: financial routes stay adminOnly, cleaning
@@ -193,8 +193,9 @@ router.put('/bookings-log/:id', adminOnly, async (req, res) => {
     if (updated.status === 'cancelled') {
       unblockCalendarIfFree(existing.property_id, existing.checkin, existing.checkout, existing._id).catch(e => console.error(e.message));
       const prop = await Property.findById(existing.property_id).lean().catch(() => null);
-      if (updated.guest_phone) {
+      if (updated.guest_phone && existing.status !== 'cancelled') {
         notifyGuestBookingCancelled(updated, prop?.name || '').catch(e => console.error(e.message));
+        notifyGuestCancelledWA(updated, prop?.name || '').catch(e => console.error(e.message));
       }
       // WhatsApp: cancel hone pe bhi team ko batao (sirf pehli baar)
       if (existing.status !== 'cancelled') {

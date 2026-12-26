@@ -10,7 +10,7 @@ const { stayOf } = require('../services/addons');
 const { addonLines } = require('../services/invoiceDoc');
 const { sendEmail, bookingCancelledHtml } = require('../services/email');
 const { blockCalendarForBooking, unblockCalendarIfFree, createCleaningTaskForCheckout, notifyGuestBookingCancelled } = require('../services/bookingAutomation');
-const { notifyTeamBookingCancelled, notifyGuestPaymentReceived } = require('../services/whatsapp');
+const { notifyTeamBookingCancelled, notifyGuestPaymentReceived, notifyGuestCancelledWA } = require('../services/whatsapp');
 
 function getRazorpay() {
   const key_id     = process.env.RAZORPAY_KEY_ID;
@@ -225,6 +225,26 @@ router.put('/:id/balance-paid', protect, adminOnly, async (req, res) => {
   }
 });
 
+// Money that goes back through Razorpay if this booking is cancelled with a refund.
+const refundable = async b => (b && b.status === 'confirmed'
+  ? Payment.findOne({ booking_id: b._id, status: 'captured', razorpay_payment_id: { $nin: [null, ''] } }).lean() : null);
+
+// GET /api/bookings/:id/cancel-info — what cancelling will do, shown before it is confirmed
+router.get('/:id/cancel-info', protect, teamOrAdmin('bookings'), async (req, res) => {
+  try {
+    const b = await Booking.findById(req.params.id).lean();
+    if (!b) return res.status(404).json({ error: 'Booking not found' });
+    const prop = await Property.findById(b.property_id).select('name owner_phone caretaker_phone manager_phone').lean() || {};
+    const pay = await refundable(b), admin = req.user.role === 'admin';
+    res.json({
+      guest: b.guest_name, property: prop.name || '', checkin: b.checkin, checkout: b.checkout, status: b.status,
+      online: !!pay, refund_amount: pay && admin ? Math.round(pay.amount / 100) : null,
+      guest_wa: !!b.guest_phone && ['direct', 'walkin'].includes(b.platform || 'direct'), guest_other: !!(b.guest_phone || b.guest_email),
+      team: [prop.owner_phone && 'owner', prop.caretaker_phone && 'caretaker', prop.manager_phone && 'manager'].filter(Boolean),
+    });
+  } catch (err) { serverError(res, err, 'bookings'); }
+});
+
 // PUT /api/bookings/:id/status  — admin update status
 router.put('/:id/status', protect, teamOrAdmin('bookings'), async (req, res) => {
   const { status } = req.body;
@@ -239,27 +259,39 @@ router.put('/:id/status', protect, teamOrAdmin('bookings'), async (req, res) => 
       const clash = await require('../services/stayQuote').bookingClash(prev.property_id, prev.checkin, prev.checkout, prev._id);
       if (clash) return res.status(409).json({ error: clash, code: 'dates_taken' });
     }
-    await Booking.findByIdAndUpdate(req.params.id, { status });
+    // A refund can't be taken back, so it is never sent without someone choosing it.
+    const pay = status === 'cancelled' ? await refundable(prev) : null;
+    if (pay && req.user.role !== 'admin')
+      return res.status(403).json({ error: 'The guest paid online. Ask an admin to cancel this booking, they decide about the refund.', code: 'refund_admin' });
+    if (pay && typeof req.body.refund !== 'boolean')
+      return res.status(409).json({ error: 'The guest paid online. Refresh the page, then choose refund or no refund.', code: 'refund_choice' });
 
-    // Auto-refund when admin cancels a previously confirmed booking
+    // Two clicks (or two people) cancel once: messages and refund go out once.
+    if (status === 'cancelled') {
+      const first = await Booking.findOneAndUpdate({ _id: req.params.id, status: { $ne: 'cancelled' } }, { status }).lean();
+      if (!first) return res.json({ message: 'Already cancelled', status, refund_initiated: false });
+    } else await Booking.findByIdAndUpdate(req.params.id, { status });
+
     let refund = null;
-    if (status === 'cancelled' && prev && prev.status === 'confirmed') {
-      refund = await initiateRefund(req.params.id);
-    }
+    if (pay && req.body.refund) refund = await initiateRefund(req.params.id);
 
     // ── Automation chain ──
     if (prev) {
       if (status === 'cancelled') {
         unblockCalendarIfFree(prev.property_id, prev.checkin, prev.checkout, prev._id).catch(e => console.error(e.message));
         const prop = await Property.findById(prev.property_id).lean().catch(() => null);
-        notifyGuestBookingCancelled(prev, prop?.name || '').catch(e => console.error(e.message));
+        if (req.body.tell_guest !== false) {
+          notifyGuestBookingCancelled(prev, prop?.name || '').catch(e => console.error(e.message));
+          notifyGuestCancelledWA(prev, prop?.name || '').catch(e => console.error(e.message));
+        }
+        if (req.body.tell_team !== false) notifyTeamBookingCancelled(prev, prop || {}).catch(e => console.error('Cancel notify error:', e.message));
       } else if (status === 'confirmed') {
         blockCalendarForBooking(prev.property_id, prev.checkin, prev.checkout).catch(e => console.error(e.message));
         createCleaningTaskForCheckout(prev.property_id, prev.checkout).catch(e => console.error(e.message));
       }
     }
 
-    res.json({ message: 'Status updated', status, refund_initiated: !!refund });
+    res.json({ message: 'Status updated', status, refund_initiated: !!refund, refund_failed: !!(pay && req.body.refund && !refund) });
   } catch (err) {
     serverError(res, err, 'bookings');
   }
@@ -501,6 +533,10 @@ router.get('/:id/invoice', async (req, res) => {
     </div>
   </div>
 
+  ${row.billing ? `<div class="info-box" style="margin-bottom:16px">
+    <h4>GST Bill For</h4>
+    ${[['Company', row.billing.name], ['GSTIN', row.billing.gstin], ['Address', row.billing.address]].filter(x => x[1]).map(x => `<div class="info-row"><span class="lbl">${x[0]}</span><span class="val">${x[1]}</span></div>`).join('')}
+  </div>` : ''}
   <!-- ── CHARGES TABLE ── -->
   <table>
     <thead>
@@ -793,7 +829,7 @@ router.delete('/:id', protect, async (req, res) => {
       unblockCalendarIfFree(cancelled.property_id._id, cancelled.checkin, cancelled.checkout, cancelled._id)
         .catch(e => console.error('Calendar unblock error:', e.message));
       Property.findById(cancelled.property_id._id).lean()
-        .then(prop => notifyTeamBookingCancelled(cancelled, prop || {}))
+        .then(prop => { notifyGuestCancelledWA(cancelled, prop?.name || '').catch(() => {}); return notifyTeamBookingCancelled(cancelled, prop || {}); })
         .catch(e => console.error('Cancel notify error:', e.message));
     }
 

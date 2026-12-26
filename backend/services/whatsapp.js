@@ -102,6 +102,23 @@ async function notifyTeamBookingCancelled(booking, property) {
   ]).catch(() => {});
 }
 
+// ── Guest: booking cancelled ─────────────────────────────
+// Needs the template staydekho_guest_cancelled (Utility, English) approved on
+// the notification number; until then the send fails and only shows in the log.
+//   Hello {{1}}, your booking at *{{2}}* is cancelled.
+//   📅 Check-in: {{3}} / 📅 Check-out: {{4}} / 🔖 Booking ID: {{5}}
+//   If you did not ask for this, or have a question, please message us on {{6}}.
+//   — StayDekho
+// OTA guests are told by the platform, where they cancelled and paid.
+async function notifyGuestCancelledWA(booking, propertyName) {
+  if (!booking.guest_phone || !['direct', 'walkin'].includes(booking.platform || 'direct')) return;
+  const fmtD = s => new Date(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  return sendWhatsAppTemplate(booking.guest_phone, 'staydekho_guest_cancelled', [
+    booking.guest_name || 'Guest', propertyName || 'StayDekho', fmtD(booking.checkin), fmtD(booking.checkout),
+    `SD-${String(booking.booking_no || 0).padStart(4, '0')}`, process.env.BUSINESS_PHONE || '+91 87699 05983',
+  ]);
+}
+
 // ── Template message sender (for guest outbound messages) ─
 // Meta requires pre-approved templates for business-initiated messages.
 //
@@ -288,6 +305,7 @@ module.exports = {
   sendWhatsAppTemplate,
   notifyTeamNewBooking,
   notifyTeamBookingCancelled,
+  notifyGuestCancelledWA,
   notifyGuestBookingConfirmed,
   notifyGuestCheckinReminder,
   notifyCaretakerCheckinReminder,

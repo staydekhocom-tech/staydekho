@@ -74,7 +74,9 @@ function normalizeMessage(m, value) {
     n.text = (m.contacts || []).map(c => `${c.name?.formatted_name || ''} ${c.phones?.[0]?.phone || ''}`.trim()).join('\n');
   } else {
     n.type = 'unknown';
-    n.text = m.errors?.[0]?.title || `Unsupported message (${m.type})`;
+    // Meta never sends the content of these, at most what kind it was.
+    const kind = { edit: 'an edited message', gif: 'a GIF', group_invite: 'a group invite', link_preview: 'a link', image: 'a photo', video: 'a video', poll: 'a poll', poll_creation: 'a poll', event: 'an event', product: 'a product' }[String(m.unsupported?.type || '').toLowerCase()];
+    n.text = `Unsupported message${kind ? ': ' + kind : ''}`;
   }
   return n;
 }

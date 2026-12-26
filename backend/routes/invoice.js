@@ -152,6 +152,10 @@ router.get('/invoice/:id', async (req, res) => {
       <div class="info-row highlight"><span class="lbl">Guests</span><span class="val">${booking.guests || 1} Guest${(booking.guests || 1) > 1 ? 's' : ''}</span></div>
     </div>
   </div>
+  ${booking.billing ? `<div class="info-box" style="margin-bottom:16px">
+    <h4>GST Bill For</h4>
+    ${[['Company', booking.billing.name], ['GSTIN', booking.billing.gstin], ['Address', booking.billing.address]].filter(x => x[1]).map(x => `<div class="info-row"><span class="lbl">${x[0]}</span><span class="val">${x[1]}</span></div>`).join('')}
+  </div>` : ''}
 
   <table>
     <thead>

@@ -445,9 +445,15 @@ router.get('/booking-clash', adminOnly, async (req, res) => {
 });
 
 // POST /api/admin/booking  — admin manually creates a booking
+const cleanBilling = b => {
+  const s = (v, n) => String(v || '').trim().slice(0, n);
+  const o = { name: s(b?.name, 120), gstin: s(b?.gstin, 20).toUpperCase().replace(/\s/g, ''), address: s(b?.address, 300) };
+  return o.name || o.gstin || o.address ? o : undefined;
+};
+
 router.post('/booking', adminOnly, async (req, res) => {
   try {
-    const { guest_name, guest_phone, guest_email, property_id, checkin, checkout, guests, amount, advance_amount, payment_method, notes, source, net_payout, remitted_tax } = req.body;
+    const { guest_name, guest_phone, guest_email, property_id, checkin, checkout, guests, amount, advance_amount, payment_method, notes, source, net_payout, remitted_tax, billing } = req.body;
 
     if (!guest_name || !property_id || !checkin || !checkout)
       return res.status(400).json({ error: 'guest_name, property_id, checkin, checkout are required' });
@@ -469,7 +475,7 @@ router.post('/booking', adminOnly, async (req, res) => {
 
     // Advance: admin can specify; default = 30% of total (or full if payment_method=pending → 0)
     const advAmt     = isPending ? 0
-      : (advance_amount !== undefined && advance_amount !== '' ? parseInt(advance_amount) : Math.round(totalAmt * 0.3));
+      : (advance_amount != null && advance_amount !== '' ? parseInt(advance_amount) : Math.round(totalAmt * 0.3));
     const balAmt     = Math.max(0, totalAmt - advAmt);
 
     // WhatsApp, phone call, website and referral are all direct bookings to the books.
@@ -494,6 +500,7 @@ router.post('/booking', adminOnly, async (req, res) => {
       status,
       platform,
       notes:          notes || '',
+      billing:        cleanBilling(billing),
       net_payout:     net_payout     ? Number(net_payout)   : null,
       remitted_tax:   remitted_tax   ? Number(remitted_tax) : 0,
     });

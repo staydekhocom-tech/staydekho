@@ -99,6 +99,7 @@ const bookingSchema = new Schema({
   payout_received_at:  { type: Date, default: null },
   owner_paid:          { type: Boolean, default: false }, // owner's 70% share transferred
   owner_paid_at:       { type: Date, default: null },
+  billing:             { type: { _id: false, name: String, gstin: String, address: String }, default: undefined },  // company GST bill, printed on the invoice
   notes:               { type: String, default: '' },
   booked_by_staff_id:  { type: Schema.Types.ObjectId, ref: 'Staff', default: null },
   booked_by_name:      { type: String, default: null },

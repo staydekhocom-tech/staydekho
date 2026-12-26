@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-title" content="StayDekho"/>
-  <link rel="stylesheet" href="css/wa-inbox.css?v=20261226"/>
+  <link rel="stylesheet" href="css/wa-inbox.css?v=20261226c"/>
   <link rel="stylesheet" href="css/crm.css?v=20261210c"/>
   <link rel="stylesheet" href="css/morning.css?v=20261223"/>
   <link rel="stylesheet" href="css/quote-addons.css?v=20261223"/>
@@ -1228,6 +1228,7 @@
           <button onclick="waPickFile('audio')"><i style="background:#ea580c">🎵</i>Audio</button>
           <button onclick="waAttClose();waToggleQr()"><i style="background:#ca8a04">⚡</i>Quick reply</button>
           <button onclick="waAttClose();waOpenTemplate()"><i style="background:#16a34a">📋</i>Template</button>
+          <button onclick="waBookingForm()"><i style="background:#0d9488">📝</i>Booking details</button>
           <button onclick="waQuoteOpen()"><i style="background:#0891b2">🏡</i>Send quote</button>
           <button id="wa-att-inv" onclick="waPickInvoice()"><i style="background:#8B1717">🧾</i>Invoice</button>
           <button id="wa-att-pay" onclick="waPayOpen()"><i style="background:#0f766e">💳</i>Payment link</button>
@@ -1970,10 +1971,11 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261226b"></script>
+<script src="js/api.js?v=20261226c"></script>
 <script src="js/app-back.js?v=20261226" defer></script>
 <script src="js/wa-forward.js?v=20261226" defer></script>
-<script src="js/wa-inbox.js?v=20261226b" defer></script>
+<script src="js/booking-details.js?v=20261226" defer></script>
+<script src="js/wa-inbox.js?v=20261226c" defer></script>
 <script src="js/wa-source.js?v=20261223" defer></script>
 <script src="js/wa-assign.js?v=20261223b" defer></script>
 <script src="js/crm.js?v=20261226" defer></script>
@@ -2977,12 +2979,50 @@ async function deleteProp(id) {
 }
 async function uploadBrochureFile() { alert('Brochure upload dummy'); }
 async function saveEditProperty() { alert('Saved Edit'); closeModal('edit-modal'); }
-async function updateBookingStatus(id, status) {
+async function updateBookingStatus(id, status, after) {
+  if (status === 'cancelled') return cancelBookingOpen(id, after);
   if (!confirm(`Change booking status to "${status}"?`)) return;
   try {
     await api.updateBookingStatus(id, status);
     await refreshMainBookings();
   } catch (err) { alert('Failed: ' + err.message); }
+}
+
+// ── Cancel a booking: who is told, and whether money goes back ──
+let cnId = '', cnAfter = null, cnInfo = null;
+async function cancelBookingOpen(id, after) {
+  const box = document.getElementById('cn-body'), go = document.getElementById('cn-go');
+  cnId = id; cnAfter = after || null; cnInfo = null;
+  box.textContent = 'Loading…'; go.style.display = 'none'; showModal('cancel-modal');
+  try {
+    const d = await api.cancelInfo(id); if (cnId !== id) return;
+    cnInfo = d;
+    const day = s => String(s || '').slice(0, 10).split('-').reverse().join('/'), team = d.team.join(', ').replace(/, (?=[^,]*$)/, ' and ');
+    const tick = (n, t) => `<label class="cn-row"><input type="checkbox" id="${n}" checked> <span>${t}</span></label>`;
+    box.innerHTML = `<p><b>${esc(d.guest)}</b><br>${esc(d.property)}<br>${day(d.checkin)} to ${day(d.checkout)}</p>`
+      + (d.online && !isTeamOnly() ? `<div class="cn-pay"><b>The guest paid ₹${Number(d.refund_amount).toLocaleString('en-IN')} online</b>
+          <label class="cn-row"><input type="radio" name="cn-refund" value="0"> <span>Cancel without refund</span></label>
+          <label class="cn-row"><input type="radio" name="cn-refund" value="1"> <span>Refund ₹${Number(d.refund_amount).toLocaleString('en-IN')} now. This cannot be undone.</span></label></div>` : '')
+      + (d.online && isTeamOnly() ? '<div class="cn-pay">The guest paid online. Ask an admin to cancel this booking, they decide about the refund.</div>' : '')
+      + (!d.online ? '<p class="cn-note">No online payment, so nothing is refunded automatically.</p>' : '')
+      + (d.guest_other ? tick('cn-guest', d.guest_wa ? 'Tell the guest' : 'Tell the guest by email or SMS') : '') + (team ? tick('cn-team', `Tell the ${team} on WhatsApp`) : '');
+    go.style.display = d.online && isTeamOnly() ? 'none' : '';
+  } catch (e) { if (cnId === id) box.textContent = e.message; }
+}
+async function cancelBookingGo() {
+  const go = document.getElementById('cn-go'), pick = document.querySelector('[name="cn-refund"]:checked');
+  if (!cnInfo) return;
+  if (cnInfo.online && !pick) { alert('Choose refund or no refund'); return; }
+  const on = i => document.getElementById(i)?.checked !== false;
+  go.disabled = true; go.textContent = 'Cancelling…';
+  try {
+    const r = await api.updateBookingStatus(cnId, 'cancelled', { tell_guest: on('cn-guest'), tell_team: on('cn-team'), ...(cnInfo.online ? { refund: pick.value === '1' } : {}) });
+    closeModal('cancel-modal');
+    if (r.refund_failed) alert('Booking cancelled, but the refund did NOT go through. Please refund it from the Razorpay dashboard.');
+    else showAdminToast(r.refund_initiated ? 'Booking cancelled, refund sent' : 'Booking cancelled', 'success');
+    await refreshMainBookings(); cnAfter?.();
+  } catch (e) { alert('Not cancelled: ' + e.message); }
+  finally { go.disabled = false; go.textContent = 'Cancel booking'; }
 }
 
 // ── REELS CRUD ──
@@ -4188,7 +4228,7 @@ async function openPropDash(id) {
         const st = b.status || 'pending';
         const acts = [];
         if (st === 'pending') acts.push(`<button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:none;padding:4px 8px" onclick="updateBookingStatus('${b.id}','confirmed');openPropDash('${id}')">✓</button>`);
-        if (st !== 'cancelled') acts.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled');openPropDash('${id}')">✕</button>`);
+        if (st !== 'cancelled') acts.push(`<button class="btn-icon" title="Cancel" onclick="updateBookingStatus('${b.id}','cancelled',()=>openPropDash('${id}'))">✕</button>`);
         acts.push(`<button class="btn btn-sm" style="background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','proforma')" title="Proforma Invoice (Advance)">📋 Proforma</button>`);
         if (b.balance_paid || b.status === 'checked_out') acts.push(`<button class="btn btn-sm" style="background:#f0fdf4;color:#15803d;border:1px solid #86efac;padding:4px 8px" onclick="openInvoiceBlank('${b.id}','final')" title="Final Tax Invoice">🧾 Final Invoice</button>`);
         return `<tr>
@@ -4523,11 +4563,17 @@ function openAddBookingModal() {
   document.getElementById('ab-checkout').value = tom;
   document.getElementById('ab-pending-warn').style.display = 'none';
   document.getElementById('ab-summary').style.display = 'none';
+  abAdv = null;
+  document.getElementById('ab-read').className = '';
+  ['ab-paste', 'ab-bill'].forEach(id => { document.getElementById(id).open = false; });
+  document.querySelectorAll('#ab-form .ab-miss, #ab-form .ab-look').forEach(e => e.classList.remove('ab-miss', 'ab-look'));
+  abToggleOTA();
   abCalcAmount();
   showModal('add-booking-modal');
 }
 
 let abClashAsk = '';
+let abAdv = null;   // advance typed or read from a message; null = 30% of the total
 function abCalcAmount() {
   const propId  = document.getElementById('ab-property').value;
   const cin     = document.getElementById('ab-checkin').value;
@@ -4567,11 +4613,11 @@ function abCalcAmount() {
 
   if (method === 'pending') { summary.style.display = 'none'; return; }
 
-  const advance = Math.round(total * 0.3);
-  const balance = total - advance;
+  const advance = abAdv ?? Math.round(total * 0.3);
+  const balance = Math.max(0, total - advance);
   document.getElementById('ab-advance').value   = advance;
   document.getElementById('ab-sum-total').textContent   = '₹' + total.toLocaleString('en-IN');
-  document.getElementById('ab-sum-advance').textContent = '₹' + advance.toLocaleString('en-IN');
+  document.getElementById('ab-sum-advance').textContent = '₹' + Number(advance).toLocaleString('en-IN');
   document.getElementById('ab-sum-balance').textContent = '₹' + balance.toLocaleString('en-IN');
   summary.style.display = '';
 }
@@ -4587,6 +4633,7 @@ function abUpdateBalance() {
   const totalEl = document.getElementById('ab-sum-total').textContent.replace(/[₹,]/g,'');
   const total   = parseInt(totalEl) || 0;
   const advance = parseInt(document.getElementById('ab-advance').value) || 0;
+  abAdv = document.getElementById('ab-advance').value;
   const balance = Math.max(0, total - advance);
   document.getElementById('ab-sum-advance').textContent = '₹' + advance.toLocaleString('en-IN');
   document.getElementById('ab-sum-balance').textContent = '₹' + balance.toLocaleString('en-IN');
@@ -4608,10 +4655,14 @@ async function saveAdminBooking() {
     source:         document.getElementById('ab-source').value,
     net_payout:     document.getElementById('ab-net-payout')?.value  || null,
     remitted_tax:   document.getElementById('ab-remitted-tax')?.value || null,
+    billing:        { name: document.getElementById('ab-bill-name').value.trim(), gstin: document.getElementById('ab-gstin').value.trim(), address: document.getElementById('ab-bill-addr').value.trim() },
   };
 
   if (!body.guest_name) { alert('Guest name is required'); return; }
+  if (!body.property_id) { alert('Select the villa'); return; }
   if (!body.checkin || !body.checkout) { alert('Check-in and check-out dates required'); return; }
+  if (body.payment_method !== 'pending' && !body.advance_amount) { alert('Enter the advance received (0 if nothing is paid yet)'); return; }
+  if (body.amount && Number(body.advance_amount) > Number(body.amount)) { alert('Advance is more than the total amount'); return; }
 
   const btn = document.getElementById('ab-save-btn');
   btn.disabled = true; btn.textContent = 'Saving...';
@@ -5383,6 +5434,17 @@ function exportAccountsXLSX() {
 })();
 </script>
 
+<div class="modal-bd" id="cancel-modal" style="z-index:10050">
+  <div class="modal" style="max-width:430px">
+    <div class="modal-hdr"><div class="modal-title">Cancel this booking?</div><button class="modal-close" aria-label="Close" onclick="closeModal('cancel-modal')">✕</button></div>
+    <div id="cn-body"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;padding-top:14px">
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('cancel-modal')">Keep booking</button>
+      <button type="button" class="btn btn-primary btn-sm" id="cn-go" onclick="cancelBookingGo()">Cancel booking</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Booking Modal -->
 <div class="modal-bd" id="add-booking-modal">
   <div class="modal" style="max-width:560px">
@@ -5391,6 +5453,12 @@ function exportAccountsXLSX() {
       <button class="modal-close" onclick="closeModal('add-booking-modal')">✕</button>
     </div>
     <form id="ab-form" onsubmit="return false" style="padding:4px 0">
+      <details id="ab-paste">
+        <summary>📋 Paste booking details</summary>
+        <textarea class="form-ctrl" id="ab-paste-text" rows="6" aria-label="Booking details" placeholder="Paste the details the guest sent. Name, dates and amounts are filled in for you."></textarea>
+        <button type="button" class="btn btn-primary btn-sm" onclick="abPasteFill()">Fill the form</button>
+      </details>
+      <div id="ab-read" role="status"></div>
       <!-- Guest Info -->
       <div class="form-row">
         <div class="form-grp" style="flex:2">
@@ -5507,6 +5575,14 @@ function exportAccountsXLSX() {
         <label class="form-lbl">Booking Notes <span style="color:var(--gray-400);font-weight:400;font-size:11px">(special requests, early check-in, etc.)</span></label>
         <textarea class="form-ctrl" id="ab-notes" rows="2" placeholder="e.g. Early check-in, top floor room..." style="resize:vertical;font-size:13px"></textarea>
       </div>
+      <details id="ab-bill">
+        <summary>🧾 GST bill for a company (optional)</summary>
+        <div class="form-row">
+          <div class="form-grp"><label class="form-lbl" for="ab-bill-name">Company name</label><input class="form-ctrl" id="ab-bill-name" maxlength="120"></div>
+          <div class="form-grp"><label class="form-lbl" for="ab-gstin">GST number</label><input class="form-ctrl" id="ab-gstin" maxlength="20" style="text-transform:uppercase" placeholder="15 characters"></div>
+        </div>
+        <div class="form-grp"><label class="form-lbl" for="ab-bill-addr">Billing address</label><input class="form-ctrl" id="ab-bill-addr" maxlength="300"></div>
+      </details>
       <div style="display:flex;gap:10px;justify-content:flex-end;padding-top:8px">
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('add-booking-modal')">Cancel</button>
         <button type="button" class="btn btn-primary btn-sm" id="ab-save-btn" onclick="saveAdminBooking()">💾 Save &amp; Generate Invoice</button>

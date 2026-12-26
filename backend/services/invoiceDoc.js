@@ -138,6 +138,19 @@ function invoicePdfBuffer(booking, prop, d) {
   rows(L + half + 14, y, 'Booking Details', [['Booking ID', d.code], ['Check-in', fmtD(booking.checkin)], ['Check-out', fmtD(booking.checkout)], ['Duration', `${n} Night${n > 1 ? 's' : ''}`], ['Guests', `${g} Guest${g > 1 ? 's' : ''}`, true]]);
   y += 22 + 5 * 15 + 14;
 
+  const bill = booking.billing;
+  if (bill && (bill.name || bill.gstin || bill.address)) {
+    const addr = clean(bill.address); doc.font('b').fontSize(9);
+    const ah = addr ? doc.heightOfString(addr, { width: CW - 94 }) : 0, two = [['Company', bill.name], ['GSTIN', bill.gstin]].filter(x => x[1]);
+    const h = 22 + two.length * 15 + (ah ? ah + 3 : 0) + 6;
+    box(L, y, CW, h, '#fafafa', '#e8e8e8');
+    t('GST BILL FOR', L + 12, y + 8, { size: 7.5, bold: true, color: RED });
+    let by = y + 22;
+    for (const [k, v] of two) { t(k, L + 12, by, { size: 9, color: '#777' }); t(v, L + 82, by, { size: 9, bold: true }); by += 15; }
+    if (addr) { t('Address', L + 12, by, { size: 9, color: '#777' }); doc.font('b').fontSize(9).fillColor('#1a1a1a').text(addr, L + 82, by, { width: CW - 94 }); }
+    y += h + 14;
+  }
+
   // Line item
   const cols = [L, L + CW * 0.5, L + CW * 0.7, L + CW * 0.8];
   doc.save().rect(L, y, CW, 22).fill(d.docColor).restore();

@@ -356,7 +356,7 @@ function waRenderList() {
       ${waAvatar(l)}
       <div class="wa-item-main">
         <div class="wa-item-row"><span class="wa-item-name">${esc(waName(l))}</span><span class="wa-item-time">${waListTime(l.last_msg_at)}</span></div>
-        <div class="wa-item-row"><div class="wa-item-prev">${prevTick}${esc(l.last_message || 'No messages yet')}</div>${l.unread ? '<span class="wa-dot"></span>' : ''}</div>
+        <div class="wa-item-row"><div class="wa-item-prev">${prevTick}${esc(waPreview(l.last_message) || 'No messages yet')}</div>${l.unread ? '<span class="wa-dot"></span>' : ''}</div>
         <div class="wa-tags">${tags}</div>
       </div></div>`;
   }).join('');
@@ -473,8 +473,8 @@ function waRenderNextBar() {
 function waRenderQChips(closed) {
   const box = document.getElementById('wa-qchips');
   if (!box) return;
-  if (closed || !WA.active || !WA.qr.length) { box.innerHTML = ''; return; }
-  box.innerHTML = WA.qr.slice(0, 10).map(q => `<button onclick="waPickQr('${q.id}')">${esc(q.title || '/' + q.shortcut)}</button>`).join('');
+  if (closed || !WA.active) { box.innerHTML = ''; return; }
+  box.innerHTML = '<button onclick="waBookingForm()">📝 Booking details</button>' + WA.qr.slice(0, 10).map(q => `<button onclick="waPickQr('${q.id}')">${esc(q.title || '/' + q.shortcut)}</button>`).join('');
 }
 
 function waRenderWindow() {
@@ -549,6 +549,18 @@ function waTicks(m) {
   return '<span class="tk" title="Sent">✓</span>';
 }
 
+// Polls, edited messages and the like: WhatsApp tells us one came, never what is in it.
+const WA_UNKNOWN = /^(?:message type (?:is )?(?:unknown|not|currently)|unsupported message)/i;
+const waUnknownKind = t => (String(t).match(/^Unsupported message: (.+)$/) || [])[1] || '';
+const waPreview = t => (WA_UNKNOWN.test(t || '') ? '⚠️ Message can’t be shown' : t);
+function waAskAgain() {
+  const input = document.getElementById('wa-input'); if (!input) return;
+  if (input.disabled) { showAdminToast('24h window is closed. Send a template first.', 'error'); return; }
+  if (input.value.trim() && !confirm('Replace the text you have typed?')) return;
+  input.value = 'Hi! Your last message did not open on our side. Could you please type it again? 🙏';
+  waInputChange(input); input.focus();
+}
+
 function waMsgHtml(m, byWamid) {
   const out = m.direction === 'outbound';
   const cls = ['wa-msg', out ? 'out' : 'in'];
@@ -567,6 +579,9 @@ function waMsgHtml(m, byWamid) {
     : out && m.sender && !['system', 'admin'].includes(m.sender) && WA.me && m.sender !== currentUser().name ? esc(m.sender) : '';
   let text = m.text || '';
   if (m.type === 'template' && !text) text = '📋 ' + (m.template_name || 'Template') + (m.template_params?.length ? ' — ' + m.template_params.join(', ') : '');
+  const unknown = !out && WA_UNKNOWN.test(text), kind = unknown && waUnknownKind(text);
+  if (unknown) text = '';
+  const unk = unknown ? `<div class="wa-unk"><b>⚠️ ${kind ? `Guest sent ${esc(kind)}` : 'This message can’t be shown'}</b>WhatsApp does not share what is in it${kind ? '' : '. It is often a poll or an edited message'}.<button onclick="event.stopPropagation();waAskAgain()">Ask to type it again</button></div>` : '';
   const err = m.status === 'failed' ? `<div class="err">⚠ Not delivered${m.error && (m.error.detail || m.error.title) ? ': ' + esc(m.error.detail || m.error.title) : ''}</div>` : '';
   const resend = m.status === 'failed' && !m._local && out && m.media_url && (m.kind || 'chat') === 'chat'
     ? `<div><button class="wa-resend" ${m._busy ? 'disabled' : ''} onclick="event.stopPropagation();waResend('${esc(m.id)}')">${m._busy ? 'Sending…' : '↻ Send again'}</button></div>` : '';
@@ -576,9 +591,10 @@ function waMsgHtml(m, byWamid) {
     + (waCanForward(m, text) ? btn('fw', '↪', 'Forward', `waForwardMsg('${id}')`) : '')
     + (waHasFile(m) && !m._local ? btn('dl', '⬇', 'Download', `waDownloadMsg('${id}',this)`) : '')
     + (text ? btn('cp', '⧉', 'Copy', 'waCopyMsg(this)') + btn('sel', '', 'Select part', 'waSelectMsg(this)') : '')
+    + (text && !m._local && waIsAdmin() && sdBk.isForm(text) ? btn('bk', '➕', 'Add booking', `waBookingFrom('${id}')`) : '')
     + (m._local ? '' : btn('pk', '☑', 'Select', `waPick('${id}')`));
   return `<div class="${cls.join(' ')}" id="wam-${esc(m.id)}" data-wamid="${esc(m.wa_message_id || '')}" onclick="waTapMsg(this)">
-    ${who ? `<div class="who">${who}</div>` : ''}${quote}${waMediaHtml(m)}
+    ${who ? `<div class="who">${who}</div>` : ''}${quote}${waMediaHtml(m)}${unk}
     ${text ? `<span class="txt">${waLinkify(esc(text))}</span>` : ''}
     <span class="meta">${waClock(m.created_at)}${waTicks(m)}</span>${err}${resend}
     ${acts ? `<div class="acts">${acts}</div>` : ''}
@@ -703,7 +719,8 @@ function waInputKey(e) {
 
 function waInputChange(el) {
   el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight, 130) + 'px';
+  if (!el.value) el.classList.remove('tall');   // tall = the booking details message is being checked
+  el.style.height = Math.min(el.scrollHeight, el.classList.contains('tall') ? innerHeight * .42 : 130) + 'px';
   const m = el.value.match(/^\/(\w*)$/);
   if (m) waShowQr(m[1]); else document.getElementById('wa-qr-pop').classList.remove('on');
 }

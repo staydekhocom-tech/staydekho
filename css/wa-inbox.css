@@ -651,3 +651,23 @@
 .wa-thread.selecting .wa-msg{cursor:pointer}.wa-thread.selecting .wa-msg .acts{display:none}
 .wa-thread.selecting .wa-msg video,.wa-thread.selecting .wa-msg audio{pointer-events:none}
 .wa-msg.picked{box-shadow:0 0 0 3px #06cf9c}.wa-msg.picked::after{content:'✓';position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:#00a884;color:#fff;font:700 13px/22px Inter,sans-serif;text-align:center;z-index:3}
+
+/* Add Booking: paste box, what was read, fields to check */
+#ab-paste,#ab-bill{border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px;margin:0 0 12px}
+#ab-paste summary,#ab-bill summary{cursor:pointer;font-size:13.5px;font-weight:700;padding:4px 0}
+#ab-paste textarea{margin:8px 0;font-size:16px;resize:vertical}
+#ab-bill .form-row{margin-top:8px}
+#ab-read{display:none}
+#ab-read.on{display:block;background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:11px 14px;margin:0 0 12px;font-size:13px;line-height:1.55;color:#14532d;overflow-wrap:anywhere}
+#ab-read.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
+#ab-read .m{color:#b91c1c;font-weight:700}
+#ab-form .ab-look{border-color:#f59e0b;background:#fffbeb}
+#ab-form .ab-miss{border-color:#dc2626;background:#fef2f2}
+.wa-composer textarea.tall{max-height:42vh}
+.wa-unk{font-size:13px;line-height:1.45;color:#6b7280;max-width:270px}
+.wa-unk b{display:block;color:#92400e}
+.wa-unk button{display:block;margin:8px 0 4px;height:38px;padding:0 14px;border:0;border-radius:8px;background:#fef3c7;color:#92400e;font:600 13px Inter,sans-serif;cursor:pointer}
+#cn-body p{margin:0 0 12px;line-height:1.5}#cn-body .cn-note{font-size:13px;color:#6b7280}
+.cn-pay{background:#fffbeb;border:1.5px solid #fcd34d;border-radius:10px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.5}
+.cn-row{display:flex;gap:10px;align-items:center;min-height:40px;font-size:14px;cursor:pointer}
+.cn-row input{width:18px;height:18px;flex:none}
