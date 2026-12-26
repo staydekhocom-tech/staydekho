@@ -384,7 +384,7 @@ async function waOpen(id, fromHash) {
   const want = waLineOf(WA.byId[id]);
   if (want !== WA.line || !document.getElementById('page-wa-inbox')?.classList.contains('active')) showPage(want === 'guests' ? 'wa-guests' : 'wa-inbox');
   const changed = WA.active !== id;
-  WA.active = id; WA.replyTo = null; WA.lostOpen = false;
+  WA.active = id; WA.replyTo = null; WA.lostOpen = false; waSelClear();
   if (!fromHash && location.hash !== '#wa=' + id) location.hash = 'wa=' + id;
   const app = document.getElementById('wa-app');
   if (waIsMobile()) { app.classList.add('thread-open'); document.body.classList.add('wa-lock'); }
@@ -410,7 +410,7 @@ function waCloseThread(fromHash) {
   const app = document.getElementById('wa-app');
   app && app.classList.remove('thread-open');
   document.body.classList.remove('wa-lock');
-  waCloseDetails();
+  waSelClear(); waCloseDetails();
   if (!fromHash && /^#wa=/.test(location.hash)) history.back();
 }
 
@@ -513,7 +513,7 @@ function waMediaHtml(m) {
   if (t === 'video') return `<video src="${u}" controls preload="metadata"></video>`;
   if (t === 'audio') return `<audio src="${u}" controls preload="metadata"></audio>`;
   const thumb = typeof cldUrl === 'function' ? cldUrl(m.media_url, 560) : m.media_url;
-  return `<img class="media" src="${esc(thumb)}" loading="lazy" onclick="waLightbox('${u}')" style="${t === 'sticker' ? 'width:140px;background:none' : ''}"/>`;
+  return `<img class="media" src="${esc(thumb)}" loading="lazy" onclick="waLightbox('${u}'${m._local ? '' : `,'${esc(m.id)}'`})" style="${t === 'sticker' ? 'width:140px;background:none' : ''}"/>`;
 }
 
 // Documents come through our API with the login header, then open from a
@@ -553,6 +553,7 @@ function waMsgHtml(m, byWamid) {
   if (m.status === 'failed') cls.push('failed');
   if (m.status === 'pending' && m._local) cls.push('pending');
   if (m.kind === 'notification' || m.kind === 'broadcast') cls.push('note');
+  if (WA.sel?.has(m.id)) cls.push('picked');
   const q = m.reply_to && byWamid[m.reply_to];
   const quote = m.reply_to ? `<div class="quote" onclick="waJump('${esc(m.reply_to)}')">${q ? esc((q.direction === 'inbound' ? '' : 'You: ') + (q.text || '📎 Media')).slice(0, 140) : '↩ Replying to an earlier message'}</div>` : '';
   const who = out && m.sender === 'auto-reply' ? '🤖 Auto-reply'
@@ -567,18 +568,27 @@ function waMsgHtml(m, byWamid) {
   const err = m.status === 'failed' ? `<div class="err">⚠ Not delivered${m.error && (m.error.detail || m.error.title) ? ': ' + esc(m.error.detail || m.error.title) : ''}</div>` : '';
   const resend = m.status === 'failed' && !m._local && out && m.media_url && (m.kind || 'chat') === 'chat'
     ? `<div><button class="wa-resend" ${m._busy ? 'disabled' : ''} onclick="event.stopPropagation();waResend('${esc(m.id)}')">${m._busy ? 'Sending…' : '↻ Send again'}</button></div>` : '';
-  const canQuote = m.wa_message_id && !m._local;
+  const btn = (cls, icon, label, fn) => `<button class="${cls}" title="${label}" onclick="event.stopPropagation();${fn}">${icon}<span> ${label}</span></button>`;
+  const id = esc(m.id);
+  const acts = (m.wa_message_id && !m._local ? btn('rp', '↩', 'Reply', `waSetReply('${id}')`) : '')
+    + (waCanForward(m, text) ? btn('fw', '↪', 'Forward', `waForwardMsg('${id}')`) : '')
+    + (waHasFile(m) && !m._local ? btn('dl', '⬇', 'Download', `waDownloadMsg('${id}',this)`) : '')
+    + (text ? btn('cp', '⧉', 'Copy', 'waCopyMsg(this)') + btn('sel', '', 'Select part', 'waSelectMsg(this)') : '')
+    + (m._local ? '' : btn('pk', '☑', 'Select', `waPick('${id}')`));
   return `<div class="${cls.join(' ')}" id="wam-${esc(m.id)}" data-wamid="${esc(m.wa_message_id || '')}" onclick="waTapMsg(this)">
     ${who ? `<div class="who">${who}</div>` : ''}${quote}${waMediaHtml(m)}
     ${text ? `<span class="txt">${waLinkify(esc(text))}</span>` : ''}
     <span class="meta">${waClock(m.created_at)}${waTicks(m)}</span>${err}${resend}
-    ${canQuote ? `<button class="rp" title="Reply" onclick="event.stopPropagation();waSetReply('${esc(m.id)}')">↩<span> Reply</span></button>` : ''}
+    ${acts ? `<div class="acts">${acts}</div>` : ''}
   </div>`;
 }
 
 function waRenderThread(scroll) {
   const body = document.getElementById('wa-thread-body');
   if (!body) return;
+  // Redrawing would wipe text the user is selecting; draw once the selection is gone.
+  if (!scroll && waSelecting()) { WA.redraw = true; return; }
+  WA.redraw = false;
   if (!WA.msgs.length) { body.innerHTML = '<div class="wa-thread-empty"><span class="big">💬</span>No messages yet</div>'; return; }
   const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
   const byWamid = {};
@@ -607,12 +617,48 @@ function waJump(wamid) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 
-// Phone: tapping a message shows its Reply button, one at a time.
+function waSelecting() {
+  const s = window.getSelection();
+  return !!s && !s.isCollapsed && !!document.getElementById('wa-thread-body')?.contains(s.anchorNode);
+}
+document.addEventListener('selectionchange', () => { if (WA.redraw && !waSelecting()) waRenderThread(); });
+
+async function waCopyText(text) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const t = document.createElement('textarea');
+    t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0';
+    (document.querySelector('dialog[open]') || document.body).append(t); t.select();
+    const ok = document.execCommand('copy'); t.remove();
+    if (!ok) { showAdminToast('Could not copy. Use "Select part" instead.', 'error'); return; }
+  }
+  showAdminToast('Copied', 'success');
+}
+const waMsgText = btn => btn.closest('.wa-msg').querySelector('.txt').textContent;
+function waCopyMsg(btn) {
+  waCopyText(waMsgText(btn));
+  btn.closest('.wa-msg').classList.remove('tap');
+}
+function waSelectMsg(btn) {
+  const d = document.createElement('dialog');
+  d.className = 'wa-seldlg';
+  d.innerHTML = `<b>Select the part you need</b><textarea readonly></textarea><div><button type="button" class="no">Close</button><button type="button" class="ok">Copy</button></div>`;
+  const t = d.querySelector('textarea');
+  t.value = waMsgText(btn);
+  d.querySelector('.no').onclick = () => d.close();
+  d.querySelector('.ok').onclick = async () => { await waCopyText(t.value.slice(t.selectionStart, t.selectionEnd) || t.value); d.close(); };
+  d.onclose = () => d.remove();
+  document.body.append(d); d.showModal();
+  t.style.height = Math.min(t.scrollHeight + 4, window.innerHeight * 0.55) + 'px';
+  t.setSelectionRange(0, 0);
+}
+
+// Phone: tapping a message shows its buttons, one at a time.
 function waTapMsg(el) {
+  if (waSelecting()) return;
   const on = !el.classList.contains('tap');
   document.querySelectorAll('#wa-thread-body .wa-msg.tap').forEach(x => x.classList.remove('tap'));
   el.classList.toggle('tap', on);
-  if (on && waIsMobile()) el.querySelector('.rp')?.scrollIntoView({ block: 'nearest' });
+  if (on && waIsMobile()) el.querySelector('.acts')?.scrollIntoView({ block: 'nearest' });
 }
 
 function waSetReply(msgId) {
@@ -630,9 +676,9 @@ function waRenderReplying() {
   box.innerHTML = m ? `<div class="q">↩ ${esc((m.direction === 'inbound' ? '' : 'You: ') + (m.text || '📎 Media'))}</div><button class="wa-ibtn" onclick="WA.replyTo=null;waRenderReplying()">✕</button>` : '';
 }
 
-function waLightbox(url) {
+function waLightbox(url, msgId) {
   const lb = document.getElementById('wa-lightbox');
-  lb.innerHTML = `<img src="${esc(url)}"/>`;
+  lb.innerHTML = `<img src="${esc(url)}"/>${msgId ? `<button onclick="event.stopPropagation();waDownloadMsg('${esc(msgId)}',this)">⬇ Download</button>` : ''}`;
   lb.classList.add('on');
 }
 
@@ -1659,7 +1705,7 @@ if (document.readyState !== 'loading') setTimeout(waBoot, 800);
   document.addEventListener('touchstart', e => {
     swEnd();
     const t = e.touches[0], el = e.touches.length === 1 && t.clientX >= 28 && e.target.closest?.('#wa-thread-body .wa-msg');
-    if (el && el.querySelector('.rp') && !e.target.closest('audio,video')) sw = { el, x: t.clientX, y: t.clientY, dx: 0, on: false };
+    if (el && !WA.sel && el.querySelector('.rp') && !e.target.closest('audio,video')) sw = { el, x: t.clientX, y: t.clientY, dx: 0, on: false };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (!sw) return;
