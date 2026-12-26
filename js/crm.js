@@ -349,7 +349,7 @@ async function crmSave() {
 
 function crmOpenChat(leadId) {
   document.body.classList.remove('crm-lock');
-  location.hash = 'wa=' + leadId;
+  appGoHash('#wa=' + leadId);
 }
 
 // From the inbox side panel.

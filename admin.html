@@ -1971,18 +1971,19 @@
 
 <!-- SCRIPTS -->
 <script src="js/api.js?v=20261226b"></script>
+<script src="js/app-back.js?v=20261226" defer></script>
 <script src="js/wa-forward.js?v=20261226" defer></script>
-<script src="js/wa-inbox.js?v=20261226" defer></script>
+<script src="js/wa-inbox.js?v=20261226b" defer></script>
 <script src="js/wa-source.js?v=20261223" defer></script>
 <script src="js/wa-assign.js?v=20261223b" defer></script>
-<script src="js/crm.js?v=20261210c" defer></script>
+<script src="js/crm.js?v=20261226" defer></script>
 <script src="js/wa-templates.js?v=20261210" defer></script>
 <script src="js/wa-broadcast.js?v=20261210" defer></script>
 <script src="js/wa-automations.js?v=20261223b" defer></script>
 <script src="js/wa-ai.js?v=20261210" defer></script>
 <script src="js/wa-pay.js?v=20261211" defer></script>
 <script src="js/wa-quote.js?v=20261223d" defer></script>
-<script src="js/morning.js?v=20261223a" defer></script>
+<script src="js/morning.js?v=20261226" defer></script>
 <script src="js/quote-addons.js?v=20261223"></script>
 <script>
 function esc(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2044,7 +2045,10 @@ function applyTeamRestrictions() {
 function openSidebar()  { document.getElementById('sidebar').classList.add('open'); document.getElementById('sidebar-overlay').classList.add('open'); document.body.style.overflow='hidden'; }
 function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('sidebar-overlay').classList.remove('open'); document.body.style.overflow=''; }
 
+// Where the back button stops (js/app-back.js); a team member's first page differs.
+var curPage = 'dashboard', appHome = 'dashboard';
 function showPage(name) {
+  curPage = name;
   document.querySelectorAll('.page-view').forEach(p => p.classList.remove('active'));
   // Both WhatsApp inboxes share one page; js/wa-inbox.js switches the line.
   const target = document.getElementById('page-' + (name === 'wa-guests' ? 'wa-inbox' : name));
@@ -2145,7 +2149,7 @@ async function initAdmin() {
   if (!checkAdminAccess()) return;
   applyTeamRestrictions();
   mTabPerms();
-  mTabSync('dashboard');
+  mTabSync(curPage);
   const dh = document.getElementById('dash-hello');
   if (dh) {
     const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
@@ -2154,7 +2158,7 @@ async function initAdmin() {
   }
   if (isTeamOnly()) {
     const landing = teamHas('bookings') ? 'bookings' : teamHas('whatsapp') ? 'wa-inbox' : teamHas('wa_guests') ? 'wa-guests' : teamHas('contacts') ? 'contacts' : teamHas('properties') ? 'properties' : teamHas('reviews') ? 'reviews' : null;
-    if (landing) showPage(landing);
+    if (landing) { appHome = landing; showPage(landing); }
     else { alert('Koi permission assigned nahi hai. Admin se baat karo.'); }
   }
   try {

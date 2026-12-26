@@ -11,7 +11,7 @@ async function loadMorning() {
   try { const r = await request('GET', '/wa/morning'); MR.d = r.report; MR.c = r.config; mrRender(); }
   catch (e) { box.innerHTML = `<div class="wa-empty" style="color:#dc2626">Could not load: ${esc(e.message)}</div>`; }
 }
-function mrChat(id) { location.hash = 'wa=' + id; }
+function mrChat(id) { appGoHash('#wa=' + id); }
 
 function mrRender() {
   const r = MR.d, c = MR.c, e = r.empty;
@@ -80,7 +80,7 @@ async function mrBroadcast() {
 // The alert opens /admin.html#morning.
 function mrHash() {
   if (location.hash !== '#morning' || isTeamOnly()) return;
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search);
   showPage('morning'); window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', mrHash);

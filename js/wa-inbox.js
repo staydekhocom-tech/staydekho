@@ -152,7 +152,7 @@ function waResetThread() {
   if (hdr) hdr.innerHTML = '<span style="color:#667781;font-weight:600;font-size:14px">Select a conversation</span>';
   const body = document.getElementById('wa-thread-body'); if (body) body.innerHTML = '';
   const win = document.getElementById('wa-window'); if (win) win.style.display = 'none';
-  if (location.hash === '#wa=' + was) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash === '#wa=' + was) history.replaceState(history.state, '', location.pathname + location.search);
 }
 
 async function waRefreshLeads(quiet) {
@@ -385,7 +385,7 @@ async function waOpen(id, fromHash) {
   if (want !== WA.line || !document.getElementById('page-wa-inbox')?.classList.contains('active')) showPage(want === 'guests' ? 'wa-guests' : 'wa-inbox');
   const changed = WA.active !== id;
   WA.active = id; WA.replyTo = null; WA.lostOpen = false; waSelClear();
-  if (!fromHash && location.hash !== '#wa=' + id) location.hash = 'wa=' + id;
+  if (!fromHash && !appPhone() && location.hash !== '#wa=' + id) location.hash = 'wa=' + id;
   const app = document.getElementById('wa-app');
   if (waIsMobile()) { app.classList.add('thread-open'); document.body.classList.add('wa-lock'); }
   waRenderReplying(); waBatchBar();
@@ -411,10 +411,12 @@ function waCloseThread(fromHash) {
   app && app.classList.remove('thread-open');
   document.body.classList.remove('wa-lock');
   waSelClear(); waCloseDetails();
-  if (!fromHash && /^#wa=/.test(location.hash)) history.back();
+  if (!fromHash && !appPhone() && /^#wa=/.test(location.hash)) history.back();
 }
 
-function waHandleHash() {
+function waHandleHash(e) {
+  if (e?.isTrusted && appPhone()) return;  // back on a phone is js/app-back.js
+  WA.hashDone = true;
   const m = location.hash.match(/^#wa=([a-f0-9]{24})/);
   if (m) { if (m[1] !== WA.active || (waIsMobile() && !document.getElementById('wa-app')?.classList.contains('thread-open'))) waOpen(m[1], true); }
   else if (location.hash === '#wa') { showPage('wa-inbox'); }
@@ -1659,7 +1661,7 @@ async function waTestPush() {
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', e => {
-    if (e.data?.type === 'wa-open') { const h = new URL(e.data.url).hash; if (h) location.hash = h; }
+    if (e.data?.type === 'wa-open') { const h = new URL(e.data.url).hash; if (h) appGoHash(h); }
   });
 }
 
