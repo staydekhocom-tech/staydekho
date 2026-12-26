@@ -116,8 +116,8 @@
   });
 
   const FILTERS = { all: () => true, pool, big: p => cap(p) >= 10, party: p => has(p, 'party'), small: p => price(p) < 7000 };
-  document.querySelectorAll('.hn-chip').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.hn-chip').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+  document.querySelectorAll('.hn-chip[data-f]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.hn-chip[data-f]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
     fill('row-top', b.dataset.f === 'all' ? top : all.filter(FILTERS[b.dataset.f]));
   });
 
@@ -262,7 +262,10 @@
     $('sec-rev').hidden = !reviews.length;
   }).catch(() => { $('sec-rev').hidden = true; });
 
-  $('faq-more').onclick = e => { document.querySelector('.hn-faq').classList.add('all'); e.target.remove(); };
+  document.querySelectorAll('[data-faq]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-faq]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    document.querySelectorAll('[data-group]').forEach(g => { g.hidden = g.dataset.group !== b.dataset.faq; });
+  });
 
   try {
     all = ((await get('/properties')).properties || []).filter(p => p.main_image);
@@ -270,6 +273,8 @@
     const ld = document.createElement('script'); ld.type = 'application/ld+json';   // tells Google which villas this page lists
     ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Villas and homestays by StayDekho', itemListElement: all.filter(p => p.slug).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: name(p), url: 'https://www.staydekho.com/villas/' + p.slug })) });
     document.head.append(ld);
+    const kinds = { small: p => p.beds == 2 && !pool(p), pool: p => pool(p) && cap(p) > 3, mid: p => p.beds == 4 || p.beds == 5, big: p => p.beds >= 8 };
+    document.querySelectorAll('[data-from]').forEach(e => { const low = Math.min(...all.filter(kinds[e.dataset.from]).map(price)); if (isFinite(low)) e.textContent = low.toLocaleString('en-IN'); });
     const by = f => all.filter(FILTERS[f]), show = openings([
       { id: 'top', list: all },
       { id: 'pool', list: by('pool') },
