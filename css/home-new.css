@@ -277,5 +277,5 @@
   .hn .hn-row .card-price { font-size:.86rem; } .hn .hn-row .card-price span { font-size:.62rem; } .hn .hn-row .card-rating { font-size:.66rem; }
   .hn #navbar .nav-inner, .hn #navbar.nav-scrolled .nav-inner { padding:0 12px 0 16px; }
 }
-@media (max-width:350px) { .hn-two { grid-template-columns:minmax(0,1fr); gap:0; } .hn-price small { display:block; margin-top:5px; } }
+@media (max-width:350px) { .hn-kind strong { font-size:.76rem; } .hn-kind small { font-size:.64rem; } .hn-two { grid-template-columns:minmax(0,1fr); gap:0; } .hn-price small { display:block; margin-top:5px; } }
 .hn #row-top p a { color:var(--red); font-weight:700; text-decoration:underline; }
