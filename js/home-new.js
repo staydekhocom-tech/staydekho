@@ -19,7 +19,7 @@
   const pool = p => has(p, 'pool') && (p.amenities || []).some(a => /pool/i.test(a));
   const ownPool = p => pool(p) && /private[^|]*pool/i.test([p.title, ...(p.amenities || [])].join(' | '));
   const ownPhoto = p => /res\.cloudinary\.com/.test(p.main_image || '');
-  const name = p => String(p.title || p.name).split('|')[0].replace(/\s+by staydekho\s*$/i, '').trim();
+  const name = p => String(p.title || p.name).split('|')[0].replace(/\s+by staydekho\s*$/i, '').replace(/(\d+)\s*bhk/gi, '$1BHK').trim();
 
   // Card photos picked by eye, because most photos carry the category "Exterior" in admin: the pool first,
   // then the best interiors and bedrooms. One deleted in admin is skipped; a villa not listed keeps its own order.
@@ -51,7 +51,7 @@
       <div class="card-body">
         <div class="card-title" title="${esc(p.title)}">${esc(name(p))}</div>
         <div class="card-location">${PIN} ${esc(p.location)}</div>
-        <div class="card-meta"><span>${BED} ${p.beds}<b> Bed${p.beds == 1 ? '' : 's'}</b></span><span>${USR} <b>Up to </b>${cap(p)}</span><span>${BATH} ${p.baths}<b> Bath${p.baths == 1 ? '' : 's'}</b></span></div>
+        <div class="card-meta"><span>${BED} ${p.beds}<b> Bed${p.beds == 1 ? '' : 's'}</b></span>${cap(p) > 1 ? `<span>${USR} <b>Up to </b>${cap(p)}</span>` : ''}<span>${BATH} ${p.baths}<b> Bath${p.baths == 1 ? '' : 's'}</b></span></div>
         <div class="card-footer"><div class="card-price">${inr(price(p))} <span>/ night</span></div>${Number(p.rating) ? `<div class="card-rating">★ ${Number(p.rating).toFixed(1)}</div>` : ''}</div>
       </div></a>`;
   }
@@ -246,8 +246,10 @@
 
   // ── Data ──
   // Cities we are coming to: the list is edited in admin settings. Written twice so the line never ends.
-  get('/site-settings').then(r => {
-    const d = (r.settings || r).marquee_destinations, list = (typeof d === 'string' ? JSON.parse(d) : d || []).filter(c => String(c).trim().toLowerCase() !== 'udaipur');
+  const villas = get('/properties').then(r => r.properties || []);
+  Promise.all([get('/site-settings'), villas.catch(() => [])]).then(([r, have]) => {
+    const d = (r.settings || r).marquee_destinations, places = ['udaipur', ...have.map(p => String(p.location || '').toLowerCase())];
+    const list = (typeof d === 'string' ? JSON.parse(d) : d || []).filter(c => { const n = String(c).trim().toLowerCase(); return n && !places.some(x => x.includes(n)); });   // a city with a villa is not "upcoming"
     const chip = more => c => `<a class="dest-chip" href="listings.html?q=${encodeURIComponent(c)}"${more}>${PIN} ${esc(c)}</a>`;
     $('soon').innerHTML = list.map(chip('')).join('') + list.map(chip(' aria-hidden="true" tabindex="-1"')).join('');
     $('sec-soon').hidden = !list.length;
@@ -268,7 +270,7 @@
   });
 
   try {
-    all = ((await get('/properties')).properties || []).filter(p => p.main_image);
+    all = (await villas).filter(p => p.main_image);
     all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || (cap(b) > 3) - (cap(a) > 3) || pool(b) - pool(a));   // real photos first, group stays, then pools
     const ld = document.createElement('script'); ld.type = 'application/ld+json';   // tells Google which villas this page lists
     ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Villas and homestays by StayDekho', itemListElement: all.filter(p => p.slug).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: name(p), url: 'https://www.staydekho.com/villas/' + p.slug })) });
@@ -291,7 +293,8 @@
     chat();
     fit();
   } catch {
-    document.querySelectorAll('.hn-skel').forEach(s => s.remove());
+    ['pool', 'big', 'small'].forEach(id => { $('row-' + id).closest('.hn-sec').hidden = true; });
+    $('row-top').closest('.hn-sec').querySelector('.hn-chips').hidden = true;
     $('row-top').innerHTML = '<p>Villas could not load. <a href="listings.html">See all villas</a></p>';
   }
 })();

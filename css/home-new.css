@@ -144,7 +144,7 @@
   .hn .hn-row .card-img-wrap { aspect-ratio:1/.92; }
   .hn .hn-rev { flex:0 0 62vw; max-width:270px; }
   .hn-chips { margin:0 -16px 12px; padding:2px 16px; }
-  .hn-wa { grid-template-columns:1fr; padding:30px 22px 0; gap:24px; }
+  .hn-wa { grid-template-columns:minmax(0,1fr); padding:30px 22px 0; gap:24px; }
   .hn-how { padding:28px 10px 24px; }
   .hn-steps > div { padding:0 8px; } .hn-steps b { font-size:.9rem; } .hn-steps span { font-size:.73rem; }
   .hn-moods { grid-template-columns:1fr 1fr; gap:11px; } .hn-mood { aspect-ratio:1/1.1; }
@@ -172,7 +172,7 @@
 .hn-why h3 { font:800 1.08rem/1.3 'Playfair Display',Georgia,serif; color:var(--wine); margin:14px 0 5px; } .hn-why p { margin:0; font-size:.9rem; line-height:1.55; color:var(--gray-600); }
 
 /* StayDekho on WhatsApp */
-.hn-phone { width:300px; padding:0; gap:0; overflow:hidden; min-height:0; grid-template-rows:auto 1fr auto; }
+.hn-phone { width:min(300px,100%); box-sizing:border-box; padding:0; gap:0; overflow:hidden; min-height:0; grid-template-rows:auto 1fr auto; }
 .hn-chathead { display:flex; align-items:center; gap:9px; background:#0b6b57; color:#fff; padding:13px 13px 11px 8px; } .hn-chathead svg { flex:none; } .hn-chathead > div { flex:1; min-width:0; line-height:1.25; }
 .hn-chathead img { border-radius:50%; border:2px solid #fff; box-sizing:border-box; } .hn-chathead b { display:block; font-size:.95rem; } .hn-chathead small { font-size:.7rem; color:rgba(255,255,255,.85); }
 .hn-chat { display:grid; gap:9px; align-content:start; padding:13px 11px; min-height:415px; background:radial-gradient(circle at 12px 12px,rgba(74,13,13,.055) 1.500px,transparent 2px) 0 0/24px 24px; }
@@ -249,8 +249,33 @@
 .hn-faq ol li::before { counter-increment:n; content:counter(n); left:0; top:9px; width:18px; height:18px; color:#fff; font:700 .7rem/18px Inter,sans-serif; text-align:center; }
 .hn-faq ul + p, .hn-faq ol + p { margin-top:8px; } .hn-faq details a { color:var(--red); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
 @media (max-width:900px) {
-  .hn-kinds { grid-template-columns:1fr 1fr; gap:11px; }
+  .hn-kinds { grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
   .hn-ask { grid-template-columns:minmax(0,1fr); gap:14px; }
   .hn-askside .hn-chips { flex-direction:row; margin:0 -16px; padding:2px 16px; }
 }
 @media (max-width:700px) { .hn-kind { padding:15px 14px; border-radius:18px; } .hn-kind i { width:42px; height:42px; margin-bottom:11px; } .hn-kind b { font-size:.98rem; } .hn-kind span { font-size:.8rem; margin-bottom:11px; } .hn-kind strong { font-size:.94rem; } }
+
+/* Loading cards take the same height as the villas, so nothing jumps when they arrive */
+.hn-skel { height:auto; box-sizing:border-box; }
+.hn-skel::before { content:''; display:block; padding-top:75%; }
+.hn-skel::after { content:''; display:block; height:132px; }
+@media (max-width:700px) { .hn-skel::before { padding-top:92%; } .hn-skel::after { height:103px; } }
+
+.hn [hidden] { display:none !important; }
+.hn-kind strong, .hn .card-price { white-space:nowrap; }
+.hn .hn-row .card-footer { gap:4px; }
+.hn #navbar .nav-hamburger { min-width:44px; min-height:44px; box-sizing:border-box; align-items:center; justify-content:center; margin-right:-6px; }
+.hn footer .footer-col li a { display:inline-block; padding:5px 0; } .hn footer .footer-col li { margin:-5px 0; }
+/* Tablets: beds, guests and baths stay on one line */
+@media (min-width:701px) and (max-width:1000px) { .hn .hn-row .card-meta b { display:none; } }
+/* Small phones */
+@media (max-width:379px) {
+  .hn-tabs { padding:5px; gap:2px; } .hn-tab { padding:8px 7px; gap:6px; } .hn-tab svg { width:20px; height:20px; } .hn-tab small { font-size:.62rem; } .hn-new { padding:2px 4px; }
+  .hn-wa { padding:26px 16px 0; } .hn-panel h2 { font-size:1.4rem; }
+  .hn-h1 { font-size:1.5rem; }
+  .hn-kind { padding:14px 11px; } .hn-kind strong { font-size:.82rem; } .hn-kind small { font-size:.72rem; }
+  .hn .hn-row .card-price { font-size:.86rem; } .hn .hn-row .card-price span { font-size:.62rem; } .hn .hn-row .card-rating { font-size:.66rem; }
+  .hn #navbar .nav-inner, .hn #navbar.nav-scrolled .nav-inner { padding:0 12px 0 16px; }
+}
+@media (max-width:350px) { .hn-two { grid-template-columns:minmax(0,1fr); gap:0; } .hn-price small { display:block; margin-top:5px; } }
+.hn #row-top p a { color:var(--red); font-weight:700; text-decoration:underline; }
