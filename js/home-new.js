@@ -47,7 +47,7 @@
     const p = shots(q);
     const tag = ownPool(p) ? 'Private pool' : pool(p) ? 'Pool' : cap(p) >= 12 ? 'Big group' : '';
     return `<a class="property-card" href="${p.slug ? (local ? 'https://www.staydekho.com' : '') + '/villas/' + esc(p.slug) : 'property.html?id=' + esc(p.id || p._id)}">
-      <div class="card-img-wrap" ${cardPhotos(p)}><img src="${esc(cldUrl(p.main_image, cardImgWidth()))}" alt="${esc(name(p))}" loading="lazy"/>${tag ? `<span class="hn-tag">${tag}</span>` : ''}</div>
+      <div class="card-img-wrap" ${cardPhotos(p)}><img src="${esc(cldUrl(p.main_image, cardImgWidth()))}" alt="${esc(name(p))}, ${esc(p.location)}" loading="lazy"/>${tag ? `<span class="hn-tag">${tag}</span>` : ''}</div>
       <div class="card-body">
         <div class="card-title" title="${esc(p.title)}">${esc(name(p))}</div>
         <div class="card-location">${PIN} ${esc(p.location)}</div>
@@ -262,9 +262,14 @@
     $('sec-rev').hidden = !reviews.length;
   }).catch(() => { $('sec-rev').hidden = true; });
 
+  $('faq-more').onclick = e => { document.querySelector('.hn-faq').classList.add('all'); e.target.remove(); };
+
   try {
     all = ((await get('/properties')).properties || []).filter(p => p.main_image);
     all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || (cap(b) > 3) - (cap(a) > 3) || pool(b) - pool(a));   // real photos first, group stays, then pools
+    const ld = document.createElement('script'); ld.type = 'application/ld+json';   // tells Google which villas this page lists
+    ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Villas and homestays by StayDekho', itemListElement: all.filter(p => p.slug).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: name(p), url: 'https://www.staydekho.com/villas/' + p.slug })) });
+    document.head.append(ld);
     const by = f => all.filter(FILTERS[f]), show = openings([
       { id: 'top', list: all },
       { id: 'pool', list: by('pool') },

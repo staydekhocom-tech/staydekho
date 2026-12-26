@@ -161,7 +161,7 @@
 @media (prefers-reduced-motion:reduce) { .hn-skel { animation:none; } .hn-mood img { transition:none; } }
 .hn-who { text-transform:capitalize; }
 
-.hn-under { text-align:center; margin:-8px 0 18px; color:var(--gray-600); font-size:1rem; line-height:1.45; }
+.hn-under { font-family:Inter,sans-serif; font-weight:400; letter-spacing:0; text-align:center; margin:-8px 0 18px; color:var(--gray-600); font-size:1rem; line-height:1.45; }
 
 /* Why StayDekho */
 .hn-whyhead { text-align:center; margin:12px 0 22px; } .hn-whyhead .hn-kick { color:var(--red); }
@@ -229,3 +229,9 @@
   .hn-sec { overflow-x:clip; }
   .hn .properties-grid.hn-row { margin:0 calc(-1*var(--edge)); padding-left:var(--edge); padding-right:var(--edge); scroll-padding-left:var(--edge); }
 }
+
+/* Short text about us, and the longer list of questions */
+.hn-about { max-width:820px; margin:0 auto; text-align:center; } .hn-about h2 { font-size:clamp(1.4rem,2.4vw,2rem); font-weight:800; color:var(--wine); margin:0 0 12px; }
+.hn-about p { color:var(--gray-600); line-height:1.7; margin:0 0 10px; } .hn-about a, .hn-faq p a { color:var(--red); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.hn-faq:not(.all) details:nth-child(n+8) { display:none; }
+.hn-more { display:block; margin:16px auto 0; min-height:46px; padding:0 24px; border:1px solid #e6c3ba; border-radius:99px; background:#fff; color:var(--red); font:700 .92rem Inter,sans-serif; cursor:pointer; } .hn-more:hover { background:#fdeee9; }
