@@ -221,3 +221,11 @@
 .hn .marquee-track { box-sizing:border-box; padding-right:12px; animation-duration:42s; } .hn .marquee-track:focus-within { animation-play-state:paused; }
 .hn .dest-chip { min-height:44px; box-sizing:border-box; border:1px solid var(--line); font-size:.88rem; color:var(--dark); text-decoration:none; cursor:pointer; }
 @media (prefers-reduced-motion:reduce) { .hn .marquee-track { animation:none; } .hn-line { overflow-x:auto; } }
+
+/* Laptops: sections line up with the header, and the moving rows run from one edge of the screen to the other */
+@media (min-width:701px) {
+  .hn { --edge:max(40px,calc((100vw - 1560px)/2 + 40px)); }
+  .hn .wrap { max-width:1560px; padding:0 40px; }
+  .hn-sec { overflow-x:clip; }
+  .hn .properties-grid.hn-row { margin:0 calc(-1*var(--edge)); padding-left:var(--edge); padding-right:var(--edge); scroll-padding-left:var(--edge); }
+}

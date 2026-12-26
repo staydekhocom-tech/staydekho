@@ -83,9 +83,10 @@
     l.x = 0; l.hold = performance.now() + 2500; l.w = 0;
     if (calm.matches || !near || el.scrollWidth <= el.clientWidth + 8) { lines.delete(el); near && near.unobserve(el); return; }
     const first = [...el.children];
-    first.forEach(c => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.tabIndex = -1; el.append(k); });
-    el.classList.add('gliding');
+    const copy = () => first.forEach(c => { const k = c.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.tabIndex = -1; el.append(k); });
+    copy(); el.classList.add('gliding');
     l.w = () => el.children[first.length].offsetLeft - el.children[0].offsetLeft;
+    for (let n = Math.ceil(Math.max(el.clientWidth, screen.width) / l.w()); n > 1; n--) copy();   // a short row still fills a wide screen to its edge
     if (!lines.has(el)) {
       lines.set(el, l); near.observe(el);
       if (!el.dataset.wired) {
@@ -106,7 +107,7 @@
       if (!l.on) return;
       const at = el.scrollLeft, w = l.w();
       if (Math.abs(at - l.x) > 2) { l.x = at; l.hold = Math.max(l.hold, now + 1500); }   // someone moved it, or it is still coasting
-      if (l.x >= w) { l.x -= w; el.scrollLeft = l.x; }
+      if (l.x >= w && l.x >= w + parseFloat(getComputedStyle(el).paddingLeft)) { l.x -= w; el.scrollLeft = l.x; }   // past the side margin, so the jump is not seen
       if (l.over || l.tab || now < l.hold) return;
       l.x += dt * (innerWidth <= 700 ? .024 : .032);
       el.scrollLeft = l.x;
