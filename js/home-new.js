@@ -244,6 +244,14 @@
   })();
 
   // ── Data ──
+  // Cities we are coming to: the list is edited in admin settings. Written twice so the line never ends.
+  get('/site-settings').then(r => {
+    const d = (r.settings || r).marquee_destinations, list = (typeof d === 'string' ? JSON.parse(d) : d || []).filter(c => String(c).trim().toLowerCase() !== 'udaipur');
+    const chip = more => c => `<a class="dest-chip" href="listings.html?q=${encodeURIComponent(c)}"${more}>${PIN} ${esc(c)}</a>`;
+    $('soon').innerHTML = list.map(chip('')).join('') + list.map(chip(' aria-hidden="true" tabindex="-1"')).join('');
+    $('sec-soon').hidden = !list.length;
+  }).catch(() => { $('sec-soon').hidden = true; });
+
   get('/reviews/featured').then(({ reviews = [] }) => {
     $('row-rev').innerHTML = reviews.filter(r => r.text).map(r => `<article class="hn-rev">
       ${r.image_url ? `<figure><img src="${esc(cldUrl(r.image_url, 480))}" alt="" loading="lazy"/><figcaption>${esc(r.property_name || 'StayDekho')}</figcaption></figure>` : ''}

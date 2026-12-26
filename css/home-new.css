@@ -214,3 +214,10 @@
   .hn.away .hn-dock { transform:translateY(150%); visibility:hidden; }
 }
 @media (prefers-reduced-motion:reduce) { .hn-dock { transition:none; } }
+
+/* Upcoming destinations: the moving line of cities */
+.hn-soonsub { color:var(--gray-500); font-size:.92rem; margin:-4px 0 14px; }
+.hn-line { overflow:hidden; min-height:50px; padding:2px 0; -webkit-mask:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); mask:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent); }
+.hn .marquee-track { box-sizing:border-box; padding-right:12px; animation-duration:42s; } .hn .marquee-track:focus-within { animation-play-state:paused; }
+.hn .dest-chip { min-height:44px; box-sizing:border-box; border:1px solid var(--line); font-size:.88rem; color:var(--dark); text-decoration:none; cursor:pointer; }
+@media (prefers-reduced-motion:reduce) { .hn .marquee-track { animation:none; } .hn-line { overflow-x:auto; } }
