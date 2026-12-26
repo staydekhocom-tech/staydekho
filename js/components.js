@@ -14,12 +14,12 @@ const HOUSE_SVG = `
     <polyline points="0,21 17,5 34,21" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`;
 
+const WORDMARK = `
+      <span class="logo-stay" style="position:relative;display:inline-block">Stay<span style="position:absolute;top:-4px;left:80%;transform:translateX(-50%) scaleX(-1);width:20px;height:13px;line-height:0;display:block;color:inherit">${HOUSE_SVG}</span></span><span class="logo-dekh">Dekh</span>
+      <span class="logo-o" style="position:relative;top:4px;display:inline-block">${LOGO_SVG}</span>`;
 const LOGO_HTML = `
   <a href="index.html" class="nav-logo">
-    <span class="logo-wordmark">
-      <span class="logo-stay" style="position:relative;display:inline-block">Stay<span style="position:absolute;top:-4px;left:80%;transform:translateX(-50%) scaleX(-1);width:20px;height:13px;line-height:0;display:block;color:inherit">${HOUSE_SVG}</span></span><span class="logo-dekh">Dekh</span>
-      <span class="logo-o" style="position:relative;top:4px;display:inline-block">${LOGO_SVG}</span>
-    </span>
+    <span class="logo-wordmark">${WORDMARK}</span>
   </a>`;
 
 function buildNav() {
@@ -86,10 +86,7 @@ function buildFooter() {
         <div class="footer-grid">
           <div class="footer-brand">
             <a href="index.html" class="nav-logo" style="text-decoration:none;color:#fff">
-              <span class="logo-wordmark" style="color:#fff">
-                <span class="logo-stay">Stay</span><span class="logo-dekh">Dekh</span>
-                <span class="logo-o">${LOGO_SVG}</span>
-              </span>
+              <span class="logo-wordmark" style="color:#fff">${WORDMARK}</span>
             </a>
             <p>Premium, directly managed group stays across India. Founded in Udaipur with a belief that every group deserves a beautiful, hassle-free stay.</p>
           </div>

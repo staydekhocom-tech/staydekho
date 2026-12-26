@@ -1984,8 +1984,8 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
       <div class="footer-brand">
         <a href="index.html" class="nav-logo" style="text-decoration:none;color:#fff">
           <span class="logo-wordmark" style="color:#fff">
-            <span class="logo-stay">Stay</span><span class="logo-dekh">Dekh</span>
-            <span class="logo-o">
+            <span class="logo-stay" style="position:relative;display:inline-block">Stay<span style="position:absolute;top:-4px;left:80%;transform:translateX(-50%) scaleX(-1);width:20px;height:13px;line-height:0;display:block;color:inherit"><svg viewBox="0 0 34 22" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="0" width="5" height="8" rx="1" fill="currentColor"/><polyline points="0,21 17,5 34,21" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="logo-dekh">Dekh</span>
+            <span class="logo-o" style="position:relative;top:4px;display:inline-block">
               <svg viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <circle class="lens" cx="10" cy="10" r="8.2" stroke="currentColor" stroke-width="2.6"/>
                 <line class="handle" x1="16.2" y1="16.2" x2="24" y2="24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
@@ -2055,7 +2055,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 <!-- ── SCRIPTS ────────────────────────────────────────────── -->
 <script src="js/config.js?v=20261223"></script>
 <script src="js/api.js?v=20261209s" onerror="void(0)"></script>
-<script src="js/components.js?v=20261223" onerror="void(0)"></script>
+<script src="js/components.js?v=20261226" onerror="void(0)"></script>
 <script src="js/card-photos.js?v=20261224b" onerror="void(0)"></script>
 <script>
   /* ── Footer social links from config ── */

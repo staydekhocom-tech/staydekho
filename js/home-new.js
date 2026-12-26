@@ -234,10 +234,6 @@
     }
   }
 
-  // The footer shows the same logo as the header, roof included
-  const mark = document.querySelector('#navbar .logo-wordmark'), foot = document.querySelector('.footer-brand .logo-wordmark');
-  if (mark && foot) foot.innerHTML = mark.innerHTML;
-
   // ── Call and WhatsApp live in the header, so they are always at hand and never cover the page ──
   (function contact(tries = 0) {
     const cta = $('sd-float-cta'), slot = document.querySelector('.nav-auth-desktop');
