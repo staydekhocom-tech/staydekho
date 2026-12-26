@@ -1970,7 +1970,7 @@
 </div>
 
 <!-- SCRIPTS -->
-<script src="js/api.js?v=20261223e"></script>
+<script src="js/api.js?v=20261226b"></script>
 <script src="js/wa-forward.js?v=20261226" defer></script>
 <script src="js/wa-inbox.js?v=20261226" defer></script>
 <script src="js/wa-source.js?v=20261223" defer></script>
@@ -2248,7 +2248,7 @@ async function initAdmin() {
           result.value.json().then(data => {
             if (data && data.blocks) {
               const p = properties[idx];
-              data.blocks.forEach(blk => { bookings.push({ id: 'ext-' + blk.id, guest: '🗓️ ' + (blk.summary || 'Airbnb Block'), property: p.name, checkin: blk.start_date, checkout: blk.end_date, status: 'confirmed', isExternal: true }); });
+              data.blocks.forEach(blk => { bookings.push({ id: 'ext-' + blk.id, guest: '🗓️ ' + (blk.summary || 'Airbnb Block'), property: p.name, checkin: blk.start_date, checkout: blk.end_date, status: 'confirmed', isExternal: true, linked: !!blk.linked }); });
               applyBookingFilters();
             }
           }).catch(() => {});
@@ -2575,7 +2575,7 @@ function openCalBookingPopup(dateStr) {
       </div>
       <div style="font-size:13px;color:var(--gray-600);line-height:1.9">
         📅 ${fmtDate(b.checkin)} → ${fmtDate(b.checkout)}<br/>
-        ${b.isExternal ? '🔗 External (Airbnb iCal block)' : `👤 ${b.guests || 1} guests · 💰 ${money(b.total_amount || b.amount)}${b.balance_amount && !b.balance_paid ? ` <span style="color:#dc2626;font-weight:600">(Due: ${money(b.balance_amount)})</span>` : ''}`}
+        ${b.linked ? '🔗 Same building, closed automatically' : b.isExternal ? '🔗 External (Airbnb iCal block)' : `👤 ${b.guests || 1} guests · 💰 ${money(b.total_amount || b.amount)}${b.balance_amount && !b.balance_paid ? ` <span style="color:#dc2626;font-weight:600">(Due: ${money(b.balance_amount)})</span>` : ''}`}
       </div>
       ${!b.isExternal ? `<div style="display:flex;gap:8px;margin-top:10px">
         <button class="btn btn-outline btn-sm" onclick="closeModal('cal-booking-modal');showPage('bookings')">Open in Bookings</button>
@@ -4523,6 +4523,7 @@ function openAddBookingModal() {
   showModal('add-booking-modal');
 }
 
+let abClashAsk = '';
 function abCalcAmount() {
   const propId  = document.getElementById('ab-property').value;
   const cin     = document.getElementById('ab-checkin').value;
@@ -4542,6 +4543,14 @@ function abCalcAmount() {
     const day = d => new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     box.innerHTML = `<b>⚠️ These dates are already booked</b><br>${esc(clash.guest)}, ${day(clash.checkin)} to ${day(clash.checkout)}, ${esc(clash.status.replace('_', ' '))}. Cancel that booking first, or change the dates.`;
   }
+
+  // The server also knows bookings on the other floors of the same building.
+  const ask = [propId, cin, cout].join();
+  abClashAsk = ask;
+  if (!clash && propId && cin && cout && cin < cout) api.bookingClash(propId, cin, cout).then(r => {
+    if (abClashAsk !== ask || !r.clash) return;
+    box.innerHTML = `<b>⚠️ These dates are taken</b><br>${esc(r.clash)}`; box.style.display = 'block';
+  }).catch(() => {});
 
   if (!prop || !cin || !cout || cin >= cout) { summary.style.display = 'none'; return; }
 

@@ -312,8 +312,9 @@ router.get('/:id/availability', async (req, res) => {
       checkout: b.checkout,
     }));
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-    const ota = await require('../services/stayQuote').otaBlocks([req.params.id], today);
-    booked.push(...ota.map(b => ({ checkin: b.start_date, checkout: b.end_date })));
+    const stay = require('../services/stayQuote');
+    const [ota, linked] = await Promise.all([stay.otaBlocks([req.params.id], today), stay.linkedStays([req.params.id], today)]);
+    booked.push(...ota.map(b => ({ checkin: b.start_date, checkout: b.end_date })), ...linked.map(x => ({ checkin: x.start, checkout: x.end })));
 
     res.json({ booked });
   } catch (err) {

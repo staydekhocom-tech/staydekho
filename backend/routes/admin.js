@@ -437,6 +437,13 @@ router.delete('/users/:id', adminOnly, async (req, res) => {
   }
 });
 
+// GET /api/admin/booking-clash — live check while the Add Booking form is filled in
+router.get('/booking-clash', adminOnly, async (req, res) => {
+  const { property_id, checkin, checkout } = req.query, iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!mongoose.isValidObjectId(property_id) || !iso.test(checkin) || !iso.test(checkout)) return res.status(400).json({ error: 'property_id, checkin, checkout are required' });
+  try { res.json({ clash: await bookingClash(property_id, checkin, checkout) }); } catch (err) { serverError(res, err); }
+});
+
 // POST /api/admin/booking  — admin manually creates a booking
 router.post('/booking', adminOnly, async (req, res) => {
   try {

@@ -5,6 +5,7 @@ const axios  = require('axios');
 const { Property, Booking, IcalBlock, IcalSource } = require('../db/models');
 const { protect, adminOnly } = require('../middleware/auth');
 const { buildCalendar, parseCalendar } = require('../services/ical');
+const { linkedStays } = require('../services/stayQuote');
 
 // Lazily ensure a property has an iCal UID
 async function getOrCreateIcalUid(propertyId) {
@@ -28,6 +29,7 @@ router.get('/export/:uid.ics', async (req, res) => {
     }).select('checkin checkout').lean();
 
     const blocks = await IcalBlock.find({ property_id: prop._id }).lean();
+    const linked = await linkedStays([prop._id], new Date().toISOString().slice(0, 10), undefined, { forExport: true });
 
     const events = [
       ...bookings.map(b => ({
@@ -42,6 +44,7 @@ router.get('/export/:uid.ics', async (req, res) => {
         end:     x.end_date,
         summary: 'Blocked',
       })),
+      ...linked.map(x => ({ id: x.key, start: x.start, end: x.end, summary: 'Reserved (StayDekho)' })),
     ];
 
     const ics = buildCalendar({
@@ -181,7 +184,10 @@ router.post('/sync', protect, adminOnly, async (req, res) => {
 router.get('/property/:id/blocks', protect, adminOnly, async (req, res) => {
   try {
     const blocks = await IcalBlock.find({ property_id: req.params.id }).sort({ start_date: 1 }).lean();
-    res.json({ blocks });
+    // Nights closed by the other side of the building show in the calendar too.
+    const linked = await linkedStays([req.params.id], new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10));
+    const names = new Map((await Property.find({ _id: { $in: linked.map(x => x.via) } }).select('name').lean()).map(p => [String(p._id), p.name]));
+    res.json({ blocks: [...blocks, ...linked.map(x => ({ id: x.key, start_date: x.start, end_date: x.end, linked: true, summary: `${names.get(x.via) || 'Same building'} ${x.why === 'blocked' ? 'is blocked' : 'is booked'}` }))] });
   } catch (err) {
     serverError(res, err);
   }

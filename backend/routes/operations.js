@@ -7,6 +7,7 @@ const {
   createCleaningTaskForCheckout, notifyGuestBookingCreated, notifyGuestBookingCancelled,
 } = require('../services/bookingAutomation');
 const { notifyTeamNewBooking, notifyTeamBookingCancelled } = require('../services/whatsapp');
+const { bookingClash } = require('../services/stayQuote');
 
 // Auth is checked per-route below: financial routes stay adminOnly, cleaning
 // tasks are opened up to a restricted 'team' account via teamOrAdmin.
@@ -59,6 +60,9 @@ router.post('/bookings-log', adminOnly, async (req, res) => {
         error: `⚠️ Ye dates already booked hain! ${overlap.guest_name} ki booking hai ${overlap.checkin} se ${overlap.checkout} tak (status: ${overlap.status}). Pehle wo cancel karo ya dates badlo.`,
       });
     }
+
+    const clash = await bookingClash(property_id, checkin, checkout);
+    if (clash) return res.status(409).json({ error: clash });
 
     const advance = Number(advance_amount) || 0;
     const balance = Number(total_amount) - advance;
@@ -139,6 +143,12 @@ router.put('/bookings-log/:id', adminOnly, async (req, res) => {
         return res.status(409).json({
           error: `⚠️ Ye dates already booked hain! ${overlap.guest_name} ki booking hai ${overlap.checkin} se ${overlap.checkout} tak (status: ${overlap.status}).`,
         });
+      }
+      // The rest of the building only matters when the stay itself moves, so an
+      // old overlap never stops someone from ticking "owner paid".
+      if (existing.status === 'cancelled' || String(propId) !== String(existing.property_id) || chkIn !== existing.checkin || chkOut !== existing.checkout) {
+        const clash = await bookingClash(propId, chkIn, chkOut, existing._id);
+        if (clash) return res.status(409).json({ error: clash });
       }
     }
     // Recalculate balance whenever total or advance changes

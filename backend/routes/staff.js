@@ -6,6 +6,7 @@ const crypto  = require('crypto');
 const mongoose = require('mongoose');
 const { Staff, StaffTask, CheckinToken, PropertySOP, StaffIssue, Booking, Property, DatePrice } = require('../db/models');
 const { blockCalendarForBooking } = require('../services/bookingAutomation');
+const { linkedStays } = require('../services/stayQuote');
 const { protect, adminOnly, staffProtect, teamOrAdmin } = require('../middleware/auth');
 const { notifyGuestRoomReady, notifyAdminGuestSigned, notifyAdminIssue } = require('../services/notify');
 
@@ -582,8 +583,9 @@ router.get('/availability/:property_id', staffProtect, async (req, res) => {
       }).select('checkin checkout').lean(),
     ]);
 
+    const linked = await linkedStays([property_id], startDate);
     const blockedSet = new Set(dpBlocked.map(d => d.date));
-    for (const b of bookings) {
+    for (const b of [...bookings, ...linked.map(x => ({ checkin: x.start, checkout: x.end }))]) {
       const cin  = new Date(b.checkin);
       const cout = new Date(b.checkout);
       for (let d = new Date(cin); d < cout; d.setDate(d.getDate() + 1)) {
@@ -627,7 +629,7 @@ router.post('/sales-booking', staffProtect, async (req, res) => {
       checkin:  { $lt: checkout },
       checkout: { $gt: checkin },
     }).lean();
-    if (overlap) return res.status(409).json({ error: 'These dates are already booked for this property. Please check the calendar and choose different dates.' });
+    if (overlap || (await linkedStays([property_id], checkin, checkout)).some(x => x.why === 'booked')) return res.status(409).json({ error: 'These dates are already booked for this property. Please check the calendar and choose different dates.' });
 
     const bookingNo  = (await Booking.countDocuments()) + 1;
     const nights     = Math.max(1, Math.round((new Date(checkout) - new Date(checkin)) / 86400000));
