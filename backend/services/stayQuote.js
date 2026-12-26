@@ -64,4 +64,18 @@ async function busyMap(ids, checkin, checkout) {
   return busy;
 }
 
-module.exports = { MAX_NIGHTS, nightsBetween, priceStay, quoteStay, busyMap, otaBlocks, otaTaken };
+// A booking of ours already on these nights, told in one line for whoever is
+// entering another one by hand; null when the villa is free. OTA calendars are
+// left out on purpose: an Airbnb booking must still be possible to log.
+const SOURCE = { direct: 'StayDekho Direct', airbnb: 'Airbnb', booking_com: 'Booking.com', agoda: 'Agoda', mmt_goibibo: 'MMT / Goibibo', walkin: 'Walk-in' };
+async function bookingClash(property_id, checkin, checkout, exceptId) {
+  const b = await Booking.findOne({
+    ...(exceptId ? { _id: { $ne: exceptId } } : {}), property_id, status: { $ne: 'cancelled' },
+    checkin: { $lt: String(checkout).slice(0, 10) }, checkout: { $gt: String(checkin).slice(0, 10) },
+  }).sort({ checkin: 1 }).lean();
+  if (!b) return null;
+  const day = d => new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return `These dates are already booked: ${b.guest_name}${b.booking_no ? ` (#${b.booking_no})` : ''}, ${day(b.checkin)} to ${day(b.checkout)}, ${SOURCE[b.platform] || 'Direct'}, ${b.status.replace('_', ' ')}. Cancel that booking first, or change the dates.`;
+}
+
+module.exports = { bookingClash, MAX_NIGHTS, nightsBetween, priceStay, quoteStay, busyMap, otaBlocks, otaTaken };

@@ -656,7 +656,7 @@ router.post('/sales-booking', staffProtect, async (req, res) => {
       booked_by_name:     req.staff.name,
     });
 
-    blockCalendarForBooking(booking).catch(e => console.error('blockCalendar error:', e.message));
+    blockCalendarForBooking(booking.property_id, booking.checkin, booking.checkout).catch(e => console.error('blockCalendar error:', e.message));
 
     res.json({ success: true, id: booking._id.toString(), booking_no: bookingNo });
   } catch (err) {

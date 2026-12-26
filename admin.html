@@ -4535,6 +4535,14 @@ function abCalcAmount() {
 
   warn.style.display = method === 'pending' ? 'block' : 'none';
 
+  const clash = cin && cout && cin < cout && bookings.find(b => b.propId === propId && b.status !== 'cancelled' && (b.checkin || '').slice(0, 10) < cout && (b.checkout || '').slice(0, 10) > cin);
+  const box = document.getElementById('ab-clash');
+  box.style.display = clash ? 'block' : 'none';
+  if (clash) {
+    const day = d => new Date(d.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    box.innerHTML = `<b>⚠️ These dates are already booked</b><br>${esc(clash.guest)}, ${day(clash.checkin)} to ${day(clash.checkout)}, ${esc(clash.status.replace('_', ' '))}. Cancel that booking first, or change the dates.`;
+  }
+
   if (!prop || !cin || !cout || cin >= cout) { summary.style.display = 'none'; return; }
 
   const nights  = Math.ceil((new Date(cout) - new Date(cin)) / 86400000);
@@ -5406,6 +5414,7 @@ function exportAccountsXLSX() {
           <input class="form-ctrl" id="ab-checkout" type="date" onchange="abCalcAmount()" required>
         </div>
       </div>
+      <div id="ab-clash" role="alert" style="display:none;background:#fef2f2;border:1.5px solid #fca5a5;border-radius:10px;padding:11px 14px;margin:0 0 12px;color:#991b1b;font-size:13px;line-height:1.5"></div>
       <!-- Amount + Payment -->
       <div class="form-row">
         <div class="form-grp">

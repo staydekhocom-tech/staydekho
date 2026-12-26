@@ -9,6 +9,7 @@ const { stayOf, text: addonText } = require('../services/addons');
 const { notifyStaffNewBooking } = require('../services/notify');
 const { blockCalendarForBooking, createCleaningTaskForCheckout } = require('../services/bookingAutomation');
 const { notifyTeamNewBooking, notifyGuestBookingConfirmed } = require('../services/whatsapp');
+const { bookingClash } = require('../services/stayQuote');
 
 // All admin routes require auth; role/permission is checked per-route below
 // so restricted 'team' accounts can be let into specific non-financial routes.
@@ -452,6 +453,9 @@ router.post('/booking', adminOnly, async (req, res) => {
     if (cout <= cin) return res.status(400).json({ error: 'Check-out must be after check-in' });
     const nights = Math.ceil((cout - cin) / (1000 * 60 * 60 * 24));
 
+    const clash = await bookingClash(property_id, checkin, checkout);
+    if (clash) return res.status(409).json({ error: clash, code: 'dates_taken' });
+
     const totalAmt   = amount ? parseInt(amount) : property.price * nights;
     const isPending  = payment_method === 'pending';
     const status     = isPending ? 'pending' : 'confirmed';
@@ -461,7 +465,8 @@ router.post('/booking', adminOnly, async (req, res) => {
       : (advance_amount !== undefined && advance_amount !== '' ? parseInt(advance_amount) : Math.round(totalAmt * 0.3));
     const balAmt     = Math.max(0, totalAmt - advAmt);
 
-    const platform   = source || 'walkin';
+    // WhatsApp, phone call, website and referral are all direct bookings to the books.
+    const platform   = !source ? 'walkin' : Booking.schema.path('platform').enumValues.includes(source) ? source : 'direct';
 
     const bookingNo = (await Booking.countDocuments()) + 1;
     const booking = await Booking.create({

@@ -234,6 +234,11 @@ router.put('/:id/status', protect, teamOrAdmin('bookings'), async (req, res) => 
 
   try {
     const prev = await Booking.findById(req.params.id).lean();
+    // Bringing a cancelled booking back: someone else may have the dates by now.
+    if (prev && prev.status === 'cancelled' && status !== 'cancelled') {
+      const clash = await require('../services/stayQuote').bookingClash(prev.property_id, prev.checkin, prev.checkout, prev._id);
+      if (clash) return res.status(409).json({ error: clash, code: 'dates_taken' });
+    }
     await Booking.findByIdAndUpdate(req.params.id, { status });
 
     // Auto-refund when admin cancels a previously confirmed booking
