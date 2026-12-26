@@ -270,7 +270,7 @@
   });
 
   try {
-    all = (await villas).filter(p => p.main_image);
+    all = (await villas).filter(ownPhoto);   // a villa with only a stock photo stays off this page until its real photos are uploaded
     all.sort((a, b) => ownPhoto(b) - ownPhoto(a) || (cap(b) > 3) - (cap(a) > 3) || pool(b) - pool(a));   // real photos first, group stays, then pools
     const ld = document.createElement('script'); ld.type = 'application/ld+json';   // tells Google which villas this page lists
     ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Villas and homestays by StayDekho', itemListElement: all.filter(p => p.slug).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: name(p), url: 'https://www.staydekho.com/villas/' + p.slug })) });
